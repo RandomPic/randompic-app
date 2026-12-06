@@ -1,0 +1,4 @@
+{
+  "description": "Invalid UTF-8 inside a string: dropped, not replaced with U+FFFD. Only wireBase64, since the bytes are not text.",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjEsIm1lc3NhZ2UiOnsidCI6ImJ5ZSIsInJlYXNvbiI6Iv8ifX0="
+}

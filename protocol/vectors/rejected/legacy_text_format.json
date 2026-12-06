@@ -1,0 +1,5 @@
+{
+  "description": "The pre-JSON prototype format.",
+  "wire": "HELLO:p1,Alice",
+  "wireBase64": "SEVMTE86cDEsQWxpY2U="
+}

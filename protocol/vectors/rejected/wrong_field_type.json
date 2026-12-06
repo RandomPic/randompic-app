@@ -1,0 +1,5 @@
+{
+  "description": "A boolean field carrying a string.",
+  "wire": "{\"protocolVersion\":1,\"message\":{\"t\":\"hello\",\"playerId\":\"p1\",\"displayName\":\"Alice\",\"isHost\":\"yes\"}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjEsIm1lc3NhZ2UiOnsidCI6ImhlbGxvIiwicGxheWVySWQiOiJwMSIsImRpc3BsYXlOYW1lIjoiQWxpY2UiLCJpc0hvc3QiOiJ5ZXMifX0="
+}

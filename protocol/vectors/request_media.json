@@ -1,0 +1,9 @@
+{
+  "description": "Host to owner: the round needs this photo now.",
+  "expected": {
+    "t": "request_media",
+    "mediaId": "m1"
+  },
+  "wire": "{\"protocolVersion\":1,\"message\":{\"t\":\"request_media\",\"mediaId\":\"m1\"}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjEsIm1lc3NhZ2UiOnsidCI6InJlcXVlc3RfbWVkaWEiLCJtZWRpYUlkIjoibTEifX0="
+}

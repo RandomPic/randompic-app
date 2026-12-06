@@ -1,0 +1,5 @@
+{
+  "description": "An envelope without a version is malformed, not \"current version\".",
+  "wire": "{\"message\":{\"t\":\"hello\",\"playerId\":\"p1\",\"displayName\":\"Alice\",\"isHost\":true}}",
+  "wireBase64": "eyJtZXNzYWdlIjp7InQiOiJoZWxsbyIsInBsYXllcklkIjoicDEiLCJkaXNwbGF5TmFtZSI6IkFsaWNlIiwiaXNIb3N0Ijp0cnVlfX0="
+}

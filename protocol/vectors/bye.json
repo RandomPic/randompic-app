@@ -1,0 +1,9 @@
+{
+  "description": "Sent before dropping a peer, with a reason to show.",
+  "expected": {
+    "t": "bye",
+    "reason": "host_left"
+  },
+  "wire": "{\"protocolVersion\":1,\"message\":{\"t\":\"bye\",\"reason\":\"host_left\"}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjEsIm1lc3NhZ2UiOnsidCI6ImJ5ZSIsInJlYXNvbiI6Imhvc3RfbGVmdCJ9fQ=="
+}

@@ -1,0 +1,94 @@
+{
+  "description": "Host to everyone: a snapshot at reveal time, every field filled.",
+  "expected": {
+    "t": "state",
+    "session": {
+      "id": "s1",
+      "hostId": "p1",
+      "mode": {
+        "name": "Champion",
+        "scoringStrategy": {
+          "t": "scoring.fixed"
+        },
+        "importConstraint": {
+          "t": "import.minPhotos",
+          "minCount": 10
+        },
+        "sessionStructure": {
+          "t": "structure.tournament",
+          "totalRounds": 10
+        },
+        "revealPolicy": {
+          "t": "reveal.timed",
+          "durationMs": 30000
+        }
+      },
+      "players": [
+        {
+          "id": "p1",
+          "displayName": "Alice",
+          "deviceEndpointId": "local",
+          "isHost": true
+        },
+        {
+          "id": "p2",
+          "displayName": "Bob",
+          "deviceEndpointId": "endpoint-2",
+          "isHost": false
+        },
+        {
+          "id": "p3",
+          "displayName": "Chloé",
+          "deviceEndpointId": "endpoint-3",
+          "isHost": false
+        }
+      ],
+      "pickPool": [
+        "m1",
+        "m2",
+        "m3",
+        "m4"
+      ],
+      "mediaOwners": {
+        "m1": "p1",
+        "m2": "p1",
+        "m3": "p2",
+        "m4": "p3"
+      },
+      "manifestSizes": {
+        "p1": 2,
+        "p2": 1,
+        "p3": 1
+      },
+      "playedItemIds": [
+        "m3",
+        "m1"
+      ],
+      "currentRound": {
+        "mediaItemId": "m1",
+        "votes": {
+          "p2": {
+            "guessedOwnerId": "p1",
+            "elapsedMs": 1500
+          },
+          "p3": {
+            "guessedOwnerId": "p2",
+            "elapsedMs": 2750
+          }
+        },
+        "revealedOwnerId": "p1",
+        "startedAt": 1765000000000,
+        "deadlineAtMs": 1765000030000
+      },
+      "roundNumber": 2,
+      "scores": {
+        "p1": 0,
+        "p2": 2,
+        "p3": 1
+      },
+      "state": "REVEAL"
+    }
+  },
+  "wire": "{\"protocolVersion\":1,\"message\":{\"t\":\"state\",\"session\":{\"id\":\"s1\",\"hostId\":\"p1\",\"mode\":{\"name\":\"Champion\",\"scoringStrategy\":{\"t\":\"scoring.fixed\"},\"importConstraint\":{\"t\":\"import.minPhotos\",\"minCount\":10},\"sessionStructure\":{\"t\":\"structure.tournament\",\"totalRounds\":10},\"revealPolicy\":{\"t\":\"reveal.timed\",\"durationMs\":30000}},\"players\":[{\"id\":\"p1\",\"displayName\":\"Alice\",\"deviceEndpointId\":\"local\",\"isHost\":true},{\"id\":\"p2\",\"displayName\":\"Bob\",\"deviceEndpointId\":\"endpoint-2\",\"isHost\":false},{\"id\":\"p3\",\"displayName\":\"Chloé\",\"deviceEndpointId\":\"endpoint-3\",\"isHost\":false}],\"pickPool\":[\"m1\",\"m2\",\"m3\",\"m4\"],\"mediaOwners\":{\"m1\":\"p1\",\"m2\":\"p1\",\"m3\":\"p2\",\"m4\":\"p3\"},\"manifestSizes\":{\"p1\":2,\"p2\":1,\"p3\":1},\"playedItemIds\":[\"m3\",\"m1\"],\"currentRound\":{\"mediaItemId\":\"m1\",\"votes\":{\"p2\":{\"guessedOwnerId\":\"p1\",\"elapsedMs\":1500},\"p3\":{\"guessedOwnerId\":\"p2\",\"elapsedMs\":2750}},\"revealedOwnerId\":\"p1\",\"startedAt\":1765000000000,\"deadlineAtMs\":1765000030000},\"roundNumber\":2,\"scores\":{\"p1\":0,\"p2\":2,\"p3\":1},\"state\":\"REVEAL\"}}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjEsIm1lc3NhZ2UiOnsidCI6InN0YXRlIiwic2Vzc2lvbiI6eyJpZCI6InMxIiwiaG9zdElkIjoicDEiLCJtb2RlIjp7Im5hbWUiOiJDaGFtcGlvbiIsInNjb3JpbmdTdHJhdGVneSI6eyJ0Ijoic2NvcmluZy5maXhlZCJ9LCJpbXBvcnRDb25zdHJhaW50Ijp7InQiOiJpbXBvcnQubWluUGhvdG9zIiwibWluQ291bnQiOjEwfSwic2Vzc2lvblN0cnVjdHVyZSI6eyJ0Ijoic3RydWN0dXJlLnRvdXJuYW1lbnQiLCJ0b3RhbFJvdW5kcyI6MTB9LCJyZXZlYWxQb2xpY3kiOnsidCI6InJldmVhbC50aW1lZCIsImR1cmF0aW9uTXMiOjMwMDAwfX0sInBsYXllcnMiOlt7ImlkIjoicDEiLCJkaXNwbGF5TmFtZSI6IkFsaWNlIiwiZGV2aWNlRW5kcG9pbnRJZCI6ImxvY2FsIiwiaXNIb3N0Ijp0cnVlfSx7ImlkIjoicDIiLCJkaXNwbGF5TmFtZSI6IkJvYiIsImRldmljZUVuZHBvaW50SWQiOiJlbmRwb2ludC0yIiwiaXNIb3N0IjpmYWxzZX0seyJpZCI6InAzIiwiZGlzcGxheU5hbWUiOiJDaGxvw6kiLCJkZXZpY2VFbmRwb2ludElkIjoiZW5kcG9pbnQtMyIsImlzSG9zdCI6ZmFsc2V9XSwicGlja1Bvb2wiOlsibTEiLCJtMiIsIm0zIiwibTQiXSwibWVkaWFPd25lcnMiOnsibTEiOiJwMSIsIm0yIjoicDEiLCJtMyI6InAyIiwibTQiOiJwMyJ9LCJtYW5pZmVzdFNpemVzIjp7InAxIjoyLCJwMiI6MSwicDMiOjF9LCJwbGF5ZWRJdGVtSWRzIjpbIm0zIiwibTEiXSwiY3VycmVudFJvdW5kIjp7Im1lZGlhSXRlbUlkIjoibTEiLCJ2b3RlcyI6eyJwMiI6eyJndWVzc2VkT3duZXJJZCI6InAxIiwiZWxhcHNlZE1zIjoxNTAwfSwicDMiOnsiZ3Vlc3NlZE93bmVySWQiOiJwMiIsImVsYXBzZWRNcyI6Mjc1MH19LCJyZXZlYWxlZE93bmVySWQiOiJwMSIsInN0YXJ0ZWRBdCI6MTc2NTAwMDAwMDAwMCwiZGVhZGxpbmVBdE1zIjoxNzY1MDAwMDMwMDAwfSwicm91bmROdW1iZXIiOjIsInNjb3JlcyI6eyJwMSI6MCwicDIiOjIsInAzIjoxfSwic3RhdGUiOiJSRVZFQUwifX19"
+}

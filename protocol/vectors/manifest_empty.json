@@ -1,0 +1,10 @@
+{
+  "description": "An empty manifest stays an empty list, never [\"\"].",
+  "expected": {
+    "t": "manifest",
+    "playerId": "p3",
+    "mediaIds": []
+  },
+  "wire": "{\"protocolVersion\":1,\"message\":{\"t\":\"manifest\",\"playerId\":\"p3\",\"mediaIds\":[]}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjEsIm1lc3NhZ2UiOnsidCI6Im1hbmlmZXN0IiwicGxheWVySWQiOiJwMyIsIm1lZGlhSWRzIjpbXX19"
+}

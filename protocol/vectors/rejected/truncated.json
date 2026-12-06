@@ -1,0 +1,5 @@
+{
+  "description": "A valid envelope cut short, as a broken transfer would leave it.",
+  "wire": "{\"protocolVersion\":1,\"message\":{\"t\":\"hel",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjEsIm1lc3NhZ2UiOnsidCI6ImhlbA=="
+}
