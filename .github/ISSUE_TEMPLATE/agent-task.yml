@@ -1,0 +1,72 @@
+name: Tâche
+description: Une tâche de développement assez petite et précise pour qu'un agent la réalise seul (audit §7.1).
+title: "type(scope): summary"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Une tâche = une PR de 300 lignes de diff au plus. Chaque critère d'acceptation doit se traduire par un test.
+        Le label `ready-for-agent` se pose à la main, seulement quand la tâche peut être faite sans aide et qu'aucune dépendance n'est ouverte.
+        Titre en anglais au format `type(scope): summary`, avec type parmi feat, fix, test, refactor, docs, ci, chore.
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexte
+      description: Pourquoi cette tâche existe, avec un lien vers la spec, la décision ou le constat d'audit concerné.
+      placeholder: "Audit S1 : un client peut voter à la place d'un autre joueur. Voir docs/audit/… §3.2."
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Critères d'acceptation
+      description: Des cases à cocher, chacune vérifiable par un test.
+      value: |
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: expected-tests
+    attributes:
+      label: Tests attendus
+      description: Les tests à écrire ou à faire passer, avec leur nom quand il est connu.
+      placeholder: "HostSessionControllerTest.spoofedVoteIsIgnored"
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Périmètre
+      description: Les fichiers ou dossiers probablement touchés, et ce qui est hors périmètre.
+      placeholder: |
+        Fichiers probables : shared/…/HostSessionController.kt
+        Hors périmètre : refonte de l'UI
+    validations:
+      required: true
+  - type: textarea
+    id: verification-commands
+    attributes:
+      label: Commandes de vérification
+      description: Les commandes qui doivent passer en local avant d'ouvrir la PR.
+      placeholder: "./gradlew :shared:jvmTest"
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: depends-on
+    attributes:
+      label: Dépend de
+      description: Les issues qui doivent être fermées avant de commencer, ou « aucune ».
+      value: aucune
+    validations:
+      required: true
+  - type: checkboxes
+    id: readiness
+    attributes:
+      label: Prête pour un agent ?
+      description: À vérifier avant de poser le label `ready-for-agent`.
+      options:
+        - label: Le diff attendu tient en 300 lignes au plus.
+        - label: Chaque critère d'acceptation se traduit par un test.
+        - label: Aucune dépendance n'est encore ouverte.
+        - label: La tâche ne demande ni décision « Ouverte », ni vrai appareil, ni accès qu'un agent n'a pas.

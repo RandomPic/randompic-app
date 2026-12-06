@@ -1,0 +1,71 @@
+name: Bug
+description: Un comportement de l'app qui ne correspond pas à ce qui est attendu.
+title: "fix(scope): summary"
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Ne mets dans cette issue aucune photo, aucune capture d'écran montrant des photos, aucun nom de fichier ou d'album, aucun prénom de joueur ni nom de partie.** Le repo est consultable par d'autres que toi ; décris le problème avec des valeurs neutres (« joueur A », « photo 3 »).
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportement attendu
+      description: Ce qui devrait se passer, avec un lien vers la spec si possible.
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Comportement observé
+      description: Ce qui se passe réellement, avec le message d'erreur s'il y en a un.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes pour reproduire
+      value: |
+        1. 
+        2. 
+        3. 
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Plateforme
+      options:
+        - Android
+        - iOS
+        - Android et iOS
+        - Partie mixte Android et iOS
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Appareil
+      description: Modèle, version du système, version de l'app (ou commit). Indique « émulateur » ou « simulateur » le cas échéant.
+      placeholder: "Pixel 7, Android 15, app 0.1.0 (abc1234)"
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: Fréquence
+      options:
+        - À chaque fois
+        - Parfois
+        - Une seule fois
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Facultatif. Relis-les avant de coller ; retire tout chemin de fichier, nom d'album ou prénom.
+      render: text
+    validations:
+      required: false
