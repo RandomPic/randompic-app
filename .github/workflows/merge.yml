@@ -1,0 +1,80 @@
+# Merge workflow (issue #7, decision D6).
+#
+# The organisation is on the GitHub Free plan: private repositories get neither branch
+# protection nor native auto-merge. This workflow squash-merges into `dev` the pull requests
+# that are green and touch nothing sensitive. The others get the `needs-human` label and a
+# comment that says why, and the project owner merges them. It never merges into `main`.
+#
+# The sorting logic is .github/scripts/merge_gate.py, tested by test_merge_gate.py next to it
+# (workflow `Script tests`). Whatever the event, the script and the list of sensitive paths are
+# read from the default branch and no code from the pull request is checked out or run: a pull
+# request cannot change the rules that judge it.
+#
+# Every workflow whose checks must be green before a merge has to be listed under
+# `workflow_run.workflows` below; otherwise its completion does not trigger a new evaluation
+# and the pull request waits for the next event.
+#
+# Budget: one job of a few seconds (billed one minute) per successful CI run of a pull request.
+
+name: Merge
+
+on:
+  workflow_run:
+    workflows: [CI, Script tests]
+    types: [completed]
+  pull_request_target:
+    branches: [dev]
+    # Removing `needs-human` or `blocked`, or leaving draft, can make a pull request mergeable.
+    # Adding a label never can, so it does not start a job.
+    types: [unlabeled, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Pull request to evaluate
+        required: true
+      dry_run:
+        description: Only report the decision, change nothing
+        type: boolean
+        default: true
+
+permissions: {}
+
+jobs:
+  merge-gate:
+    # This name is the check run that merge_gate.py ignores (OWN_CHECK): keep them in sync.
+    name: merge-gate
+    if: >-
+      (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'pull_request_target' &&
+        (github.event.action == 'ready_for_review' ||
+          github.event.label.name == 'needs-human' ||
+          github.event.label.name == 'blocked')) ||
+      github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # One evaluation at a time per pull request, so two of them never race on the same merge or
+    # post the same comment twice. At job level, so that skipped events take no slot.
+    concurrency:
+      group: merge-${{ github.event.workflow_run.pull_requests[0].number || github.event.pull_request.number || inputs.pr_number || github.run_id }}
+      cancel-in-progress: false
+    permissions:
+      contents: write # squash-merge
+      pull-requests: write # label and comment
+      checks: read # check runs of the last commit
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: .github
+
+      - name: Sort the pull request
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: python3 .github/scripts/merge_gate.py
