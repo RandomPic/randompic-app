@@ -1,0 +1,5 @@
+{
+  "description": "A message without its \"t\" discriminator.",
+  "wire": "{\"protocolVersion\":1,\"message\":{\"playerId\":\"p1\",\"displayName\":\"Alice\",\"isHost\":true}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjEsIm1lc3NhZ2UiOnsicGxheWVySWQiOiJwMSIsImRpc3BsYXlOYW1lIjoiQWxpY2UiLCJpc0hvc3QiOnRydWV9fQ=="
+}

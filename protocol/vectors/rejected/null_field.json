@@ -1,0 +1,5 @@
+{
+  "description": "A required field set to null.",
+  "wire": "{\"protocolVersion\":1,\"message\":{\"t\":\"hello\",\"playerId\":\"p1\",\"displayName\":null,\"isHost\":true}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjEsIm1lc3NhZ2UiOnsidCI6ImhlbGxvIiwicGxheWVySWQiOiJwMSIsImRpc3BsYXlOYW1lIjpudWxsLCJpc0hvc3QiOnRydWV9fQ=="
+}

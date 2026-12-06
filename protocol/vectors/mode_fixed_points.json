@@ -1,0 +1,25 @@
+{
+  "description": "Host to everyone: fixed points, a minimum photo count, a tournament and an immediate reveal.",
+  "expected": {
+    "t": "mode",
+    "mode": {
+      "name": "Competitive",
+      "scoringStrategy": {
+        "t": "scoring.fixed"
+      },
+      "importConstraint": {
+        "t": "import.minPhotos",
+        "minCount": 50
+      },
+      "sessionStructure": {
+        "t": "structure.tournament",
+        "totalRounds": 20
+      },
+      "revealPolicy": {
+        "t": "reveal.immediate"
+      }
+    }
+  },
+  "wire": "{\"protocolVersion\":1,\"message\":{\"t\":\"mode\",\"mode\":{\"name\":\"Competitive\",\"scoringStrategy\":{\"t\":\"scoring.fixed\"},\"importConstraint\":{\"t\":\"import.minPhotos\",\"minCount\":50},\"sessionStructure\":{\"t\":\"structure.tournament\",\"totalRounds\":20},\"revealPolicy\":{\"t\":\"reveal.immediate\"}}}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjEsIm1lc3NhZ2UiOnsidCI6Im1vZGUiLCJtb2RlIjp7Im5hbWUiOiJDb21wZXRpdGl2ZSIsInNjb3JpbmdTdHJhdGVneSI6eyJ0Ijoic2NvcmluZy5maXhlZCJ9LCJpbXBvcnRDb25zdHJhaW50Ijp7InQiOiJpbXBvcnQubWluUGhvdG9zIiwibWluQ291bnQiOjUwfSwic2Vzc2lvblN0cnVjdHVyZSI6eyJ0Ijoic3RydWN0dXJlLnRvdXJuYW1lbnQiLCJ0b3RhbFJvdW5kcyI6MjB9LCJyZXZlYWxQb2xpY3kiOnsidCI6InJldmVhbC5pbW1lZGlhdGUifX19fQ=="
+}

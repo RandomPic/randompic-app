@@ -1,0 +1,5 @@
+{
+  "description": "A valid envelope followed by extra bytes.",
+  "wire": "{\"protocolVersion\":1,\"message\":{\"t\":\"hello\",\"playerId\":\"p1\",\"displayName\":\"Alice\",\"isHost\":true}}x",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjEsIm1lc3NhZ2UiOnsidCI6ImhlbGxvIiwicGxheWVySWQiOiJwMSIsImRpc3BsYXlOYW1lIjoiQWxpY2UiLCJpc0hvc3QiOnRydWV9fXg="
+}

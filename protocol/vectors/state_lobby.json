@@ -1,0 +1,44 @@
+{
+  "description": "Host to everyone: a lobby snapshot, every optional field left to its default.",
+  "expected": {
+    "t": "state",
+    "session": {
+      "id": "s1",
+      "hostId": "p1",
+      "mode": {
+        "name": "Casual",
+        "scoringStrategy": {
+          "t": "scoring.none"
+        },
+        "importConstraint": {
+          "t": "import.none"
+        },
+        "sessionStructure": {
+          "t": "structure.single"
+        },
+        "revealPolicy": {
+          "t": "reveal.timed",
+          "durationMs": 45000
+        }
+      },
+      "players": [
+        {
+          "id": "p1",
+          "displayName": "Alice",
+          "deviceEndpointId": "local",
+          "isHost": true
+        }
+      ],
+      "pickPool": [],
+      "mediaOwners": {},
+      "manifestSizes": {},
+      "playedItemIds": [],
+      "currentRound": null,
+      "roundNumber": 0,
+      "scores": {},
+      "state": "LOBBY"
+    }
+  },
+  "wire": "{\"protocolVersion\":1,\"message\":{\"t\":\"state\",\"session\":{\"id\":\"s1\",\"hostId\":\"p1\",\"mode\":{\"name\":\"Casual\",\"scoringStrategy\":{\"t\":\"scoring.none\"},\"importConstraint\":{\"t\":\"import.none\"},\"sessionStructure\":{\"t\":\"structure.single\"},\"revealPolicy\":{\"t\":\"reveal.timed\",\"durationMs\":45000}},\"players\":[{\"id\":\"p1\",\"displayName\":\"Alice\",\"deviceEndpointId\":\"local\",\"isHost\":true}],\"pickPool\":[],\"mediaOwners\":{},\"manifestSizes\":{},\"playedItemIds\":[],\"currentRound\":null,\"roundNumber\":0,\"scores\":{},\"state\":\"LOBBY\"}}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjEsIm1lc3NhZ2UiOnsidCI6InN0YXRlIiwic2Vzc2lvbiI6eyJpZCI6InMxIiwiaG9zdElkIjoicDEiLCJtb2RlIjp7Im5hbWUiOiJDYXN1YWwiLCJzY29yaW5nU3RyYXRlZ3kiOnsidCI6InNjb3Jpbmcubm9uZSJ9LCJpbXBvcnRDb25zdHJhaW50Ijp7InQiOiJpbXBvcnQubm9uZSJ9LCJzZXNzaW9uU3RydWN0dXJlIjp7InQiOiJzdHJ1Y3R1cmUuc2luZ2xlIn0sInJldmVhbFBvbGljeSI6eyJ0IjoicmV2ZWFsLnRpbWVkIiwiZHVyYXRpb25NcyI6NDUwMDB9fSwicGxheWVycyI6W3siaWQiOiJwMSIsImRpc3BsYXlOYW1lIjoiQWxpY2UiLCJkZXZpY2VFbmRwb2ludElkIjoibG9jYWwiLCJpc0hvc3QiOnRydWV9XSwicGlja1Bvb2wiOltdLCJtZWRpYU93bmVycyI6e30sIm1hbmlmZXN0U2l6ZXMiOnt9LCJwbGF5ZWRJdGVtSWRzIjpbXSwiY3VycmVudFJvdW5kIjpudWxsLCJyb3VuZE51bWJlciI6MCwic2NvcmVzIjp7fSwic3RhdGUiOiJMT0JCWSJ9fX0="
+}

@@ -1,0 +1,11 @@
+{
+  "description": "First message on any connection, here from the host.",
+  "expected": {
+    "t": "hello",
+    "playerId": "p1",
+    "displayName": "Alice",
+    "isHost": true
+  },
+  "wire": "{\"protocolVersion\":1,\"message\":{\"t\":\"hello\",\"playerId\":\"p1\",\"displayName\":\"Alice\",\"isHost\":true}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjEsIm1lc3NhZ2UiOnsidCI6ImhlbGxvIiwicGxheWVySWQiOiJwMSIsImRpc3BsYXlOYW1lIjoiQWxpY2UiLCJpc0hvc3QiOnRydWV9fQ=="
+}

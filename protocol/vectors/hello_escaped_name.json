@@ -1,0 +1,11 @@
+{
+  "description": "Non-ASCII text, quotes, a backslash and a newline: UTF-8 bytes and JSON escapes are pinned.",
+  "expected": {
+    "t": "hello",
+    "playerId": "p2",
+    "displayName": "Zoé \"Z\" \\ 🎉\n",
+    "isHost": false
+  },
+  "wire": "{\"protocolVersion\":1,\"message\":{\"t\":\"hello\",\"playerId\":\"p2\",\"displayName\":\"Zoé \\\"Z\\\" \\\\ 🎉\\n\",\"isHost\":false}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjEsIm1lc3NhZ2UiOnsidCI6ImhlbGxvIiwicGxheWVySWQiOiJwMiIsImRpc3BsYXlOYW1lIjoiWm/DqSBcIlpcIiBcXCDwn46JXG4iLCJpc0hvc3QiOmZhbHNlfX0="
+}

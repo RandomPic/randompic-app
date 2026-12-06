@@ -1,0 +1,5 @@
+{
+  "description": "Another protocol version: dropped, never half-decoded.",
+  "wire": "{\"protocolVersion\":999,\"message\":{\"t\":\"hello\",\"playerId\":\"p1\",\"displayName\":\"Alice\",\"isHost\":true}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjk5OSwibWVzc2FnZSI6eyJ0IjoiaGVsbG8iLCJwbGF5ZXJJZCI6InAxIiwiZGlzcGxheU5hbWUiOiJBbGljZSIsImlzSG9zdCI6dHJ1ZX19"
+}

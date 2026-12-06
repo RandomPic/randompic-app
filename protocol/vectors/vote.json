@@ -1,0 +1,11 @@
+{
+  "description": "Client to host: elapsedMs is measured by the voting device.",
+  "expected": {
+    "t": "vote",
+    "playerId": "p2",
+    "guessedOwnerId": "p1",
+    "elapsedMs": 4321
+  },
+  "wire": "{\"protocolVersion\":1,\"message\":{\"t\":\"vote\",\"playerId\":\"p2\",\"guessedOwnerId\":\"p1\",\"elapsedMs\":4321}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjEsIm1lc3NhZ2UiOnsidCI6InZvdGUiLCJwbGF5ZXJJZCI6InAyIiwiZ3Vlc3NlZE93bmVySWQiOiJwMSIsImVsYXBzZWRNcyI6NDMyMX19"
+}
