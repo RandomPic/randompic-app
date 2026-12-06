@@ -1,0 +1,318 @@
+package com.randompic.game
+
+import com.randompic.model.FixedPointScoring
+import com.randompic.model.GameMode
+import com.randompic.model.ImmediateReveal
+import com.randompic.model.MinimumPhotosConstraint
+import com.randompic.model.MultiRoundTournament
+import com.randompic.model.NoConstraint
+import com.randompic.model.NoScoring
+import com.randompic.model.Player
+import com.randompic.model.Session
+import com.randompic.model.SessionState
+import com.randompic.model.SingleSession
+import com.randompic.model.TimeWeightedScoring
+import com.randompic.model.TimedReveal
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class GameEngineTest {
+
+    private var clock = 1_000L
+    private val engine = GameEngine(random = Random(1), now = { clock })
+
+    private val host = Player("host1", "Host", "local", isHost = true)
+    private val p2 = Player("p2", "Player 2", "e2", isHost = false)
+    private val p3 = Player("p3", "Player 3", "e3", isHost = false)
+
+    private fun session(
+        mode: GameMode = competitive,
+        players: List<Player> = listOf(host, p2),
+        pool: List<String> = emptyList(),
+        owners: Map<String, String> = emptyMap()
+    ) = Session(
+        id = "s1",
+        hostId = host.id,
+        mode = mode,
+        players = players,
+        pickPool = pool,
+        mediaOwners = owners,
+        state = SessionState.LOBBY
+    )
+
+    private val competitive = GameMode(
+        "Competitive", FixedPointScoring, NoConstraint, SingleSession, ImmediateReveal
+    )
+    private val casual = GameMode(
+        "Casual", NoScoring, NoConstraint, SingleSession, ImmediateReveal
+    )
+    private val speed = GameMode(
+        "Speed", TimeWeightedScoring(), NoConstraint, SingleSession, ImmediateReveal
+    )
+
+    // --- Lobby ---------------------------------------------------------------
+
+    @Test
+    fun playerJoiningTwiceDoesNotDuplicate() {
+        var s = session(players = listOf(host))
+        s = engine.reduce(s, GameEvent.PlayerJoined(p2))
+        s = engine.reduce(s, GameEvent.PlayerJoined(p2))
+        assertEquals(2, s.players.size)
+    }
+
+    @Test
+    fun rejoiningRefreshesTheEndpointBinding() {
+        var s = session(players = listOf(host))
+        s = engine.reduce(s, GameEvent.PlayerJoined(p2))
+        s = engine.reduce(s, GameEvent.PlayerJoined(p2.copy(deviceEndpointId = "e2-new")))
+        assertEquals(2, s.players.size)
+        assertEquals("e2-new", s.players.first { it.id == "p2" }.deviceEndpointId)
+    }
+
+    @Test
+    fun blankMediaIdsAreRejectedFromTheManifest() {
+        // An empty manifest used to decode to [""] and put a phantom, ownerless id in the pool.
+        var s = session(players = listOf(host))
+        s = engine.reduce(s, GameEvent.ManifestReceived("host1", listOf("", "m1", "")))
+        assertEquals(listOf("m1"), s.pickPool)
+        assertEquals(1, s.manifestSizes["host1"])
+    }
+
+    @Test
+    fun aMediaIdCannotBeClaimedTwice() {
+        var s = session(players = listOf(host, p2))
+        s = engine.reduce(s, GameEvent.ManifestReceived("host1", listOf("m1")))
+        s = engine.reduce(s, GameEvent.ManifestReceived("p2", listOf("m1", "m2")))
+        assertEquals("host1", s.mediaOwners["m1"])
+        assertEquals("p2", s.mediaOwners["m2"])
+    }
+
+    @Test
+    fun minimumPhotosConstraintBlocksStartUntilEveryPlayerImportsEnough() {
+        val champion = GameMode(
+            "Champion", FixedPointScoring, MinimumPhotosConstraint(2),
+            SingleSession, ImmediateReveal
+        )
+        var s = session(mode = champion)
+        s = engine.reduce(s, GameEvent.ManifestReceived("host1", listOf("m1", "m2")))
+        assertFalse(engine.canStart(s))
+        assertEquals(SessionState.LOBBY, engine.reduce(s, GameEvent.StartSession).state)
+
+        s = engine.reduce(s, GameEvent.ManifestReceived("p2", listOf("m3", "m4")))
+        assertTrue(engine.canStart(s))
+        assertEquals(SessionState.IN_ROUND, engine.reduce(s, GameEvent.StartSession).state)
+    }
+
+    @Test
+    fun cannotStartWithAnEmptyPool() {
+        assertFalse(engine.canStart(session()))
+    }
+
+    // --- Rounds --------------------------------------------------------------
+
+    @Test
+    fun startingASessionOpensARoundWithATimedDeadline() {
+        val timed = competitive.copy(revealPolicy = TimedReveal(30_000))
+        val s = engine.reduce(
+            session(mode = timed, pool = listOf("m1"), owners = mapOf("m1" to "host1")),
+            GameEvent.StartSession
+        )
+        assertEquals(SessionState.IN_ROUND, s.state)
+        assertNotNull(s.currentRound)
+        assertEquals(clock + 30_000, s.currentRound.deadlineAtMs)
+        assertEquals(1, s.roundNumber)
+    }
+
+    @Test
+    fun roundSelectionIsReproducibleForAGivenSeed() {
+        val pool = listOf("m1", "m2", "m3", "m4", "m5")
+        fun pick() = GameEngine(random = Random(42), now = { clock })
+            .reduce(session(pool = pool), GameEvent.StartSession)
+            .currentRound?.mediaItemId
+
+        assertEquals(pick(), pick())
+    }
+
+    @Test
+    fun ownerDoesNotVoteAndTheRoundRevealsOnceTheOthersHave() {
+        var s = session(players = listOf(host, p2, p3), pool = listOf("m1"), owners = mapOf("m1" to "host1"))
+        s = engine.reduce(s, GameEvent.StartSession)
+
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", clock))
+        assertEquals(SessionState.IN_ROUND, s.state)
+
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p3", "host1", clock))
+        assertEquals(SessionState.REVEAL, s.state)
+    }
+
+    @Test
+    fun ownerVoteIsIgnored() {
+        var s = session(pool = listOf("m1"), owners = mapOf("m1" to "host1"))
+        s = engine.reduce(s, GameEvent.StartSession)
+        s = engine.reduce(s, GameEvent.VoteSubmitted("host1", "p2", clock))
+        assertTrue(s.currentRound!!.votes.isEmpty())
+        assertEquals(SessionState.IN_ROUND, s.state)
+    }
+
+    @Test
+    fun aPlayerCannotChangeTheirVote() {
+        var s = session(players = listOf(host, p2, p3), pool = listOf("m1"), owners = mapOf("m1" to "host1"))
+        s = engine.reduce(s, GameEvent.StartSession)
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", clock))
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "p3", clock + 5_000))
+        assertEquals("host1", s.currentRound!!.votes["p2"]!!.guessedOwnerId)
+    }
+
+    @Test
+    fun timeExpiringRevealsTheRound() {
+        var s = session(players = listOf(host, p2, p3), pool = listOf("m1"), owners = mapOf("m1" to "host1"))
+        s = engine.reduce(s, GameEvent.StartSession)
+        s = engine.reduce(s, GameEvent.TimeExpired)
+        assertEquals(SessionState.REVEAL, s.state)
+    }
+
+    @Test
+    fun aPlayerLeavingMidRoundUnblocksTheReveal() {
+        // Previously the round waited on a vote that could never arrive, hanging the game.
+        var s = session(players = listOf(host, p2, p3), pool = listOf("m1"), owners = mapOf("m1" to "host1"))
+        s = engine.reduce(s, GameEvent.StartSession)
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", clock))
+        assertEquals(SessionState.IN_ROUND, s.state)
+
+        s = engine.reduce(s, GameEvent.PlayerLeft("p3"))
+        assertEquals(SessionState.REVEAL, s.state)
+        assertEquals(2, s.players.size)
+    }
+
+    @Test
+    fun aLeavingPlayersVoteIsDiscarded() {
+        var s = session(players = listOf(host, p2, p3), pool = listOf("m1"), owners = mapOf("m1" to "host1"))
+        s = engine.reduce(s, GameEvent.StartSession)
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", clock))
+        s = engine.reduce(s, GameEvent.PlayerLeft("p2"))
+        assertNull(s.currentRound!!.votes["p2"])
+    }
+
+    // --- Scoring -------------------------------------------------------------
+
+    @Test
+    fun fixedScoringAwardsOnePointPerCorrectGuess() {
+        var s = session(players = listOf(host, p2, p3), pool = listOf("m1"), owners = mapOf("m1" to "host1"))
+        s = engine.reduce(s, GameEvent.StartSession)
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", clock))
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p3", "host1", clock))
+        assertEquals(1, s.scores["p2"])
+        assertEquals(1, s.scores["p3"])
+        assertNull(s.scores["host1"], "Owner fooled nobody")
+    }
+
+    @Test
+    fun ownerScoresOnePointPerFooledPlayer() {
+        var s = session(players = listOf(host, p2, p3), pool = listOf("m1"), owners = mapOf("m1" to "host1"))
+        s = engine.reduce(s, GameEvent.StartSession)
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "p3", clock))
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p3", "p2", clock))
+        assertEquals(2, s.scores["host1"])
+        assertNull(s.scores["p2"])
+    }
+
+    @Test
+    fun casualModeRecordsNoScoresAtAll() {
+        // Gating on `ownerId != null` instead of the strategy inserted zero entries and made
+        // ScoreScreen render a leaderboard for a deliberately score-free mode.
+        var s = session(mode = casual, players = listOf(host, p2), pool = listOf("m1"), owners = mapOf("m1" to "host1"))
+        s = engine.reduce(s, GameEvent.StartSession)
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", clock))
+        assertEquals(SessionState.REVEAL, s.state)
+        assertTrue(s.scores.isEmpty(), "Casual mode must leave scores empty")
+    }
+
+    @Test
+    fun timeWeightedScoringDecaysWithTheVotersOwnTimestamp() {
+        var s = session(mode = speed, players = listOf(host, p2), pool = listOf("m1"), owners = mapOf("m1" to "host1"))
+        s = engine.reduce(s, GameEvent.StartSession)
+        val startedAt = s.currentRound!!.startedAt
+
+        // 4s elapsed -> 5 - (4000/2000) = 3 points.
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", startedAt + 4_000))
+        assertEquals(3, s.scores["p2"])
+    }
+
+    @Test
+    fun timeWeightedScoringIsFlooredAtTheMinimum() {
+        var s = session(mode = speed, players = listOf(host, p2), pool = listOf("m1"), owners = mapOf("m1" to "host1"))
+        s = engine.reduce(s, GameEvent.StartSession)
+        val startedAt = s.currentRound!!.startedAt
+
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", startedAt + 600_000))
+        assertEquals(1, s.scores["p2"])
+    }
+
+    @Test
+    fun aVoteTimestampedBeforeTheRoundStartCannotExceedTheMaximum() {
+        var s = session(mode = speed, players = listOf(host, p2), pool = listOf("m1"), owners = mapOf("m1" to "host1"))
+        s = engine.reduce(s, GameEvent.StartSession)
+        val startedAt = s.currentRound!!.startedAt
+
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", startedAt - 60_000))
+        assertEquals(5, s.scores["p2"])
+    }
+
+    // --- Session structure ---------------------------------------------------
+
+    @Test
+    fun sessionEndsWhenThePoolIsExhausted() {
+        var s = session(pool = listOf("m1"), owners = mapOf("m1" to "host1"))
+        s = engine.reduce(s, GameEvent.StartSession)
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", clock))
+        s = engine.reduce(s, GameEvent.NextRound)
+        assertEquals(SessionState.ENDED, s.state)
+        assertNull(s.currentRound)
+    }
+
+    @Test
+    fun tournamentEndsAfterTheConfiguredNumberOfRounds() {
+        val tournament = competitive.copy(sessionStructure = MultiRoundTournament(totalRounds = 2))
+        var s = session(
+            mode = tournament,
+            pool = listOf("m1", "m2", "m3", "m4"),
+            owners = mapOf("m1" to "host1", "m2" to "host1", "m3" to "host1", "m4" to "host1")
+        )
+        s = engine.reduce(s, GameEvent.StartSession)
+        assertEquals(1, s.roundNumber)
+        s = engine.reduce(s, GameEvent.TimeExpired)
+        s = engine.reduce(s, GameEvent.NextRound)
+        assertEquals(2, s.roundNumber)
+        s = engine.reduce(s, GameEvent.TimeExpired)
+        s = engine.reduce(s, GameEvent.NextRound)
+        assertEquals(SessionState.ENDED, s.state)
+    }
+
+    @Test
+    fun returningToLobbyClearsScoresAndPlayedItems() {
+        // Scores used to carry over, making "Final Scores" cumulative across games.
+        var s = session(pool = listOf("m1", "m2"), owners = mapOf("m1" to "host1", "m2" to "host1"))
+        s = engine.reduce(s, GameEvent.StartSession)
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", clock))
+        assertEquals(1, s.scores["p2"])
+
+        s = engine.reduce(s, GameEvent.ReturnToLobby)
+        assertEquals(SessionState.LOBBY, s.state)
+        assertTrue(s.scores.isEmpty())
+        assertTrue(s.playedItemIds.isEmpty())
+        assertEquals(0, s.roundNumber)
+        assertNull(s.currentRound)
+        assertEquals(2, s.pickPool.size, "Pool survives so the next game can reuse it")
+    }
+
+    @Test
+    fun modeChangeIsAppliedInTheLobby() {
+        val s = engine.reduce(session(), GameEvent.ModeChanged(speed))
+        assertEquals("Speed", s.mode.name)
+    }
+}

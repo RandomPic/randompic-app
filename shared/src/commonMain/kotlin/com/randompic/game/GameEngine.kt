@@ -1,0 +1,257 @@
+package com.randompic.game
+
+import com.randompic.diagnostics.DiagnosticEvent
+import com.randompic.diagnostics.DiagnosticLog
+import com.randompic.model.FixedPointScoring
+import com.randompic.model.GameMode
+import com.randompic.model.ImmediateReveal
+import com.randompic.model.MinimumPhotosConstraint
+import com.randompic.model.MultiRoundTournament
+import com.randompic.model.NoConstraint
+import com.randompic.model.NoScoring
+import com.randompic.model.Player
+import com.randompic.model.Round
+import com.randompic.model.Session
+import com.randompic.model.SessionState
+import com.randompic.model.TimeWeightedScoring
+import com.randompic.model.TimedReveal
+import com.randompic.model.Vote
+import kotlin.random.Random
+
+sealed class GameEvent {
+    data class PlayerJoined(val player: Player) : GameEvent()
+    data class PlayerLeft(val playerId: String) : GameEvent()
+    data class ManifestReceived(val playerId: String, val mediaIds: List<String>) : GameEvent()
+    data class ModeChanged(val mode: GameMode) : GameEvent()
+    data object StartSession : GameEvent()
+    data object NextRound : GameEvent()
+    data object ReturnToLobby : GameEvent()
+
+    /**
+     * [elapsedMs] is elapsed round time, computed by the voting device to avoid clock skew.
+     */
+    data class VoteSubmitted(
+        val playerId: String,
+        val guessedOwnerId: String,
+        val elapsedMs: Long
+    ) : GameEvent()
+
+    /** Round timer elapsed; force the reveal so a silent or dropped player cannot stall the game. */
+    data object TimeExpired : GameEvent()
+}
+
+/**
+ * Pure reducer over [Session]. Holds no platform dependencies and no clock or RNG access
+ * of its own — both are injected so that rounds are reproducible under test.
+ *
+ * [now] has no default: the shared module has no platform clock, so the caller decides which
+ * clock stamps [Round.startedAt] and [Round.deadlineAtMs] (the prototype used wall-clock time).
+ */
+class GameEngine(
+    private val random: Random = Random.Default,
+    private val now: () -> Long,
+    private val diagnostics: DiagnosticLog = DiagnosticLog.NoOp
+) {
+
+    fun reduce(state: Session, event: GameEvent): Session {
+        // Leaving is handled uniformly: a player can drop in any state, and dropping may be
+        // what unblocks a round that was waiting on their vote.
+        if (event is GameEvent.PlayerLeft) return handlePlayerLeft(state, event.playerId)
+
+        return when (state.state) {
+            SessionState.LOBBY -> handleLobbyEvent(state, event)
+            SessionState.IN_ROUND -> handleInRoundEvent(state, event)
+            SessionState.REVEAL -> handleRevealEvent(state, event)
+            SessionState.ENDED -> handleEndedEvent(state, event)
+        }
+    }
+
+    /** True when [GameEvent.StartSession] would actually start the game, for UI enablement. */
+    fun canStart(state: Session): Boolean {
+        if (state.pickPool.isEmpty()) return false
+        return when (val constraint = state.mode.importConstraint) {
+            NoConstraint -> true
+            is MinimumPhotosConstraint ->
+                state.players.all { (state.manifestSizes[it.id] ?: 0) >= constraint.minCount }
+        }
+    }
+
+    private fun handleLobbyEvent(state: Session, event: GameEvent): Session = when (event) {
+        is GameEvent.PlayerJoined ->
+            if (state.players.none { it.id == event.player.id }) {
+                state.copy(players = state.players + event.player)
+            } else {
+                // Reconnect: refresh the endpoint binding rather than duplicating the player.
+                state.copy(
+                    players = state.players.map {
+                        if (it.id == event.player.id) event.player else it
+                    }
+                )
+            }
+
+        is GameEvent.ManifestReceived -> {
+            val newOwners = state.mediaOwners.toMutableMap()
+            // Drop ids already claimed by someone else so a late duplicate cannot steal ownership.
+            val fresh = event.mediaIds.filter { it.isNotBlank() && it !in newOwners }
+            fresh.forEach { newOwners[it] = event.playerId }
+            state.copy(
+                pickPool = (state.pickPool + fresh).distinct(),
+                mediaOwners = newOwners,
+                manifestSizes = state.manifestSizes +
+                    (event.playerId to ((state.manifestSizes[event.playerId] ?: 0) + fresh.size))
+            )
+        }
+
+        is GameEvent.ModeChanged -> state.copy(mode = event.mode)
+
+        GameEvent.StartSession -> if (canStart(state)) startNewRound(state) else state
+
+        else -> state
+    }
+
+    private fun handleInRoundEvent(state: Session, event: GameEvent): Session = when (event) {
+        is GameEvent.VoteSubmitted -> {
+            val round = state.currentRound
+            if (round == null) {
+                state
+            } else {
+                val ownerId = state.mediaOwners[round.mediaItemId]
+                // The owner does not vote on their own photo, and a player cannot change a
+                // submitted vote (which would let them re-time a time-weighted answer).
+                if (event.playerId == ownerId || round.votes.containsKey(event.playerId)) {
+                    state
+                } else {
+                    diagnostics.record { at -> DiagnosticEvent.VoteSubmitted(at, roundNumber = state.roundNumber) }
+                    val updated = round.copy(
+                        votes = round.votes + (event.playerId to Vote(event.guessedOwnerId, event.elapsedMs))
+                    )
+                    val withVote = state.copy(currentRound = updated)
+                    if (allVotesIn(withVote)) transitionToReveal(withVote) else withVote
+                }
+            }
+        }
+
+        GameEvent.TimeExpired -> transitionToReveal(state)
+
+        else -> state
+    }
+
+    private fun handleRevealEvent(state: Session, event: GameEvent): Session = when (event) {
+        GameEvent.NextRound -> startNewRound(state)
+        GameEvent.ReturnToLobby -> resetToLobby(state)
+        else -> state
+    }
+
+    private fun handleEndedEvent(state: Session, event: GameEvent): Session = when (event) {
+        GameEvent.ReturnToLobby -> resetToLobby(state)
+        else -> state
+    }
+
+    private fun handlePlayerLeft(state: Session, playerId: String): Session {
+        if (state.players.none { it.id == playerId }) return state
+
+        val remaining = state.players.filter { it.id != playerId }
+        val withoutPlayer = state.copy(
+            players = remaining,
+            // Their vote leaves with them so the remaining-vote count stays consistent.
+            currentRound = state.currentRound?.let { it.copy(votes = it.votes - playerId) }
+        )
+
+        // Losing the last voter must not leave the round hanging forever.
+        return if (withoutPlayer.state == SessionState.IN_ROUND && allVotesIn(withoutPlayer)) {
+            transitionToReveal(withoutPlayer)
+        } else {
+            withoutPlayer
+        }
+    }
+
+    /** Everyone except the photo's owner has voted. */
+    private fun allVotesIn(state: Session): Boolean {
+        val round = state.currentRound ?: return false
+        val ownerId = state.mediaOwners[round.mediaItemId]
+        val expected = state.players.count { it.id != ownerId }
+        return expected > 0 && round.votes.size >= expected
+    }
+
+    private fun resetToLobby(state: Session): Session = state.copy(
+        state = SessionState.LOBBY,
+        playedItemIds = emptySet(),
+        currentRound = null,
+        roundNumber = 0,
+        // A new game starts from zero; carrying scores over made "Final Scores" cumulative.
+        scores = emptyMap()
+    )
+
+    private fun startNewRound(state: Session): Session {
+        val structure = state.mode.sessionStructure
+        if (structure is MultiRoundTournament && state.roundNumber >= structure.totalRounds) {
+            return state.copy(state = SessionState.ENDED, currentRound = null)
+        }
+
+        val available = state.pickPool.filter { it !in state.playedItemIds }
+        if (available.isEmpty()) {
+            return state.copy(state = SessionState.ENDED, currentRound = null)
+        }
+
+        val nextItem = available[random.nextInt(available.size)]
+        val startedAt = now()
+        val round = Round(
+            mediaItemId = nextItem,
+            votes = emptyMap(),
+            revealedOwnerId = null,
+            startedAt = startedAt,
+            deadlineAtMs = when (val policy = state.mode.revealPolicy) {
+                ImmediateReveal -> null
+                is TimedReveal -> startedAt + policy.durationMs
+            }
+        )
+        val next = state.copy(
+            state = SessionState.IN_ROUND,
+            playedItemIds = state.playedItemIds + nextItem,
+            roundNumber = state.roundNumber + 1,
+            currentRound = round
+        )
+        diagnostics.record { at -> DiagnosticEvent.RoundAdvanced(at, roundNumber = next.roundNumber) }
+        return next
+    }
+
+    private fun transitionToReveal(state: Session): Session {
+        val round = state.currentRound ?: return state.copy(state = SessionState.REVEAL)
+        val ownerId = state.mediaOwners[round.mediaItemId]
+        val revealed = round.copy(revealedOwnerId = ownerId)
+
+        val strategy = state.mode.scoringStrategy
+        // NoScoring must not touch the score map at all: writing zeroes made ScoreScreen
+        // render a full "0 pts" leaderboard for a deliberately score-free mode.
+        if (ownerId == null || strategy is NoScoring) {
+            return state.copy(state = SessionState.REVEAL, currentRound = revealed)
+        }
+
+        val newScores = state.scores.toMutableMap()
+        var fooledCount = 0
+
+        round.votes.forEach { (playerId, vote) ->
+            if (playerId == ownerId) return@forEach // defensive; the owner cannot vote
+            if (vote.guessedOwnerId == ownerId) {
+                val points = when (strategy) {
+                    NoScoring -> 0 // unreachable, guarded above
+                    FixedPointScoring -> 1
+                    is TimeWeightedScoring -> {
+                        val elapsed = vote.elapsedMs.coerceAtLeast(0)
+                        val decay = (elapsed / strategy.decayIntervalMs).toInt()
+                        (strategy.maxPoints - decay).coerceAtLeast(strategy.minPoints)
+                    }
+                }
+                newScores[playerId] = (newScores[playerId] ?: 0) + points
+            } else {
+                fooledCount++
+            }
+        }
+
+        if (fooledCount > 0) {
+            newScores[ownerId] = (newScores[ownerId] ?: 0) + fooledCount
+        }
+
+        return state.copy(state = SessionState.REVEAL, currentRound = revealed, scores = newScores)
+    }
+}
