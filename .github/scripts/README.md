@@ -48,5 +48,5 @@ d'assertion retirées de plus qu'ajoutées dans les tests, vecteur de protocole 
 diff d'un fichier source trop gros pour être lu.
 
 Le workflow de merge ne se déclenche qu'à la fin des workflows listés sous `workflow_run` dans
-`merge.yml` (aujourd'hui `CI` et `Script tests`). Un nouveau workflow de checks doit y être ajouté,
-sinon sa fin ne relance pas le tri.
+`merge.yml` (aujourd'hui `CI`, `Script tests` et `Secret scan`). Un nouveau workflow de checks doit
+y être ajouté, sinon sa fin ne relance pas le tri.

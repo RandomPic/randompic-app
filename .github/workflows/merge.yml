@@ -20,7 +20,7 @@ name: Merge
 
 on:
   workflow_run:
-    workflows: [CI, Script tests]
+    workflows: [CI, Script tests, Secret scan]
     types: [completed]
   pull_request_target:
     branches: [dev]

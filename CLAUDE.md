@@ -49,9 +49,13 @@ Prérequis : JDK 17 ou plus récent, et le SDK Android (`ANDROID_HOME`, ou `sdk.
 | Build debug | `./gradlew :androidApp:assembleDebug` |
 | Build release (R8) | `./gradlew :androidApp:assembleRelease` |
 | Tout ce qui précède | `./gradlew :shared:jvmTest :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :androidApp:assembleDebug` |
+| Scan de secrets des commits de la branche | `gitleaks git --redact --ignore-gitleaks-allow --log-opts="origin/dev..HEAD"` |
 
 **Simulations de parties** : ce sont des tests de `shared/src/commonTest` qui jouent des parties à
 N joueurs sur le faux transport (issue #16). Elles tournent avec `./gradlew :shared:jvmTest`.
+
+gitleaks n'est pas installé dans le conteneur : prends le binaire des releases officielles, à la
+version et au SHA-256 fixés dans `.github/workflows/gitleaks.yml`.
 
 Le conteneur des sessions Claude n'a pas de KVM : pas d'émulateur Android ni de test instrumenté en
 local, ils tournent en CI. Les cibles iOS ne compilent que sur macOS (CI macOS ou Mac du porteur du
@@ -119,12 +123,23 @@ gradlew.bat
 **/Package.resolved
 tools/report-worker/**
 **/*ReportSink*
+.gitleaks.toml
+.gitleaksignore
 ```
 
 **Envoi hors de l'appareil.** La seule donnée qui quitte les téléphones pour internet est le bug
 report que le joueur envoie lui-même (spec §10, décision D4). Le code qui l'envoie implémente
 `ReportSink` dans un fichier dont le nom contient `ReportSink`, ce qui le rend sensible. N'ajoute
 aucun autre appel réseau vers internet ; si une tâche semble en demander un, mets `needs-human`.
+
+## Secrets
+
+Le workflow `Secret scan` (gitleaks) scanne chaque commit des PR, et tout l'historique chaque semaine.
+
+- Un secret trouvé dans un commit déjà poussé doit être révoqué : le retirer de la branche ne suffit
+  pas. Arrête ce point, mets `needs-human` et dis où il est, sans recopier sa valeur.
+- Un faux positif se déclare dans `.gitleaks.toml`, avec sa raison ; la PR attend alors le porteur du
+  projet (fichier sensible). Les commentaires `gitleaks:allow` sont ignorés par la CI.
 
 ## Protocole réseau
 

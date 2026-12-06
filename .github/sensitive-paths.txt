@@ -36,3 +36,7 @@ gradlew.bat
 # Anything that sends data off the device (spec §10, decision D4)
 tools/report-worker/**
 **/*ReportSink*
+
+# Secret scan allowlists (issue #5): an entry there silences gitleaks
+.gitleaks.toml
+.gitleaksignore
