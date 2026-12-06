@@ -50,6 +50,8 @@ SENSITIVE_SAMPLES = [
     "shared/src/commonMain/kotlin/app/randompic/diagnostics/ReportSink.kt",
     "androidApp/src/main/kotlin/app/randompic/diagnostics/HttpReportSink.kt",
     "iosApp/iosApp/Diagnostics/URLSessionReportSink.swift",
+    ".gitleaks.toml",
+    ".gitleaksignore",
 ]
 
 # Close to a sensitive path, but not one.
@@ -64,6 +66,7 @@ SAFE_SAMPLES = [
     "protocol/vectors/hello.json",
     "gradle.properties.md",
     "tools/other/index.ts",
+    "docs/.gitleaks.toml",
 ]
 
 

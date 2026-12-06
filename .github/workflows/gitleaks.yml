@@ -1,0 +1,100 @@
+# Secret scan with gitleaks (issue #5).
+#
+# GitHub's own secret scanning is paid on a private repository, and the official gitleaks
+# action needs a paid licence for an organisation: this workflow runs the gitleaks binary from
+# its official releases, at a fixed version whose SHA-256 is checked before use.
+#
+#   - On every pull request to dev: scans each commit of the pull request (origin/dev..head), so
+#     a secret pushed then removed within the pull request is still reported.
+#   - Every Monday, and on demand: scans the whole history of every branch.
+#
+# Findings are redacted: the secret itself never reaches the log. A leak fails the job. A secret
+# found in a commit has already been pushed: removing it is not enough, it must be revoked.
+#
+# A pull request cannot silence its own finding: inline `gitleaks:allow` comments are ignored,
+# and .gitleaks.toml and .gitleaksignore, where false positives are declared with their reason,
+# are sensitive paths (.github/sensitive-paths.txt).
+#
+# The merge workflow listens to this workflow (workflow_run): keep its name in sync there.
+#
+# Budget: one job of about 20 seconds (billed one minute) per push to a pull request, plus one
+# a week.
+
+name: Secret scan
+
+on:
+  pull_request:
+    branches: [dev]
+  schedule:
+    # Mondays at 04:47 UTC: whole history.
+    - cron: '47 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Update both together from https://github.com/gitleaks/gitleaks/releases: the SHA-256 is the
+  # linux_x64 line of gitleaks_<version>_checksums.txt. Dependabot does not see these.
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  gitleaks:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The head of the pull request rather than the merge commit GitHub builds, with the
+          # whole history of every branch so that origin/dev..head resolves.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install gitleaks
+        run: |
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/gitleaks" gitleaks
+          echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"
+
+      - name: Scan
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # gitleaks reports "no leaks found" when git cannot read the history it was given:
+          # check the history first so that the job never passes without scanning.
+          if [ "$(git rev-parse --is-shallow-repository)" != "false" ]; then
+            echo "::error::Shallow clone: the history cannot be scanned."
+            exit 1
+          fi
+
+          args=(git --no-banner --no-color --redact --verbose --ignore-gitleaks-allow)
+          if [ "$EVENT" = "pull_request" ]; then
+            git rev-parse --verify --quiet "origin/$BASE_REF^{commit}" > /dev/null || {
+              echo "::error::Base branch origin/$BASE_REF not found."
+              exit 1
+            }
+            range="origin/$BASE_REF..HEAD"
+            echo "Commits of the pull request ($range): $(git rev-list --count "$range")"
+            args+=(--log-opts="$range")
+          else
+            echo "Whole history: $(git rev-list --all --count) commits."
+          fi
+
+          gitleaks version
+          gitleaks "${args[@]}" .

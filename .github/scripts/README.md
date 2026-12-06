@@ -6,6 +6,7 @@ le YAML.
 | Script | Workflow | Rôle |
 |---|---|---|
 | `merge_gate.py` | `merge.yml` | Trie les PR vers `dev` : squash-merge, `needs-human` avec un commentaire, ou attente (issue #7, décision D6) |
+| `merge_audit.py` | `audit.yml` | Signale dans une issue `needs-human` les commits arrivés sur `dev` ou `main` hors du circuit des PR (issue #8, décision D6) |
 
 ## Tests
 
@@ -48,5 +49,39 @@ d'assertion retirées de plus qu'ajoutées dans les tests, vecteur de protocole 
 diff d'un fichier source trop gros pour être lu.
 
 Le workflow de merge ne se déclenche qu'à la fin des workflows listés sous `workflow_run` dans
-`merge.yml` (aujourd'hui `CI` et `Script tests`). Un nouveau workflow de checks doit y être ajouté,
-sinon sa fin ne relance pas le tri.
+`merge.yml` (aujourd'hui `CI`, `Script tests` et `Secret scan`). Un nouveau workflow de checks doit
+y être ajouté, sinon sa fin ne relance pas le tri.
+
+## Règles de `merge_audit.py`
+
+L'audit lit la ligne des premiers parents de `dev` et de `main` : chaque PR mergée y ajoute un seul
+commit, son commit de merge (le merge par rebase est désactivé). Les commits d'une PR mergée avec un
+commit de merge arrivent par le second parent et sont couverts par ce commit.
+
+| Branche | Chaque commit doit être le commit de merge d'une PR vers cette branche, mergée par |
+|---|---|
+| `dev` | le workflow de merge (`github-actions[bot]`) ou `AntoinePEREDERII` |
+| `main` | `AntoinePEREDERII` seulement |
+
+Sont aussi signalés : un push forcé sur l'une des deux branches, et un audit incomplet (plus de
+200 commits sans trouver le dernier commit audité). Le commit initial du repo est accepté
+(`ACCEPTED_COMMITS`).
+
+Le workflow `Merge audit` (`audit.yml`) tourne à chaque push sur `dev` ou `main` et chaque jour à
+05:23 UTC ; les merges du workflow de merge, poussés avec le token du workflow, ne déclenchent pas
+`push` et sont audités par le passage quotidien. Chaque passage reprend où le précédent s'est
+arrêté : il pose le statut de commit `merge-audit/<branche>` sur la tête de la branche (vert sans
+écart, rouge sinon), et le suivant remonte jusqu'au dernier commit qui le porte.
+
+Les écarts vont dans une seule issue ouverte (label `needs-human`) : un nouvel écart s'y ajoute en
+commentaire, un écart déjà listé n'est pas répété. Une fois l'issue fermée, le prochain écart en
+ouvre une nouvelle.
+
+Essai à blanc sur le vrai repo, sans rien modifier :
+
+```
+GITHUB_TOKEN=<token> GITHUB_REPOSITORY=RandomPic/randompic-app DRY_RUN=true python3 .github/scripts/merge_audit.py
+```
+
+Limite (D6) : qui peut pousser sur `dev` peut aussi modifier ou supprimer ce workflow. L'audit
+signale un écart, il ne l'empêche pas.
