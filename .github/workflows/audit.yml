@@ -1,0 +1,71 @@
+# Merge audit (issue #8, decision D6).
+#
+# The organisation is on the GitHub Free plan: nothing technically prevents a direct push to `dev`
+# or `main`. This workflow detects one after the fact. Each commit that lands on `dev` must be the
+# merge commit of a pull request merged by the merge workflow or by the project owner, and each
+# commit on `main`, of a pull request merged by the project owner. The others are listed in an
+# issue labelled `needs-human`, or added to the audit issue already open. Rules and logic:
+# .github/scripts/merge_audit.py, tested by test_merge_audit.py (workflow `Script tests`).
+#
+# It runs on each push to `dev` or `main`, and once a day. The merges made by the merge workflow
+# are pushed with the workflow token, which starts no `push` workflow: the daily run audits them.
+# Each run resumes where the previous one stopped (commit status `merge-audit/<branch>` on the
+# last audited commit), so a missed run leaves no gap.
+#
+# Like the merge workflow, it runs the script of the default branch, whatever the event.
+#
+# Limit (D6): whoever can push to `dev` can also change or delete this workflow. The audit
+# reports a deviation, it does not prevent one.
+#
+# Budget: one job of a few seconds (billed one minute) per push and one per day.
+
+name: Merge audit
+
+on:
+  push:
+    branches: [dev, main]
+  schedule:
+    # Every day at 05:23 UTC, after the weekly CI and secret scan runs of Monday.
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only report the findings, change nothing
+        type: boolean
+        default: true
+
+permissions: {}
+
+# One audit at a time, so that two runs never report the same commit or race on the issue.
+concurrency:
+  group: merge-audit
+  cancel-in-progress: false
+
+jobs:
+  merge-audit:
+    name: merge-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # commits and branches
+      pull-requests: read # the pull request behind each commit, and who merged it
+      issues: write # open or complete the audit issue
+      statuses: write # mark the last audited commit
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: .github
+
+      - name: Audit the branches
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # A push audits the pushed branch; the daily and manual runs audit both.
+          BRANCHES: ${{ github.event_name == 'push' && github.ref_name || 'dev,main' }}
+          FORCED: ${{ github.event.forced }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: python3 .github/scripts/merge_audit.py
