@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package com.randompic.transport.fake
 
 import com.randompic.protocol.NetMessage

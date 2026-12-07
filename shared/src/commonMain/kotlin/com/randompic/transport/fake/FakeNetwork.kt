@@ -2,7 +2,6 @@ package com.randompic.transport.fake
 
 import com.randompic.protocol.NetMessage
 import com.randompic.protocol.ProtocolCodec
-import com.randompic.transport.DiscoveredEndpoint
 import com.randompic.transport.PendingConnection
 import com.randompic.transport.TransportEvent
 import com.randompic.transport.TransportOperation
