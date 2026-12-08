@@ -1,0 +1,353 @@
+package com.randompic.session
+
+import com.randompic.diagnostics.DiagnosticLog
+import com.randompic.game.GameEngine
+import com.randompic.game.GameEvent
+import com.randompic.game.GameModePresets
+import com.randompic.model.GameMode
+import com.randompic.model.Player
+import com.randompic.model.Session
+import com.randompic.model.SessionState
+import com.randompic.protocol.NetMessage
+import com.randompic.transport.PendingConnection
+import com.randompic.transport.SessionTransport
+import com.randompic.transport.TransportEvent
+import com.randompic.transport.TransportOperation
+import kotlin.random.Random
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** The player using this device, as the app stores it. */
+data class LocalPlayer(
+    val id: String,
+    val displayName: String
+)
+
+/** Why the host's last action or the transport failed. The UI words it; shared code holds no text. */
+sealed interface HostError {
+    /** [HostSessionController.startGame] needs the host and at least one guest. */
+    data object NotEnoughPlayers : HostError
+
+    /** The mode's import constraint is not met, or nobody has imported a photo. */
+    data object NotEnoughPhotos : HostError
+
+    data class Transport(val operation: TransportOperation) : HostError
+}
+
+/** Everything the host's screens render. */
+data class HostSessionState(
+    val session: Session,
+    /** Guests waiting for the host to compare the 4-digit code and accept, in arrival order. */
+    val pendingConnections: List<PendingConnection> = emptyList(),
+    /** Where this device can read the current round's photo, or null while it is still on its way. */
+    val currentRoundUri: String? = null,
+    val error: HostError? = null
+)
+
+/**
+ * The host's side of a session: the only device that runs the [GameEngine]. It advertises, lets
+ * the host accept guests, binds each connection to a player through [NetMessage.Hello], applies
+ * guests' manifests and votes to the engine, broadcasts every new state, relays each round's photo
+ * to everyone and fires the round timer.
+ *
+ * Ported from the prototype's `MainViewModel` with the same behavior, flaws included: audit
+ * findings S1 (trusted `playerId` in `Manifest` and `VoteCast`), S2 (the full session goes to
+ * every client), S3 (vote time measured against the host's clock) and S4 (any received file is
+ * kept and relayed) are fixed in their own M1 issues.
+ *
+ * [clock] gives wall-clock milliseconds: it stamps each round's start and deadline, which clients
+ * compare with their own clock, and arms the round timer. Under test it must be the virtual time
+ * of [scope], the same time as the fake transport.
+ *
+ * Not thread-safe: call it from the thread of [scope]'s dispatcher (the main thread in the apps).
+ */
+class HostSessionController(
+    private val transport: SessionTransport,
+    private val scope: CoroutineScope,
+    private val localPlayer: LocalPlayer,
+    private val clock: () -> Long,
+    random: Random = Random.Default,
+    diagnostics: DiagnosticLog = DiagnosticLog.NoOp,
+    mode: GameMode = GameModePresets.Competitive
+) {
+    private val engine = GameEngine(random, clock, diagnostics)
+
+    private val _state = MutableStateFlow(
+        HostSessionState(
+            session = Session(
+                id = newSessionId(random),
+                hostId = localPlayer.id,
+                mode = mode,
+                players = listOf(
+                    Player(
+                        id = localPlayer.id,
+                        displayName = localPlayer.displayName,
+                        deviceEndpointId = LOCAL_ENDPOINT,
+                        isHost = true
+                    )
+                ),
+                state = SessionState.LOBBY
+            )
+        )
+    )
+    val state: StateFlow<HostSessionState> = _state.asStateFlow()
+
+    /** mediaId -> readable URI, for the host's own photos and the ones received from guests. */
+    private val mediaUris = mutableMapOf<String, String>()
+    private val endpointToPlayer = mutableMapOf<String, String>()
+    private val playerToEndpoint = mutableMapOf<String, String>()
+
+    private var eventsJob: Job? = null
+    private var roundTimerJob: Job? = null
+    private var closed = false
+
+    /** Starts advertising under the host's name and handling the transport's events. Call once. */
+    fun start() {
+        check(eventsJob == null && !closed) { "start() is called once, before close()" }
+        eventsJob = scope.launch { transport.events.collect(::handleTransportEvent) }
+        transport.startAdvertising(localPlayer.displayName)
+    }
+
+    /** Ends the session for everyone: guests are dropped and every received photo is deleted. */
+    fun close() {
+        if (closed) return
+        closed = true
+        roundTimerJob?.cancel()
+        eventsJob?.cancel()
+        transport.stopAdvertising()
+        transport.disconnect()
+        transport.clearReceivedMedia()
+        mediaUris.clear()
+        endpointToPlayer.clear()
+        playerToEndpoint.clear()
+        _state.update { it.copy(pendingConnections = emptyList(), currentRoundUri = null) }
+    }
+
+    // --- Lobby ---------------------------------------------------------------------------------
+
+    /** Lets in the guest whose code the host has checked. The guest must accept on their side too. */
+    fun acceptConnection(endpointId: String) {
+        if (!removePending(endpointId)) return
+        transport.acceptConnection(endpointId)
+    }
+
+    fun rejectConnection(endpointId: String) {
+        if (!removePending(endpointId)) return
+        transport.rejectConnection(endpointId)
+    }
+
+    /**
+     * Adds the host's own imported photos to the pick pool. [media] maps each media id to a URI
+     * that [transport] can read, so the photo can be sent when its round comes.
+     */
+    fun addLocalMedia(media: Map<String, String>) {
+        if (media.isEmpty()) return
+        mediaUris += media
+        applyEvent(GameEvent.ManifestReceived(localPlayer.id, media.keys.toList()))
+    }
+
+    fun changeMode(mode: GameMode) = applyEvent(GameEvent.ModeChanged(mode))
+
+    /** True when [startGame] would start the game, for enabling its button. */
+    fun canStart(): Boolean {
+        val session = _state.value.session
+        return session.players.size >= MIN_PLAYERS && engine.canStart(session)
+    }
+
+    fun startGame() {
+        val session = _state.value.session
+        val error = when {
+            session.players.size < MIN_PLAYERS -> HostError.NotEnoughPlayers
+            !engine.canStart(session) -> HostError.NotEnoughPhotos
+            else -> null
+        }
+        if (error != null) return _state.update { it.copy(error = error) }
+        applyEvent(GameEvent.StartSession)
+    }
+
+    // --- Game ----------------------------------------------------------------------------------
+
+    /** The host's own vote. The owner of the round's photo cannot vote. */
+    fun submitVote(guessedOwnerId: String) {
+        val session = _state.value.session
+        val round = session.currentRound ?: return
+        if (session.state != SessionState.IN_ROUND) return
+        if (session.mediaOwners[round.mediaItemId] == localPlayer.id) return
+        applyEvent(GameEvent.VoteSubmitted(localPlayer.id, guessedOwnerId, clock() - round.startedAt))
+    }
+
+    fun nextRound() = applyEvent(GameEvent.NextRound)
+
+    fun returnToLobby() = applyEvent(GameEvent.ReturnToLobby)
+
+    fun dismissError() = _state.update { it.copy(error = null) }
+
+    // --- Reduction -----------------------------------------------------------------------------
+
+    /** The only place the session changes: reduce, broadcast, send the round's photo, arm the timer. */
+    private fun applyEvent(event: GameEvent) {
+        if (closed) return
+        val current = _state.value.session
+        val next = engine.reduce(current, event)
+        if (next == current) return
+
+        _state.update { it.copy(session = next) }
+        transport.broadcast(NetMessage.StateSnapshot(next))
+
+        val newMediaId = next.currentRound?.mediaItemId
+        if (newMediaId != null && newMediaId != current.currentRound?.mediaItemId) {
+            distributeRoundMedia(next, newMediaId)
+        }
+        scheduleRoundTimer(next)
+        refreshCurrentRoundUri()
+    }
+
+    /** Makes sure every device gets the round's photo: sent if the host has it, else pulled from its owner. */
+    private fun distributeRoundMedia(session: Session, mediaId: String) {
+        val ownerId = session.mediaOwners[mediaId] ?: return
+        val endpoints = transport.connectedEndpoints.value
+        val uri = mediaUris[mediaId]
+        when {
+            ownerId == localPlayer.id -> if (uri != null) transport.sendMedia(endpoints, mediaId, uri)
+            uri != null -> transport.sendMedia(endpoints.filter { it != playerToEndpoint[ownerId] }, mediaId, uri)
+            // Relayed to the others once it lands, by onMediaReceived.
+            else -> playerToEndpoint[ownerId]?.let { transport.send(it, NetMessage.RequestMedia(mediaId)) }
+        }
+    }
+
+    /** Forces the reveal at the round's deadline, so a silent or vanished player cannot stall it. */
+    private fun scheduleRoundTimer(session: Session) {
+        roundTimerJob?.cancel()
+        if (session.state != SessionState.IN_ROUND) return
+        val round = session.currentRound ?: return
+        val deadline = round.deadlineAtMs ?: return
+        roundTimerJob = scope.launch {
+            val remaining = deadline - clock()
+            if (remaining > 0) delay(remaining)
+            if (_state.value.session.currentRound?.mediaItemId == round.mediaItemId) {
+                applyEvent(GameEvent.TimeExpired)
+            }
+        }
+    }
+
+    private fun refreshCurrentRoundUri() = _state.update { state ->
+        state.copy(currentRoundUri = state.session.currentRound?.mediaItemId?.let { mediaUris[it] })
+    }
+
+    // --- Transport -----------------------------------------------------------------------------
+
+    private fun handleTransportEvent(event: TransportEvent) {
+        when (event) {
+            is TransportEvent.ConnectionRequested -> _state.update { state ->
+                state.copy(
+                    pendingConnections = state.pendingConnections
+                        .filterNot { it.endpointId == event.pending.endpointId } + event.pending
+                )
+            }
+
+            is TransportEvent.Connected ->
+                transport.send(event.endpointId, NetMessage.Hello(localPlayer.id, localPlayer.displayName, isHost = true))
+
+            is TransportEvent.ConnectionRejected -> removePending(event.endpointId)
+
+            is TransportEvent.Disconnected -> onDisconnected(event.endpointId)
+
+            is TransportEvent.MessageReceived -> onMessage(event.endpointId, event.message)
+
+            is TransportEvent.MediaReceived -> onMediaReceived(event.endpointId, event.mediaId, event.localUri)
+
+            is TransportEvent.Failure -> {
+                // A guest who gave up or walked away mid-handshake no longer waits for an answer.
+                if (event.operation == TransportOperation.CONNECT) event.endpointId?.let(::removePending)
+                _state.update { it.copy(error = HostError.Transport(event.operation)) }
+            }
+
+            // Discovery is the client's business.
+            is TransportEvent.EndpointFound, is TransportEvent.EndpointLost -> Unit
+        }
+    }
+
+    private fun onDisconnected(endpointId: String) {
+        removePending(endpointId)
+        val playerId = endpointToPlayer.remove(endpointId) ?: return
+        playerToEndpoint.remove(playerId)
+        applyEvent(GameEvent.PlayerLeft(playerId))
+    }
+
+    private fun onMessage(endpointId: String, message: NetMessage) {
+        when (message) {
+            is NetMessage.Hello -> onHello(endpointId, message)
+
+            // Audit S1: the playerId written by the guest is trusted, as in the prototype.
+            is NetMessage.Manifest -> applyEvent(GameEvent.ManifestReceived(message.playerId, message.mediaIds))
+
+            is NetMessage.VoteCast ->
+                applyEvent(GameEvent.VoteSubmitted(message.playerId, message.guessedOwnerId, message.elapsedMs))
+
+            is NetMessage.RequestMedia -> {
+                val session = _state.value.session
+                val fromPlayer = session.players.any { it.deviceEndpointId == endpointId }
+                if (fromPlayer && session.currentRound?.mediaItemId == message.mediaId) {
+                    mediaUris[message.mediaId]?.let { transport.sendMedia(listOf(endpointId), message.mediaId, it) }
+                }
+            }
+
+            is NetMessage.Bye -> onDisconnected(endpointId)
+
+            // Only the host sends these; a guest's copy is ignored. Headers stay inside the transport.
+            is NetMessage.StateSnapshot, is NetMessage.ModeChanged, is NetMessage.MediaHeader -> Unit
+        }
+    }
+
+    private fun onHello(endpointId: String, hello: NetMessage.Hello) {
+        val boundEndpoint = playerToEndpoint[hello.playerId]
+        if (hello.playerId == localPlayer.id || (boundEndpoint != null && boundEndpoint != endpointId)) {
+            transport.send(endpointId, NetMessage.Bye(INVALID_PLAYER_ID))
+            return
+        }
+        endpointToPlayer[endpointId] = hello.playerId
+        playerToEndpoint[hello.playerId] = endpointId
+        applyEvent(
+            GameEvent.PlayerJoined(
+                Player(id = hello.playerId, displayName = hello.displayName, deviceEndpointId = endpointId, isHost = false)
+            )
+        )
+    }
+
+    private fun onMediaReceived(fromEndpointId: String, mediaId: String, localUri: String) {
+        mediaUris[mediaId] = localUri
+        // The host is the only device connected to everyone, so it passes a guest's photo on.
+        val others = transport.connectedEndpoints.value.filter { it != fromEndpointId }
+        if (others.isNotEmpty()) transport.sendMedia(others, mediaId, localUri)
+        refreshCurrentRoundUri()
+    }
+
+    /** True if [endpointId] was waiting for the host's answer. */
+    private fun removePending(endpointId: String): Boolean {
+        var removed = false
+        _state.update { state ->
+            val remaining = state.pendingConnections.filterNot { it.endpointId == endpointId }
+            removed = remaining.size != state.pendingConnections.size
+            state.copy(pendingConnections = remaining)
+        }
+        return removed
+    }
+
+    internal companion object {
+        /** The host's own [Player.deviceEndpointId]: it is not reached through the transport. */
+        const val LOCAL_ENDPOINT = "local"
+        const val MIN_PLAYERS = 2
+
+        /** Sent to a guest whose Hello claims the host's id or a player already connected elsewhere. */
+        const val INVALID_PLAYER_ID = "Invalid player ID"
+
+        @OptIn(ExperimentalStdlibApi::class)
+        private fun newSessionId(random: Random): String = random.nextBytes(16).toHexString()
+    }
+}

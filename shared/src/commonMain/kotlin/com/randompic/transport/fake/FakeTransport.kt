@@ -14,7 +14,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
  * One device of a [FakeNetwork]. Its photos live in memory: stage them with [addLocalMedia]
- * before sending, and read what arrived with [readReceivedMedia].
+ * before sending, and read what arrived with [readReceivedMedia]. A received photo can be sent
+ * on from its local URI, as from a file on a real device.
  */
 class FakeTransport internal constructor(
     private val network: FakeNetwork,
@@ -84,7 +85,8 @@ class FakeTransport internal constructor(
 
     override fun sendMedia(endpointIds: List<String>, mediaId: String, uri: String) {
         if (endpointIds.isEmpty()) return
-        val bytes = localMedia[uri] ?: return fail(TransportOperation.SEND_MEDIA, "cannot read $uri", mediaId = mediaId)
+        // A received photo is a local file too: the host relays guests' photos from where they landed.
+        val bytes = localMedia[uri] ?: receivedMedia[uri] ?: return fail(TransportOperation.SEND_MEDIA, "cannot read $uri", mediaId = mediaId)
         network.sendMedia(this, endpointIds, mediaId, bytes)
     }
 
