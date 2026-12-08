@@ -95,9 +95,9 @@ class ClientSessionController(
     private val scope: CoroutineScope,
     private val localPlayer: LocalPlayer,
     private val clock: () -> Long
-) {
+) : ClientSession {
     private val _state = MutableStateFlow(ClientSessionState(localPlayerId = localPlayer.id))
-    val state: StateFlow<ClientSessionState> = _state.asStateFlow()
+    override val state: StateFlow<ClientSessionState> = _state.asStateFlow()
 
     /** mediaId -> readable URI, for this player's photos and the ones received from the host. */
     private val mediaUris = mutableMapOf<String, String>()
@@ -113,31 +113,31 @@ class ClientSessionController(
     private var ended = false
 
     /** Starts handling the transport's events. Call once, before anything else. */
-    fun start() {
+    override fun start() {
         check(eventsJob == null && !ended) { "start() is called once, before leave()" }
         eventsJob = scope.launch { transport.events.collect(::handleTransportEvent) }
     }
 
     /** Leaves the session: the host sees this player go, and every received photo is deleted. */
-    fun leave() = end(error = null)
+    override fun leave() = end(error = null)
 
     // --- Finding a host ------------------------------------------------------------------------
 
-    fun startDiscovery() {
+    override fun startDiscovery() {
         if (_state.value.phase != ClientPhase.IDLE) return
         _state.update { it.copy(phase = ClientPhase.DISCOVERING, discoveredEndpoints = emptyList(), error = null) }
         transport.startDiscovery()
     }
 
     /** Stops the radio scan, which otherwise keeps running. */
-    fun cancelDiscovery() {
+    override fun cancelDiscovery() {
         if (_state.value.phase != ClientPhase.DISCOVERING) return
         transport.stopDiscovery()
         _state.update { it.copy(phase = ClientPhase.IDLE, discoveredEndpoints = emptyList()) }
     }
 
     /** Asks the host at [endpointId] to let this player in. Both then compare the 4-digit code. */
-    fun join(endpointId: String) {
+    override fun join(endpointId: String) {
         val phase = _state.value.phase
         if (phase != ClientPhase.DISCOVERING && phase != ClientPhase.IDLE) return
         transport.stopDiscovery()
@@ -147,13 +147,13 @@ class ClientSessionController(
     }
 
     /** Confirms the code shown on both phones. The host must accept on its side too. */
-    fun acceptConnection() {
+    override fun acceptConnection() {
         val pending = _state.value.pendingConnection ?: return
         _state.update { it.copy(pendingConnection = null) }
         transport.acceptConnection(pending.endpointId)
     }
 
-    fun rejectConnection() {
+    override fun rejectConnection() {
         val pending = _state.value.pendingConnection ?: return
         targetEndpointId = null
         _state.update { it.copy(pendingConnection = null, phase = ClientPhase.IDLE) }
@@ -167,7 +167,7 @@ class ClientSessionController(
      * that [transport] can read, so the photo can be sent when the host asks for it. Photos
      * imported before the connection are announced once connected.
      */
-    fun addLocalMedia(media: Map<String, String>) {
+    override fun addLocalMedia(media: Map<String, String>) {
         if (media.isEmpty() || ended) return
         mediaUris += media
         val host = hostEndpointId
@@ -180,7 +180,7 @@ class ClientSessionController(
     }
 
     /** Sends this player's guess. The owner of the round's photo cannot vote. */
-    fun submitVote(guessedOwnerId: String) {
+    override fun submitVote(guessedOwnerId: String) {
         val state = _state.value
         val session = state.session ?: return
         val round = session.currentRound ?: return
@@ -190,7 +190,7 @@ class ClientSessionController(
         transport.send(host, NetMessage.VoteCast(localPlayer.id, guessedOwnerId, clock() - round.startedAt))
     }
 
-    fun dismissError() = _state.update { it.copy(error = null) }
+    override fun dismissError() = _state.update { it.copy(error = null) }
 
     // --- Transport -----------------------------------------------------------------------------
 

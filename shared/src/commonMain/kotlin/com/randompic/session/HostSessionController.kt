@@ -75,7 +75,7 @@ class HostSessionController(
     random: Random = Random.Default,
     diagnostics: DiagnosticLog = DiagnosticLog.NoOp,
     mode: GameMode = GameModePresets.Competitive
-) {
+) : HostSession {
     private val engine = GameEngine(random, clock, diagnostics)
 
     private val _state = MutableStateFlow(
@@ -96,7 +96,7 @@ class HostSessionController(
             )
         )
     )
-    val state: StateFlow<HostSessionState> = _state.asStateFlow()
+    override val state: StateFlow<HostSessionState> = _state.asStateFlow()
 
     /** mediaId -> readable URI, for the host's own photos and the ones received from guests. */
     private val mediaUris = mutableMapOf<String, String>()
@@ -108,14 +108,14 @@ class HostSessionController(
     private var closed = false
 
     /** Starts advertising under the host's name and handling the transport's events. Call once. */
-    fun start() {
+    override fun start() {
         check(eventsJob == null && !closed) { "start() is called once, before close()" }
         eventsJob = scope.launch { transport.events.collect(::handleTransportEvent) }
         transport.startAdvertising(localPlayer.displayName)
     }
 
     /** Ends the session for everyone: guests are dropped and every received photo is deleted. */
-    fun close() {
+    override fun close() {
         if (closed) return
         closed = true
         roundTimerJob?.cancel()
@@ -132,12 +132,12 @@ class HostSessionController(
     // --- Lobby ---------------------------------------------------------------------------------
 
     /** Lets in the guest whose code the host has checked. The guest must accept on their side too. */
-    fun acceptConnection(endpointId: String) {
+    override fun acceptConnection(endpointId: String) {
         if (!removePending(endpointId)) return
         transport.acceptConnection(endpointId)
     }
 
-    fun rejectConnection(endpointId: String) {
+    override fun rejectConnection(endpointId: String) {
         if (!removePending(endpointId)) return
         transport.rejectConnection(endpointId)
     }
@@ -146,21 +146,21 @@ class HostSessionController(
      * Adds the host's own imported photos to the pick pool. [media] maps each media id to a URI
      * that [transport] can read, so the photo can be sent when its round comes.
      */
-    fun addLocalMedia(media: Map<String, String>) {
+    override fun addLocalMedia(media: Map<String, String>) {
         if (media.isEmpty()) return
         mediaUris += media
         applyEvent(GameEvent.ManifestReceived(localPlayer.id, media.keys.toList()))
     }
 
-    fun changeMode(mode: GameMode) = applyEvent(GameEvent.ModeChanged(mode))
+    override fun changeMode(mode: GameMode) = applyEvent(GameEvent.ModeChanged(mode))
 
     /** True when [startGame] would start the game, for enabling its button. */
-    fun canStart(): Boolean {
+    override fun canStart(): Boolean {
         val session = _state.value.session
         return session.players.size >= MIN_PLAYERS && engine.canStart(session)
     }
 
-    fun startGame() {
+    override fun startGame() {
         val session = _state.value.session
         val error = when {
             session.players.size < MIN_PLAYERS -> HostError.NotEnoughPlayers
@@ -174,7 +174,7 @@ class HostSessionController(
     // --- Game ----------------------------------------------------------------------------------
 
     /** The host's own vote. The owner of the round's photo cannot vote. */
-    fun submitVote(guessedOwnerId: String) {
+    override fun submitVote(guessedOwnerId: String) {
         val session = _state.value.session
         val round = session.currentRound ?: return
         if (session.state != SessionState.IN_ROUND) return
@@ -182,11 +182,11 @@ class HostSessionController(
         applyEvent(GameEvent.VoteSubmitted(localPlayer.id, guessedOwnerId, clock() - round.startedAt))
     }
 
-    fun nextRound() = applyEvent(GameEvent.NextRound)
+    override fun nextRound() = applyEvent(GameEvent.NextRound)
 
-    fun returnToLobby() = applyEvent(GameEvent.ReturnToLobby)
+    override fun returnToLobby() = applyEvent(GameEvent.ReturnToLobby)
 
-    fun dismissError() = _state.update { it.copy(error = null) }
+    override fun dismissError() = _state.update { it.copy(error = null) }
 
     // --- Reduction -----------------------------------------------------------------------------
 
