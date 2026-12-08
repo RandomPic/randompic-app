@@ -1,6 +1,7 @@
 package com.randompic.android.transport
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -14,6 +15,8 @@ import android.os.Build
  */
 object NearbyPermissions {
 
+    // The names are string constants copied at build time, and each is only listed from its API level.
+    @SuppressLint("InlinedApi")
     fun runtimePermissions(sdkInt: Int = Build.VERSION.SDK_INT): List<String> = buildList {
         if (sdkInt >= Build.VERSION_CODES.S) {
             add(Manifest.permission.BLUETOOTH_ADVERTISE)

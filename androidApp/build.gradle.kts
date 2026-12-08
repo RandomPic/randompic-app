@@ -65,6 +65,4 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.test.ext.junit)
-    // FileProvider, to read a real content:// URI as the photo picker hands them out.
-    androidTestImplementation(libs.androidx.core)
 }
