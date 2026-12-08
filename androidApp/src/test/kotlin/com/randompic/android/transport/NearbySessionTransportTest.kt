@@ -85,7 +85,7 @@ class NearbySessionTransportTest {
 
         assertEquals(NEARBY_SERVICE_ID, host.client.serviceId)
         assertEquals(host.client.serviceId, guest.client.serviceId)
-        assertEquals(NearbyStrategy.P2P_CLUSTER, host.client.strategy)
+        assertEquals(NearbyStrategy.P2P_STAR, host.client.strategy)
         assertEquals(host.client.strategy, guest.client.strategy)
     }
 
