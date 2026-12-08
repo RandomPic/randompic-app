@@ -54,6 +54,8 @@ dependencies {
     // Nearby Connections, the Android radio transport (issue #17). Talks only to nearby phones.
     implementation(libs.play.services.nearby)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    // Hosts the activity that the Compose UI tests render screens in (debug builds only).
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
@@ -65,6 +67,9 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.test.ext.junit)
+    // Compose UI tests of the game screens, on the CI emulators (issue #18).
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
 }
 
 // The CI keeps the instrumented test reports as artifacts, which agent sessions cannot download.

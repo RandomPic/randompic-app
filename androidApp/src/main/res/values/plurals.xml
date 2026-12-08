@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="photos_imported">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+
+    <plurals name="points">
+        <item quantity="one">%1$d pt</item>
+        <item quantity="other">%1$d pts</item>
+    </plurals>
+
+    <plurals name="seconds_left">
+        <item quantity="one">%1$ds left</item>
+        <item quantity="other">%1$ds left</item>
+    </plurals>
+</resources>
