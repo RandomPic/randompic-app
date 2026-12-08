@@ -1,0 +1,181 @@
+package com.randompic.session
+
+import com.randompic.game.GameModePresets
+import com.randompic.model.GameMode
+import com.randompic.model.MinimumPhotosConstraint
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+
+/**
+ * Whole games of 2 to 8 phones on the fake transport, played by scripted players (issue #16).
+ * [GameSimulation] checks every round; these tests choose the party and the incidents.
+ */
+class GameSimulationTest {
+
+    /** Enough photos for the mode: Champion asks each player for 10. */
+    private fun photosFor(mode: GameMode, extra: Int) =
+        ((mode.importConstraint as? MinimumPhotosConstraint)?.minCount ?: 1) + extra
+
+    /** A host and [players] - 1 guests, each with a seeded number of photos. */
+    private fun TestScope.simulation(mode: GameMode, players: Int, seed: Long): GameSimulation {
+        val simulation = GameSimulation(this, seed, mode)
+        simulation.importHostPhotos(photosFor(mode, extra = (seed % 3).toInt()))
+        repeat(players - 1) { simulation.addGuest(photoCount = photosFor(mode, extra = ((seed + it) % 3).toInt())) }
+        return simulation
+    }
+
+    private fun TestScope.playEveryPartySize(mode: GameMode) {
+        for (players in 2..8) {
+            val simulation = simulation(mode, players, seed = 100L + players)
+            val expectedRounds = simulation.expectedRoundCount()
+
+            val record = simulation.playToEnd()
+
+            assertEquals(players, record.playerIds.size, "${mode.name}, $players players")
+            assertEquals(expectedRounds, record.rounds.size, "${mode.name}, $players players")
+            assertTrue(record.rounds.all { it.photoShown }, "${mode.name}, $players players: every photo reached everyone")
+            simulation.host.close()
+        }
+    }
+
+    // --- Full games ----------------------------------------------------------------------------
+
+    @Test
+    fun casualPlaysToTheEndWithTwoToEightPlayers() = runTest { playEveryPartySize(GameModePresets.Casual) }
+
+    @Test
+    fun competitivePlaysToTheEndWithTwoToEightPlayers() = runTest { playEveryPartySize(GameModePresets.Competitive) }
+
+    @Test
+    fun championPlaysItsTenRoundsWithTwoToEightPlayers() = runTest { playEveryPartySize(GameModePresets.Champion) }
+
+    @Test
+    fun casualKeepsNoScore() = runTest {
+        val record = simulation(GameModePresets.Casual, players = 5, seed = 7).playToEnd()
+
+        assertEquals(emptyMap(), record.finalScores)
+        assertTrue(record.rounds.any { it.votes.isNotEmpty() }, "players did vote")
+    }
+
+    @Test
+    fun silentPlayersAreRevealedByTheTimer() = runTest {
+        val record = simulation(GameModePresets.Competitive, players = 6, seed = 11).playToEnd()
+
+        val timeoutMs = 30_000L
+        val timedOut = record.rounds.filter { it.revealedAfterMs > timeoutMs }
+        assertTrue(timedOut.isNotEmpty(), "the seed has rounds where someone stays silent")
+        assertTrue(timedOut.all { it.votes.size < 5 }, "the timer only reveals rounds still missing a vote")
+    }
+
+    // --- Same seed, same game ------------------------------------------------------------------
+
+    @Test
+    fun sameSeedPlaysTheSameGame() = runTest {
+        val first = simulation(GameModePresets.Champion, players = 8, seed = 42).playToEnd()
+        val second = simulation(GameModePresets.Champion, players = 8, seed = 42).playToEnd()
+
+        assertEquals(first, second)
+    }
+
+    @Test
+    fun anotherSeedPlaysAnotherGame() = runTest {
+        val first = simulation(GameModePresets.Competitive, players = 4, seed = 1).playToEnd()
+        val second = simulation(GameModePresets.Competitive, players = 4, seed = 2).playToEnd()
+
+        assertNotEquals(first.rounds, second.rounds)
+    }
+
+    // --- Incidents -----------------------------------------------------------------------------
+
+    @Test
+    fun playersLeavingMidRoundDoNotStopTheGame() = runTest {
+        val simulation = simulation(GameModePresets.Competitive, players = 7, seed = 21)
+        val leavers = mutableListOf<SimulatedGuest>()
+        val lost = mutableListOf<SimulatedGuest>()
+
+        val record = simulation.playToEnd(duringRound = { session ->
+            val ownerId = session.mediaOwners.getValue(session.currentRound!!.mediaItemId)
+            val guests = simulation.connectedGuests
+            when (session.roundNumber) {
+                // The owner of the photo on screen puts the phone away.
+                2 -> guests.firstOrNull { it.id == ownerId }?.let { it.controller.leave(); leavers += it }
+                // A voter leaves the app.
+                3 -> guests.first { it.id != ownerId }.let { it.controller.leave(); leavers += it }
+                // A voter walks out of range.
+                4 -> guests.first { it.id != ownerId }.let {
+                    simulation.party.network.cut(simulation.party.hostTransport, it.transport)
+                    lost += it
+                }
+            }
+        })
+        advanceUntilIdle()
+
+        assertTrue(leavers.size == 2 && lost.size == 1, "the seed puts a guest's photo on round 2")
+        leavers.forEach {
+            assertEquals(ClientPhase.ENDED, it.state.phase)
+            assertNull(it.state.error, "leaving is not an error")
+        }
+        assertEquals(ClientError.HostLost, lost.single().state.error)
+        val gone = (leavers + lost).map { it.id }.toSet()
+        assertEquals(7 - 3, record.playerIds.size)
+        assertTrue(record.playerIds.none { it in gone })
+        assertTrue(
+            record.rounds.filter { it.roundNumber > 4 && it.ownerId in gone }.none { it.photoShown },
+            "a player's photos leave with them"
+        )
+    }
+
+    @Test
+    fun lateArrivalInTheLobbyJoinsTheNextGame() = runTest {
+        val simulation = simulation(GameModePresets.Competitive, players = 4, seed = 31)
+
+        val late = simulation.addGuest(photoCount = 2, importFirst = false)
+
+        val lobby = simulation.host.state.value.session
+        assertEquals(lobby, late.state.session, "the latecomer sees the lobby as it is")
+        assertEquals(5, lobby.players.size)
+        assertTrue(listOf("p4-1", "p4-2").all { it in lobby.pickPool })
+
+        val record = simulation.playToEnd()
+
+        assertTrue(record.rounds.any { it.ownerId == late.id }, "the latecomer's photos are played")
+        assertTrue(record.rounds.any { late.id in it.votes }, "the latecomer votes")
+        assertEquals(simulation.host.state.value.session, late.state.session)
+    }
+
+    @Test
+    fun guestCutWhileReceivingAPhotoIsDroppedAndTheGameGoesOn() = runTest {
+        val simulation = simulation(GameModePresets.Competitive, players = 6, seed = 41)
+        val victim = simulation.guests[2]
+
+        val record = simulation.playToEnd(beforeRound = { round ->
+            if (round == 2) simulation.party.network.cutDuringNextTransfer(simulation.party.hostTransport, victim.transport)
+        })
+
+        assertEquals(ClientPhase.ENDED, victim.state.phase)
+        assertEquals(ClientError.HostLost, victim.state.error)
+        assertTrue(victim.id !in record.playerIds)
+        assertEquals(simulation.expectedRoundCount(), record.rounds.size, "every photo is still played")
+    }
+
+    @Test
+    fun ownerCutWhileSendingTheirPhotoLeavesTheRoundToTheTimer() = runTest {
+        val simulation = simulation(GameModePresets.Competitive, players = 6, seed = 51)
+        val owner = simulation.guests[1]
+        simulation.party.network.cutDuringNextTransfer(owner.transport, simulation.party.hostTransport)
+
+        val record = simulation.playToEnd()
+
+        assertEquals(ClientError.HostLost, owner.state.error)
+        val ownersRounds = record.rounds.filter { it.ownerId == owner.id }
+        assertTrue(ownersRounds.isNotEmpty())
+        assertTrue(ownersRounds.none { it.photoShown }, "the photo never arrived")
+        assertTrue(record.rounds.filter { it.ownerId != owner.id }.all { it.photoShown })
+    }
+}
