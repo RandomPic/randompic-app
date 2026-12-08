@@ -335,6 +335,26 @@ class NearbySessionTransportTest {
         assertEquals(completed.atMs - started.atMs, completed.durationMs)
     }
 
+    @Test
+    fun aPeerLeavingMidTransferFailsThePhotoOnceEvenIfNearbyReportsItLater() {
+        val (host, guest) = connectedPair()
+        host.client.photos["content://photos/1"] = ByteArray(42)
+        radio.holdNextFile("host", "guest")
+        host.transport.sendMedia(listOf("guest"), "m1", "content://photos/1")
+
+        radio.loseLink("host", "guest")
+        assertEquals(1, host.events.filterIsInstance<Failure>().size, "failed as soon as the peer left")
+        assertEquals(1, guest.events.filterIsInstance<Failure>().size, "failed as soon as the peer left")
+        // A late update for the same file, should Nearby send one after the disconnection.
+        host.client.listener.onTransferUpdate("guest", 1_000L, TransferStatus.FAILURE, 42)
+        guest.client.listener.onTransferUpdate("host", 1_000L, TransferStatus.FAILURE, 42)
+
+        val sent = host.events.filterIsInstance<Failure>().single()
+        assertEquals(listOf(TransportOperation.SEND_MEDIA, "guest", "m1"), listOf(sent.operation, sent.endpointId, sent.mediaId))
+        val received = guest.events.filterIsInstance<Failure>().single()
+        assertEquals(listOf(TransportOperation.RECEIVE_MEDIA, "host", "m1"), listOf(received.operation, received.endpointId, received.mediaId))
+    }
+
     /** A log whose clock moves 10 ms per event. The prototype mixed it with System.nanoTime. */
     private class SteppingLog : DiagnosticLog {
         val events = mutableListOf<DiagnosticEvent>()

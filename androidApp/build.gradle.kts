@@ -30,6 +30,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // The transport contract suite (issue #74) lives in shared's commonTest, which other modules
+    // cannot see: compile its folder as a unit test source here, for NearbyContractTest.
+    sourceSets.getByName("test").kotlin.directories += "../shared/src/commonTest/kotlin/com/randompic/transport/contract"
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -57,6 +61,8 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlin.test)
+    // Maps kotlin.test.Test to JUnit 4 for the transport contract suite compiled from shared.
+    testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 
     androidTestImplementation(libs.junit)

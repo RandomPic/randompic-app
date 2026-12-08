@@ -26,6 +26,28 @@ class FakeNearbyRadio {
     /** When set, the next file transfer to any endpoint ends with this status instead of SUCCESS. */
     var nextTransferStatus: TransferStatus? = null
 
+    /** (sender, receiver) whose next file is announced and stays IN_PROGRESS, never completed. */
+    private val heldTransfers = mutableSetOf<Pair<String, String>>()
+
+    /** The next file from [fromId] to [toId] starts and then stays in flight, as on a slow link. */
+    fun holdNextFile(fromId: String, toId: String) {
+        heldTransfers += fromId to toId
+    }
+
+    /**
+     * Loses the connection between [aId] and [bId], as when a player walks out of range: both get
+     * `onDisconnected`. As far as the documentation says, a file in flight gets no transfer update.
+     */
+    fun loseLink(aId: String, bId: String) {
+        val a = client(aId) ?: return
+        val b = client(bId) ?: return
+        if (bId !in a.connected) return
+        a.connected -= bId
+        b.connected -= aId
+        a.listener.onDisconnected(bId)
+        b.listener.onDisconnected(aId)
+    }
+
     fun newClient(endpointId: String): (NearbyListener) -> FakeNearbyClient = { listener ->
         FakeNearbyClient(this, endpointId, listener).also { clients += it }
     }
@@ -87,6 +109,11 @@ class FakeNearbyRadio {
             val size = file.bytes.size.toLong()
             val status = nextTransferStatus?.also { nextTransferStatus = null } ?: TransferStatus.SUCCESS
             to.listener.onFileReceived(from.endpointId, file.payloadId, FakeIncomingFile(file.bytes))
+            if (heldTransfers.remove(from.endpointId to id)) {
+                to.listener.onTransferUpdate(from.endpointId, file.payloadId, TransferStatus.IN_PROGRESS, size)
+                from.listener.onTransferUpdate(id, file.payloadId, TransferStatus.IN_PROGRESS, size)
+                return@forEach
+            }
             for (side in listOf(to to from.endpointId, from to id)) {
                 side.first.listener.onTransferUpdate(side.second, file.payloadId, TransferStatus.IN_PROGRESS, size)
                 side.first.listener.onTransferUpdate(side.second, file.payloadId, status, size)

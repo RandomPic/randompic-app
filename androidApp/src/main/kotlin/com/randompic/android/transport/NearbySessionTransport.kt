@@ -72,7 +72,7 @@ class NearbySessionTransport(
     private val handshakes = ConcurrentHashMap.newKeySet<String>()
 
     /** payloadId -> incoming file, until its transfer ends. */
-    private val incomingFiles = ConcurrentHashMap<Long, IncomingFile>()
+    private val incomingFiles = ConcurrentHashMap<Long, Incoming>()
 
     /** payloadId -> photo being sent, until every recipient's transfer ends. */
     private val outgoingFiles = ConcurrentHashMap<Long, OutgoingSend>()
@@ -81,6 +81,8 @@ class NearbySessionTransport(
     private val transfers = ConcurrentHashMap<Pair<String, Long>, Transfer>()
 
     private val peerIndices = ConcurrentHashMap<String, Int>()
+
+    private class Incoming(val endpointId: String, val file: IncomingFile)
 
     private class OutgoingSend(val mediaId: String, val file: OutgoingFile, val remaining: MutableSet<String>)
 
@@ -141,8 +143,8 @@ class NearbySessionTransport(
         client.stopAdvertising()
         client.stopDiscovery()
         client.stopAllEndpoints()
-        incomingFiles.forEach { (payloadId, file) ->
-            file.close()
+        incomingFiles.forEach { (payloadId, incoming) ->
+            incoming.file.close()
             assembler.forget(payloadId)
         }
         incomingFiles.clear()
@@ -194,6 +196,7 @@ class NearbySessionTransport(
         override fun onDisconnected(endpointId: String) {
             when {
                 removeConnected(endpointId) -> {
+                    failTransfersWith(endpointId)
                     recordDisconnect(endpointId, DisconnectReason.PEER_LEFT)
                     emit(TransportEvent.Disconnected(endpointId))
                 }
@@ -226,7 +229,7 @@ class NearbySessionTransport(
         }
 
         override fun onFileReceived(endpointId: String, payloadId: Long, file: IncomingFile) {
-            incomingFiles[payloadId] = file
+            incomingFiles[payloadId] = Incoming(endpointId, file)
         }
 
         override fun onTransferUpdate(endpointId: String, payloadId: Long, status: TransferStatus, totalBytes: Long) {
@@ -249,12 +252,13 @@ class NearbySessionTransport(
             recordTransferEnd(transfer, status)
 
             if (outgoing != null) {
-                outgoing.remaining.remove(endpointId)
+                // Already failed when the peer left, if it did.
+                if (!outgoing.remaining.remove(endpointId)) return
                 if (outgoing.remaining.isEmpty()) outgoingFiles.remove(payloadId)?.file?.close()
                 if (!succeeded) fail(TransportOperation.SEND_MEDIA, "transfer $status", endpointId, outgoing.mediaId)
                 return
             }
-            val file = incomingFiles.remove(payloadId) ?: return
+            val file = incomingFiles.remove(payloadId)?.file ?: return
             if (succeeded) {
                 scope.launch { completeIncomingFile(endpointId, payloadId, file) }
             } else {
@@ -283,6 +287,27 @@ class NearbySessionTransport(
     }
 
     // --- Helpers -------------------------------------------------------------------------------
+
+    /**
+     * Fails every transfer with a peer that just left. Nearby does not document a transfer update
+     * for a file in flight when its endpoint disconnects, so the controller would otherwise wait
+     * for a photo that will never come (contract of ADR 0003, issue #74).
+     */
+    private fun failTransfersWith(endpointId: String) {
+        transfers.keys.removeAll { it.first == endpointId }
+        incomingFiles.filterValues { it.endpointId == endpointId }.keys.forEach { payloadId ->
+            val incoming = incomingFiles.remove(payloadId) ?: return@forEach
+            val mediaId = assembler.pendingMediaId(payloadId)
+            incoming.file.close()
+            assembler.forget(payloadId)
+            fail(TransportOperation.RECEIVE_MEDIA, "peer left during the transfer", endpointId, mediaId)
+        }
+        outgoingFiles.forEach { (payloadId, outgoing) ->
+            if (!outgoing.remaining.remove(endpointId)) return@forEach
+            if (outgoing.remaining.isEmpty()) outgoingFiles.remove(payloadId)?.file?.close()
+            fail(TransportOperation.SEND_MEDIA, "peer left during the transfer", endpointId, outgoing.mediaId)
+        }
+    }
 
     private fun recordTransferEnd(transfer: Transfer, status: TransferStatus) {
         if (status == TransferStatus.SUCCESS) {
