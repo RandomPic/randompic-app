@@ -1,0 +1,57 @@
+# Dependency updates (issue #6, audit §8: supply chain).
+#
+# Once a week, one grouped pull request per ecosystem, to keep the noise and the CI minutes low
+# (2,000 a month). Every Dependabot pull request touches a sensitive path (`gradle/**`,
+# `**/*.gradle.kts` or `.github/**`), so the merge workflow labels it `needs-human` and the
+# project owner merges it.
+#
+# Security updates are grouped the same way, in a separate pull request, as soon as an alert is
+# raised (they ignore the weekly schedule).
+#
+# Not covered: the gitleaks binary pinned by version and SHA-256 in
+# .github/workflows/gitleaks.yml, and the Android SDK installed by the cloud environment script.
+# Those are updated by hand.
+
+version: 2
+
+updates:
+  # Version catalog (gradle/libs.versions.toml), build scripts, plugins and the Gradle wrapper.
+  - package-ecosystem: gradle
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: tuesday
+      time: "06:00"
+      timezone: Europe/Paris
+    open-pull-requests-limit: 2
+    commit-message:
+      # Dependabot adds the colon: "chore(deps): bump ...".
+      prefix: chore(deps)
+    groups:
+      gradle:
+        applies-to: version-updates
+        patterns: ["*"]
+      gradle-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  # Actions used by .github/workflows/*.yml, pinned by commit SHA.
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: tuesday
+      time: "06:00"
+      timezone: Europe/Paris
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      github-actions:
+        applies-to: version-updates
+        patterns: ["*"]
+      github-actions-security:
+        applies-to: security-updates
+        patterns: ["*"]
