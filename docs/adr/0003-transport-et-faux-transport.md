@@ -60,6 +60,41 @@ côtés aient accepté.
   utilisé).
 - Tout fichier de `transport/` lance les émulateurs de la CI (filtre de `ci.yml`).
 
+## Suite de contrat (issue #74)
+
+Le contrat ci-dessus est vérifié par une seule suite de tests, écrite une fois dans
+`shared/src/commonTest/kotlin/com/randompic/transport/contract/` et exécutée contre chaque
+implémentation : faux transport (`FakeTransportContractTest`, en `jvmTest`), Nearby Android,
+transport iOS, TCP (#44).
+
+Elle couvre : événements gardés jusqu'à la collecte, découverte dans les deux ordres, même code à
+4 chiffres des deux côtés et aucune connexion ni aucun message avant que les deux aient accepté,
+refus par l'un ou l'autre, ordre des messages par lien, `broadcast` avec exclusion, photos liées à
+leur `mediaId` avec leurs octets, effacement des photos reçues, `Failure` typée (endpoint et
+`mediaId`), pas d'événement local après `disconnect()` qui arrête aussi publicité et découverte,
+départ pendant la poignée de main, départ de l'émetteur ou du récepteur pendant un transfert,
+perte du lien.
+
+**Brancher un nouveau transport :**
+
+1. Écrire, à côté de la simulation de sa radio, une classe de test qui hérite de
+   `TransportContractTest` et implémente `newRoom(scope)`.
+2. `TransportContractRoom.newPhone(name)` crée un téléphone sur la radio simulée, avec le
+   `TestScope` donné pour tout ce qui est asynchrone : la suite termine chaque étape par
+   `advanceUntilIdle()`, donc rien ne doit tourner sur `backgroundScope` ni sur un vrai thread.
+3. `ContractPhone` donne le transport, pose une photo lisible (`addPhoto`), donne une URI illisible
+   (`missingPhotoUri`) et relit une photo reçue (`readReceived`).
+4. `holdNextTransfer(from, to)` garde le prochain fichier en vol jusqu'au départ d'un des deux
+   côtés ; `loseLink(a, b)` coupe le lien comme une sortie de portée. Si la radio simulée ne sait
+   pas le faire, on l'y ajoute : un test du contrat ne s'ignore pas.
+5. Un test qui échoue est un écart au contrat : on corrige le transport, ou, si le contrat est en
+   cause, on le signale (`needs-human`) au lieu de modifier la suite pour un seul transport.
+
+La suite ne dépend que de `com.randompic.transport` et `com.randompic.protocol`. Le transport iOS
+(adaptateur dans `iosMain`) la reçoit dans `iosTest` avec le reste de `commonTest`. Un module qui
+ne voit pas `commonTest` (les tests JVM de `androidApp`) compile le dossier `contract/` comme
+source de test.
+
 ## Options écartées
 
 - **Faux transport dans `commonTest`** : l'appli debug (#19) ne pourrait pas s'en servir.
