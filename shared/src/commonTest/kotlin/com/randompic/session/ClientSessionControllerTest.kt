@@ -18,7 +18,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -34,77 +33,16 @@ class ClientSessionControllerTest {
     /** Competitive, the default mode, reveals after 30 s. */
     private val photoTimeoutMs = 30_000L
 
-    private class Guest(val transport: FakeTransport, val controller: ClientSessionController, val player: LocalPlayer) {
-        val state get() = controller.state.value
-        val id get() = player.id
-    }
-
-    private class Party(val network: FakeNetwork, val hostTransport: FakeTransport, val host: HostSessionController)
-
-    private fun TestScope.controllerScope() =
-        CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
-
-    private fun TestScope.party(linkConditions: LinkConditions = LinkConditions()): Party {
-        val network = FakeNetwork(this, Random(5), linkConditions)
-        val hostTransport = network.newDevice()
-        val host = HostSessionController(
-            transport = hostTransport,
-            scope = controllerScope(),
-            localPlayer = alice,
-            clock = { testScheduler.currentTime },
-            random = Random(13)
-        )
-        host.start()
-        return Party(network, hostTransport, host)
-    }
-
-    private fun TestScope.newGuest(party: Party, id: String, name: String = id): Guest {
-        val transport = party.network.newDevice()
-        val player = LocalPlayer(id, name)
-        val controller = ClientSessionController(transport, controllerScope(), player, clock = { testScheduler.currentTime })
-        controller.start()
-        return Guest(transport, controller, player)
-    }
-
-    /** Walks [guest] through discovery, the code check on both sides and the first snapshot. */
-    private fun TestScope.join(party: Party, guest: Guest) {
-        guest.controller.startDiscovery()
-        guest.controller.join(party.hostTransport.endpointId)
-        guest.controller.acceptConnection()
-        party.host.acceptConnection(guest.transport.endpointId)
-        advanceUntilIdle()
-    }
-
-    private fun TestScope.joinedGuest(party: Party, id: String, name: String = id) =
-        newGuest(party, id, name).also { join(party, it) }
+    private fun TestScope.party() = SimulatedParty(this, hostPlayer = alice)
 
     private fun photo(seed: Int) = ByteArray(300) { (it * seed + 1).toByte() }
-
-    private fun importPhoto(guest: Guest, mediaId: String, bytes: ByteArray) {
-        val uri = "content://${guest.id}/$mediaId"
-        guest.transport.addLocalMedia(uri, bytes)
-        guest.controller.addLocalMedia(mapOf(mediaId to uri))
-    }
-
-    private fun importHostPhoto(party: Party, mediaId: String, bytes: ByteArray) {
-        val uri = "content://alice/$mediaId"
-        party.hostTransport.addLocalMedia(uri, bytes)
-        party.host.addLocalMedia(mapOf(mediaId to uri))
-    }
-
-    /** The bytes a guest shows for the current round: its own file, or the one it received. */
-    private fun shownBytes(guest: Guest, photos: Map<String, ByteArray>): ByteArray? {
-        val uri = guest.state.currentRoundUri ?: return null
-        return guest.transport.readReceivedMedia(uri)
-            ?: photos[guest.state.session?.currentRound?.mediaItemId]?.takeIf { uri.startsWith("content://${guest.id}/") }
-    }
 
     // --- Finding the host ----------------------------------------------------------------------
 
     @Test
     fun discoveryListsTheHostOnceAndForgetsItWhenItStopsAdvertising() = runTest {
         val party = party()
-        val bob = newGuest(party, "p-bob")
+        val bob = party.newGuest("p-bob")
 
         bob.controller.startDiscovery()
         assertEquals(ClientPhase.DISCOVERING, bob.state.phase)
@@ -118,7 +56,7 @@ class ClientSessionControllerTest {
     @Test
     fun cancelDiscoveryStopsTheScan() = runTest {
         val party = party()
-        val bob = newGuest(party, "p-bob")
+        val bob = party.newGuest("p-bob")
         bob.controller.startDiscovery()
 
         bob.controller.cancelDiscovery()
@@ -132,7 +70,7 @@ class ClientSessionControllerTest {
     @Test
     fun guestJoinsOnceBothSidesAcceptTheSameCode() = runTest {
         val party = party()
-        val bob = newGuest(party, "p-bob", "Bob")
+        val bob = party.newGuest("p-bob", "Bob")
         bob.controller.startDiscovery()
         bob.controller.join(party.hostTransport.endpointId)
 
@@ -161,7 +99,7 @@ class ClientSessionControllerTest {
     @Test
     fun guestWhoRejectsTheCodeNeverJoins() = runTest {
         val party = party()
-        val bob = newGuest(party, "p-bob")
+        val bob = party.newGuest("p-bob")
         bob.controller.startDiscovery()
         bob.controller.join(party.hostTransport.endpointId)
 
@@ -178,7 +116,7 @@ class ClientSessionControllerTest {
     @Test
     fun guestRefusedByTheHostCanTryAgain() = runTest {
         val party = party()
-        val bob = newGuest(party, "p-bob")
+        val bob = party.newGuest("p-bob")
         bob.controller.startDiscovery()
         bob.controller.join(party.hostTransport.endpointId)
         bob.controller.acceptConnection()
@@ -188,7 +126,7 @@ class ClientSessionControllerTest {
         assertEquals(ClientPhase.IDLE, bob.state.phase)
         assertEquals(ClientError.ConnectionDeclined, bob.state.error)
 
-        join(party, bob)
+        party.join(bob)
         assertEquals(ClientPhase.JOINED, bob.state.phase)
         assertNull(bob.state.error)
         assertEquals(2, party.host.state.value.session.players.size)
@@ -197,7 +135,7 @@ class ClientSessionControllerTest {
     @Test
     fun joiningAHostThatStoppedAdvertisingFailsAndGoesBackToIdle() = runTest {
         val party = party()
-        val bob = newGuest(party, "p-bob")
+        val bob = party.newGuest("p-bob")
         bob.controller.startDiscovery()
         party.hostTransport.stopAdvertising()
 
@@ -213,7 +151,7 @@ class ClientSessionControllerTest {
     @Test
     fun hostLeavingDuringTheHandshakeSendsTheGuestBackToIdle() = runTest {
         val party = party()
-        val bob = newGuest(party, "p-bob")
+        val bob = party.newGuest("p-bob")
         bob.controller.startDiscovery()
         bob.controller.join(party.hostTransport.endpointId)
         bob.controller.acceptConnection()
@@ -228,8 +166,8 @@ class ClientSessionControllerTest {
     @Test
     fun secondPhoneWithTheSameIdIsRefused() = runTest {
         val party = party()
-        joinedGuest(party, "p-bob")
-        val impostor = joinedGuest(party, "p-bob")
+        party.joinedGuest("p-bob")
+        val impostor = party.joinedGuest("p-bob")
 
         assertEquals(ClientPhase.ENDED, impostor.state.phase)
         assertEquals(ClientError.PlayerIdRejected, impostor.state.error)
@@ -251,12 +189,12 @@ class ClientSessionControllerTest {
     @Test
     fun photosImportedBeforeJoiningAreAnnouncedOnceConnected() = runTest {
         val party = party()
-        val bob = newGuest(party, "p-bob")
-        importPhoto(bob, "b1", photo(1))
-        importPhoto(bob, "b2", photo(2))
+        val bob = party.newGuest("p-bob")
+        party.importPhoto(bob, "b1", photo(1))
+        party.importPhoto(bob, "b2", photo(2))
 
-        join(party, bob)
-        importPhoto(bob, "b3", photo(3))
+        party.join(bob)
+        party.importPhoto(bob, "b3", photo(3))
         advanceUntilIdle()
 
         val session = party.host.state.value.session
@@ -268,7 +206,7 @@ class ClientSessionControllerTest {
     @Test
     fun modeChangeReachesTheGuest() = runTest {
         val party = party()
-        val bob = joinedGuest(party, "p-bob")
+        val bob = party.joinedGuest("p-bob")
 
         party.host.changeMode(GameModePresets.Casual)
         advanceUntilIdle()
@@ -310,12 +248,12 @@ class ClientSessionControllerTest {
     @Test
     fun fullGameWithThreeGuestsShowsEveryPhotoAndEndsWithTheSameScoresEverywhere() = runTest {
         val party = party()
-        val guests = listOf(joinedGuest(party, "p-bob"), joinedGuest(party, "p-carol"), joinedGuest(party, "p-dan"))
+        val guests = listOf(party.joinedGuest("p-bob"), party.joinedGuest("p-carol"), party.joinedGuest("p-dan"))
         val photos = mapOf("a1" to photo(1), "b1" to photo(2), "c1" to photo(3), "d1" to photo(4))
-        importHostPhoto(party, "a1", photos.getValue("a1"))
-        importPhoto(guests[0], "b1", photos.getValue("b1"))
-        importPhoto(guests[1], "c1", photos.getValue("c1"))
-        importPhoto(guests[2], "d1", photos.getValue("d1"))
+        party.importHostPhoto("a1", photos.getValue("a1"))
+        party.importPhoto(guests[0], "b1", photos.getValue("b1"))
+        party.importPhoto(guests[1], "c1", photos.getValue("c1"))
+        party.importPhoto(guests[2], "d1", photos.getValue("d1"))
         advanceUntilIdle()
 
         party.host.startGame()
@@ -330,7 +268,7 @@ class ClientSessionControllerTest {
             for (guest in guests) {
                 assertEquals(session, guest.state.session, "${guest.id} renders the host's session")
                 assertEquals(guest.id == owner, guest.state.isRoundOwner)
-                assertContentEquals(photos.getValue(mediaId), shownBytes(guest, photos), "${guest.id} shows $mediaId")
+                assertContentEquals(photos.getValue(mediaId), party.shownBytes(guest, photos), "${guest.id} shows $mediaId")
             }
 
             if (owner != alice.id) party.host.submitVote(owner)
@@ -356,8 +294,8 @@ class ClientSessionControllerTest {
     @Test
     fun voteIsTimedOnTheGuestsClock() = runTest {
         val party = party()
-        val bob = joinedGuest(party, "p-bob")
-        importHostPhoto(party, "a1", photo(1))
+        val bob = party.joinedGuest("p-bob")
+        party.importHostPhoto("a1", photo(1))
         party.host.startGame()
         advanceUntilIdle()
 
@@ -373,8 +311,8 @@ class ClientSessionControllerTest {
     @Test
     fun ownerCannotVoteOnTheirOwnPhoto() = runTest {
         val party = party()
-        val bob = joinedGuest(party, "p-bob")
-        importPhoto(bob, "b1", photo(1))
+        val bob = party.joinedGuest("p-bob")
+        party.importPhoto(bob, "b1", photo(1))
         advanceUntilIdle()
         party.host.startGame()
         advanceUntilIdle()
@@ -403,8 +341,8 @@ class ClientSessionControllerTest {
     @Test
     fun roundTimerRevealsOnTheGuestsScreenWhenNobodyVotes() = runTest {
         val party = party()
-        val bob = joinedGuest(party, "p-bob")
-        importHostPhoto(party, "a1", photo(1))
+        val bob = party.joinedGuest("p-bob")
+        party.importHostPhoto("a1", photo(1))
         party.host.startGame()
         advanceUntilIdle()
         assertEquals(SessionState.IN_ROUND, bob.state.session?.state)
@@ -419,7 +357,7 @@ class ClientSessionControllerTest {
     @Test
     fun gameCompletesForGuestsOnSlowUnevenLinks() = runTest {
         val party = party()
-        val guests = List(5) { joinedGuest(party, "p-$it") }
+        val guests = List(5) { party.joinedGuest("p-$it") }
         val photos = mutableMapOf<String, ByteArray>()
         guests.forEachIndexed { index, guest ->
             party.network.setConditions(
@@ -428,7 +366,7 @@ class ClientSessionControllerTest {
                 LinkConditions(latencyMs = 30L + 200L * index, bytesPerSecond = 1_500L * (index + 1))
             )
             photos["g$index"] = photo(index + 7)
-            importPhoto(guest, "g$index", photos.getValue("g$index"))
+            party.importPhoto(guest, "g$index", photos.getValue("g$index"))
         }
         advanceUntilIdle()
 
@@ -439,7 +377,7 @@ class ClientSessionControllerTest {
             val session = party.host.state.value.session
             val owner = session.mediaOwners.getValue(session.currentRound!!.mediaItemId)
             for (guest in guests) {
-                assertContentEquals(photos.getValue(session.currentRound!!.mediaItemId), shownBytes(guest, photos))
+                assertContentEquals(photos.getValue(session.currentRound!!.mediaItemId), party.shownBytes(guest, photos))
                 if (guest.id != owner) guest.controller.submitVote(owner)
             }
             party.host.submitVote(owner)
@@ -460,10 +398,10 @@ class ClientSessionControllerTest {
     @Test
     fun guestSeesNoStalePhotoWhileTheNextOneIsOnItsWay() = runTest {
         val party = party()
-        val bob = joinedGuest(party, "p-bob")
-        val carol = joinedGuest(party, "p-carol")
-        importHostPhoto(party, "a1", photo(1))
-        importHostPhoto(party, "a2", photo(2))
+        val bob = party.joinedGuest("p-bob")
+        val carol = party.joinedGuest("p-carol")
+        party.importHostPhoto("a1", photo(1))
+        party.importHostPhoto("a2", photo(2))
         party.network.setConditions(party.hostTransport, bob.transport, LinkConditions(latencyMs = 50, bytesPerSecond = 100))
         advanceUntilIdle()
 
@@ -489,8 +427,8 @@ class ClientSessionControllerTest {
     @Test
     fun hostClosingEndsTheSessionAndDeletesReceivedPhotos() = runTest {
         val party = party()
-        val bob = joinedGuest(party, "p-bob")
-        importHostPhoto(party, "a1", photo(1))
+        val bob = party.joinedGuest("p-bob")
+        party.importHostPhoto("a1", photo(1))
         party.host.startGame()
         advanceUntilIdle()
         val receivedUri = assertNotNull(bob.state.currentRoundUri)
@@ -509,7 +447,7 @@ class ClientSessionControllerTest {
     @Test
     fun hostOutOfRangeEndsTheSession() = runTest {
         val party = party()
-        val bob = joinedGuest(party, "p-bob")
+        val bob = party.joinedGuest("p-bob")
 
         party.network.cut(party.hostTransport, bob.transport)
         advanceUntilIdle()
@@ -522,7 +460,7 @@ class ClientSessionControllerTest {
     @Test
     fun byeFromTheHostEndsTheSession() = runTest {
         val party = party()
-        val bob = joinedGuest(party, "p-bob")
+        val bob = party.joinedGuest("p-bob")
 
         party.hostTransport.send(party.hostTransport.connectedEndpoints.value.single(), NetMessage.Bye("see you"))
         advanceUntilIdle()
@@ -535,10 +473,10 @@ class ClientSessionControllerTest {
     @Test
     fun guestWhoLeavesIsRemovedAndTheGameGoesOn() = runTest {
         val party = party()
-        val bob = joinedGuest(party, "p-bob")
-        val carol = joinedGuest(party, "p-carol")
-        importHostPhoto(party, "a1", photo(1))
-        importHostPhoto(party, "a2", photo(2))
+        val bob = party.joinedGuest("p-bob")
+        val carol = party.joinedGuest("p-carol")
+        party.importHostPhoto("a1", photo(1))
+        party.importHostPhoto("a2", photo(2))
         party.host.startGame()
         advanceUntilIdle()
 
@@ -555,9 +493,9 @@ class ClientSessionControllerTest {
     @Test
     fun ownerLostDuringTheirPhotoTransferLeavesTheRoundToTheTimer() = runTest {
         val party = party()
-        val bob = joinedGuest(party, "p-bob")
-        val carol = joinedGuest(party, "p-carol")
-        importPhoto(bob, "b1", photo(1))
+        val bob = party.joinedGuest("p-bob")
+        val carol = party.joinedGuest("p-carol")
+        party.importPhoto(bob, "b1", photo(1))
         advanceUntilIdle()
         party.network.cutDuringNextTransfer(bob.transport, party.hostTransport)
 
@@ -579,10 +517,10 @@ class ClientSessionControllerTest {
     @Test
     fun guestWhoDropsInTheLobbyRejoinsWithANewControllerAndPlays() = runTest {
         val party = party()
-        val bob = joinedGuest(party, "p-bob", "Bob")
-        val carol = joinedGuest(party, "p-carol", "Carol")
-        importHostPhoto(party, "a1", photo(1))
-        importPhoto(bob, "b1", photo(2))
+        val bob = party.joinedGuest("p-bob", "Bob")
+        val carol = party.joinedGuest("p-carol", "Carol")
+        party.importHostPhoto("a1", photo(1))
+        party.importPhoto(bob, "b1", photo(2))
         advanceUntilIdle()
 
         party.network.cut(party.hostTransport, bob.transport)
@@ -592,13 +530,9 @@ class ClientSessionControllerTest {
 
         // The app makes a new controller on the same phone and transport, under the same player id,
         // and imports the same photo again.
-        val bobAgain = Guest(
-            bob.transport,
-            ClientSessionController(bob.transport, controllerScope(), bob.player) { testScheduler.currentTime }.also { it.start() },
-            bob.player
-        )
-        importPhoto(bobAgain, "b1", photo(2))
-        join(party, bobAgain)
+        val bobAgain = party.rejoin(bob)
+        party.importPhoto(bobAgain, "b1", photo(2))
+        party.join(bobAgain)
 
         val session = party.host.state.value.session
         assertEquals(ClientPhase.JOINED, bobAgain.state.phase)
@@ -630,10 +564,10 @@ class ClientSessionControllerTest {
     @Test
     fun gameGoesOnWithoutAGuestWhoDropsMidRound() = runTest {
         val party = party()
-        val bob = joinedGuest(party, "p-bob")
-        val carol = joinedGuest(party, "p-carol")
-        importHostPhoto(party, "a1", photo(1))
-        importHostPhoto(party, "a2", photo(2))
+        val bob = party.joinedGuest("p-bob")
+        val carol = party.joinedGuest("p-carol")
+        party.importHostPhoto("a1", photo(1))
+        party.importHostPhoto("a2", photo(2))
         party.host.startGame()
         advanceUntilIdle()
 
@@ -656,13 +590,13 @@ class ClientSessionControllerTest {
     @Test
     fun afterLeavingTheControllerIgnoresEverything() = runTest {
         val party = party()
-        val bob = joinedGuest(party, "p-bob")
+        val bob = party.joinedGuest("p-bob")
         bob.controller.leave()
         advanceUntilIdle()
 
         bob.controller.startDiscovery()
         bob.controller.join(party.hostTransport.endpointId)
-        importPhoto(bob, "b1", photo(1))
+        party.importPhoto(bob, "b1", photo(1))
         bob.controller.submitVote(alice.id)
         advanceUntilIdle()
 
@@ -675,7 +609,7 @@ class ClientSessionControllerTest {
 
     private val lobby = Session(id = "s", hostId = "host", mode = GameModePresets.Competitive, players = emptyList(), state = SessionState.LOBBY)
 
-    private class RawHost(val transport: FakeTransport, val guest: Guest) {
+    private class RawHost(val transport: FakeTransport, val guest: SimulatedGuest) {
         val received = mutableListOf<NetMessage>()
         val photos = mutableListOf<String>()
         fun toGuest(message: NetMessage) = transport.send(guest.transport.endpointId, message)
@@ -687,7 +621,7 @@ class ClientSessionControllerTest {
         val hostTransport = network.newDevice()
         val guestTransport = network.newDevice()
         val bob = LocalPlayer("p-bob", "Bob")
-        val guest = Guest(guestTransport, ClientSessionController(guestTransport, controllerScope(), bob) { testScheduler.currentTime }, bob)
+        val guest = SimulatedGuest(guestTransport, ClientSessionController(guestTransport, controllerScope(), bob) { testScheduler.currentTime }, bob)
         val raw = RawHost(hostTransport, guest)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             hostTransport.events.collect { event ->
@@ -700,7 +634,8 @@ class ClientSessionControllerTest {
         }
         hostTransport.startAdvertising("Host")
         guest.controller.start()
-        importPhoto(guest, "b1", photo(1))
+        guestTransport.addLocalMedia("content://p-bob/b1", photo(1))
+        guest.controller.addLocalMedia(mapOf("b1" to "content://p-bob/b1"))
         guest.controller.startDiscovery()
         guest.controller.join(hostTransport.endpointId)
         guest.controller.acceptConnection()
