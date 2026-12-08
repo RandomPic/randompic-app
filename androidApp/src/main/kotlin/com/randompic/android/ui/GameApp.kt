@@ -1,0 +1,158 @@
+package com.randompic.android.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import com.randompic.android.R
+import com.randompic.android.game.GameViewModel
+import com.randompic.model.NoScoring
+import com.randompic.model.SessionState
+import kotlinx.coroutines.delay
+
+/** Routes the [viewModel]'s state to the screen it calls for, and each tap back to it. */
+@Composable
+fun GameApp(viewModel: GameViewModel) {
+    val state by viewModel.uiState.collectAsState()
+    val resources = LocalResources.current
+    val snackbar = remember { SnackbarHostState() }
+
+    var permissionsDenied by remember { mutableStateOf(false) }
+    val withNearbyPermissions = rememberNearbyPermissionGate(onDenied = { permissionsDenied = true })
+
+    // Provisional M0 import: the system photo picker (decision D1 brings the real import in M1).
+    val pickPhotos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        viewModel.importPhotos(uris.map { it.toString() })
+    }
+
+    LaunchedEffect(state.error) {
+        state.error?.let {
+            snackbar.showSnackbar(resources.getString(errorMessage(it)))
+            viewModel.dismissError()
+        }
+    }
+    LaunchedEffect(permissionsDenied) {
+        if (permissionsDenied) {
+            snackbar.showSnackbar(resources.getString(R.string.permissions_denied))
+            permissionsDenied = false
+        }
+    }
+
+    // System back leaves the search or the session instead of closing the app mid-game.
+    BackHandler(enabled = state.discovering || state.connecting || state.session != null) {
+        if (state.discovering) viewModel.cancelDiscovery() else viewModel.leaveSession()
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbar) },
+        // Screens draw edge to edge and keep clear of the system bars themselves.
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { padding ->
+        state.pendingConnection?.let { pending ->
+            ConnectionConfirmDialog(pending, viewModel::acceptConnection, viewModel::rejectConnection)
+        }
+
+        val modifier = Modifier.padding(padding)
+        val session = state.session
+        when (session?.state) {
+            null -> StartScreen(
+                displayName = state.displayName,
+                discovering = state.discovering,
+                connecting = state.connecting,
+                endpoints = state.discoveredEndpoints,
+                onNameChanged = viewModel::setDisplayName,
+                onHostClicked = { withNearbyPermissions(viewModel::hostGame) },
+                onJoinClicked = { withNearbyPermissions(viewModel::findGames) },
+                onCancelJoinClicked = viewModel::cancelDiscovery,
+                onEndpointSelected = viewModel::joinGame,
+                modifier = modifier
+            )
+
+            SessionState.LOBBY -> LobbyScreen(
+                players = session.players,
+                manifestSizes = session.manifestSizes,
+                isHost = state.isHost,
+                currentMode = session.mode,
+                modes = viewModel.availableModes,
+                canStart = state.canStart,
+                onImportClicked = {
+                    pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                onStartGameClicked = viewModel::startGame,
+                onModeChanged = viewModel::changeMode,
+                onBackClicked = viewModel::leaveSession,
+                modifier = modifier
+            )
+
+            SessionState.IN_ROUND -> RoundScreen(
+                mediaUri = state.currentRoundUri,
+                mediaId = session.currentRound?.mediaItemId.orEmpty(),
+                players = session.players,
+                isRoundOwner = state.isRoundOwner,
+                hasVoted = state.hasVoted,
+                secondsRemaining = rememberSecondsRemaining(session.currentRound?.deadlineAtMs),
+                onVoteSubmitted = viewModel::submitVote,
+                modifier = modifier
+            )
+
+            SessionState.REVEAL -> {
+                val ownerId = session.currentRound?.revealedOwnerId
+                RevealScreen(
+                    mediaUri = state.currentRoundUri,
+                    ownerName = session.players.firstOrNull { it.id == ownerId }?.displayName
+                        ?: stringResource(R.string.unknown_player),
+                    isHost = state.isHost,
+                    onNextRoundClicked = viewModel::nextRound,
+                    modifier = modifier
+                )
+            }
+
+            SessionState.ENDED -> ScoreScreen(
+                scores = session.scores,
+                players = session.players,
+                isHost = state.isHost,
+                showScores = session.mode.scoringStrategy !is NoScoring,
+                onReturnToLobbyClicked = viewModel::returnToLobby,
+                modifier = modifier
+            )
+        }
+    }
+}
+
+/** Ticks once a second so the countdown follows the host's deadline. */
+@Composable
+private fun rememberSecondsRemaining(deadlineAtMs: Long?): Int? {
+    if (deadlineAtMs == null) return null
+    var seconds by remember(deadlineAtMs) { mutableIntStateOf(secondsUntil(deadlineAtMs, System.currentTimeMillis())) }
+    LaunchedEffect(deadlineAtMs) {
+        while (seconds > 0) {
+            delay(1_000)
+            seconds = secondsUntil(deadlineAtMs, System.currentTimeMillis())
+        }
+    }
+    return seconds
+}
+
+/** Whole seconds left until [deadlineAtMs], never negative. */
+internal fun secondsUntil(deadlineAtMs: Long, nowMs: Long): Int =
+    ((deadlineAtMs - nowMs) / 1_000).coerceAtLeast(0).toInt()

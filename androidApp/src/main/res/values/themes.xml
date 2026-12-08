@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Only the window background before Compose draws matters here; RandomPicTheme draws the rest.
+      A dark background avoids a white flash at cold start.
+    -->
+    <style name="Theme.RandomPic" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/background_dark</item>
+    </style>
+</resources>
