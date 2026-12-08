@@ -1,0 +1,391 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
+package com.randompic.session
+
+import com.randompic.game.GameModePresets
+import com.randompic.model.SessionState
+import com.randompic.protocol.NetMessage
+import com.randompic.transport.TransportEvent
+import com.randompic.transport.TransportOperation
+import com.randompic.transport.fake.FakeNetwork
+import com.randompic.transport.fake.FakeTransport
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+
+/** [HostSessionController] against guests scripted on [FakeNetwork]. */
+class HostSessionControllerTest {
+
+    private val alice = LocalPlayer("host-alice", "Alice")
+    /** Competitive, the default mode, reveals after 30 s. */
+    private val photoTimeoutMs = 30_000L
+
+    /** A host device and its controller, plus the network to add guests to. */
+    private class Room(
+        val network: FakeNetwork,
+        val hostTransport: FakeTransport,
+        val host: HostSessionController
+    )
+
+    private fun TestScope.room(): Room {
+        val network = FakeNetwork(this, Random(3))
+        val hostTransport = network.newDevice()
+        // Collected eagerly, and in the background so that runTest does not wait for it to end.
+        val controllerScope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+        val host = HostSessionController(
+            transport = hostTransport,
+            scope = controllerScope,
+            localPlayer = alice,
+            clock = { testScheduler.currentTime },
+            random = Random(11)
+        )
+        host.start()
+        return Room(network, hostTransport, host)
+    }
+
+    /** Adds a guest, lets the host accept them, and waits for the Hello and the first snapshot. */
+    private fun TestScope.join(room: Room, playerId: String, name: String): ScriptedGuest {
+        val guest = ScriptedGuest(this, room.network.newDevice(), playerId, name)
+        guest.requestToJoin(room.hostTransport)
+        room.host.acceptConnection(guest.transport.endpointId)
+        advanceUntilIdle()
+        return guest
+    }
+
+    private fun photo(seed: Int) = ByteArray(200) { (it * seed).toByte() }
+
+    // --- Joining -------------------------------------------------------------------------------
+
+    @Test
+    fun startAdvertisesUnderTheHostName() = runTest {
+        val room = room()
+        val guest = ScriptedGuest(this, room.network.newDevice(), "p-bob", "Bob")
+        guest.transport.startDiscovery()
+
+        val found = guest.events.filterIsInstance<TransportEvent.EndpointFound>().single()
+        assertEquals(room.hostTransport.endpointId, found.endpoint.endpointId)
+        assertEquals("Alice", found.endpoint.endpointName)
+    }
+
+    @Test
+    fun guestJoinsOnlyOnceTheHostAcceptsTheCode() = runTest {
+        val room = room()
+        val guest = ScriptedGuest(this, room.network.newDevice(), "p-bob", "Bob")
+        guest.requestToJoin(room.hostTransport)
+        advanceUntilIdle()
+
+        val pending = room.host.state.value.pendingConnections.single()
+        val guestSide = guest.events.filterIsInstance<TransportEvent.ConnectionRequested>().single()
+        assertEquals(guest.transport.endpointId, pending.endpointId)
+        assertEquals("Bob", pending.endpointName)
+        assertEquals(guestSide.pending.authenticationDigits, pending.authenticationDigits)
+        assertEquals(1, room.host.state.value.session.players.size, "nobody joins before the host accepts")
+
+        room.host.acceptConnection(pending.endpointId)
+        advanceUntilIdle()
+
+        val state = room.host.state.value
+        assertEquals(emptyList(), state.pendingConnections)
+        assertEquals(listOf(alice.id, "p-bob"), state.session.players.map { it.id })
+        val bob = state.session.players.last()
+        assertEquals("Bob", bob.displayName)
+        assertEquals(guest.transport.endpointId, bob.deviceEndpointId)
+        assertFalse(bob.isHost)
+        assertEquals(room.hostTransport.endpointId, guest.hostEndpointId)
+        val hello = guest.events.filterIsInstance<TransportEvent.MessageReceived>().first().message
+        assertEquals(NetMessage.Hello(alice.id, "Alice", isHost = true), hello)
+        assertEquals(state.session, guest.session, "the guest gets the session as soon as they join")
+    }
+
+    @Test
+    fun rejectedGuestNeverJoins() = runTest {
+        val room = room()
+        val guest = ScriptedGuest(this, room.network.newDevice(), "p-bob", "Bob")
+        guest.requestToJoin(room.hostTransport)
+
+        room.host.rejectConnection(guest.transport.endpointId)
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), room.host.state.value.pendingConnections)
+        assertEquals(1, room.host.state.value.session.players.size)
+        assertTrue(guest.events.any { it is TransportEvent.ConnectionRejected })
+        assertNull(room.host.state.value.error, "the host's own refusal is not an error")
+    }
+
+    @Test
+    fun severalGuestsCanWaitForTheHostAtOnce() = runTest {
+        val room = room()
+        val bob = ScriptedGuest(this, room.network.newDevice(), "p-bob", "Bob")
+        val carol = ScriptedGuest(this, room.network.newDevice(), "p-carol", "Carol")
+        bob.requestToJoin(room.hostTransport)
+        carol.requestToJoin(room.hostTransport)
+
+        assertEquals(
+            listOf(bob.transport.endpointId, carol.transport.endpointId),
+            room.host.state.value.pendingConnections.map { it.endpointId }
+        )
+    }
+
+    @Test
+    fun helloClaimingTheHostIdOrATakenIdIsAnsweredWithBye() = runTest {
+        val room = room()
+        val impostor = join(room, alice.id, "Mallory")
+        assertEquals(listOf(HostSessionController.INVALID_PLAYER_ID), impostor.byes)
+
+        join(room, "p-bob", "Bob")
+        val twin = join(room, "p-bob", "Bob again")
+        assertEquals(listOf(HostSessionController.INVALID_PLAYER_ID), twin.byes)
+
+        val players = room.host.state.value.session.players
+        assertEquals(listOf(alice.id, "p-bob"), players.map { it.id })
+        assertEquals("Bob", players.last().displayName)
+    }
+
+    // --- Lobby ---------------------------------------------------------------------------------
+
+    @Test
+    fun manifestsFromEveryoneFillThePickPool() = runTest {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        room.hostTransport.addLocalMedia("content://alice/a1", photo(1))
+        room.host.addLocalMedia(mapOf("a1" to "content://alice/a1"))
+        bob.importPhoto("b1", photo(2))
+        bob.importPhoto("b2", photo(3))
+        bob.sendManifest()
+        advanceUntilIdle()
+
+        val session = room.host.state.value.session
+        assertEquals(listOf("a1", "b1", "b2"), session.pickPool)
+        assertEquals(mapOf("a1" to alice.id, "b1" to "p-bob", "b2" to "p-bob"), session.mediaOwners)
+        assertEquals(mapOf(alice.id to 1, "p-bob" to 2), session.manifestSizes)
+        assertEquals(session, bob.session, "every change is broadcast")
+    }
+
+    @Test
+    fun startGameNeedsAGuestThenPhotos() = runTest {
+        val room = room()
+        room.hostTransport.addLocalMedia("content://alice/a1", photo(1))
+        room.host.addLocalMedia(mapOf("a1" to "content://alice/a1"))
+
+        assertFalse(room.host.canStart())
+        room.host.startGame()
+        assertEquals(HostError.NotEnoughPlayers, room.host.state.value.error)
+        assertEquals(SessionState.LOBBY, room.host.state.value.session.state)
+
+        room.host.dismissError()
+        join(room, "p-bob", "Bob")
+        room.host.changeMode(GameModePresets.Champion)
+        room.host.startGame()
+        assertEquals(HostError.NotEnoughPhotos, room.host.state.value.error)
+        assertEquals(SessionState.LOBBY, room.host.state.value.session.state)
+
+        room.host.changeMode(GameModePresets.Competitive)
+        assertTrue(room.host.canStart())
+        room.host.startGame()
+        assertEquals(SessionState.IN_ROUND, room.host.state.value.session.state)
+    }
+
+    // --- Game ----------------------------------------------------------------------------------
+
+    @Test
+    fun fullGameDeliversEveryPhotoToEveryoneAndScoresTheVotes() = runTest {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        val carol = join(room, "p-carol", "Carol")
+        val photos = mapOf("a1" to photo(1), "b1" to photo(2), "c1" to photo(3))
+        room.hostTransport.addLocalMedia("content://alice/a1", photos.getValue("a1"))
+        room.host.addLocalMedia(mapOf("a1" to "content://alice/a1"))
+        bob.importPhoto("b1", photos.getValue("b1"))
+        bob.sendManifest()
+        carol.importPhoto("c1", photos.getValue("c1"))
+        carol.sendManifest()
+        advanceUntilIdle()
+
+        room.host.startGame()
+        val played = mutableListOf<String>()
+        while (room.host.state.value.session.state == SessionState.IN_ROUND) {
+            advanceUntilIdle()
+            val session = room.host.state.value.session
+            val mediaId = session.currentRound!!.mediaItemId
+            val owner = session.mediaOwners.getValue(mediaId)
+            played += mediaId
+
+            // Every device now holds the round's photo, byte for byte.
+            val hostUri = assertNotNull(room.host.state.value.currentRoundUri, "host has photo $mediaId")
+            if (owner != alice.id) assertContentEquals(photos[mediaId], room.hostTransport.readReceivedMedia(hostUri))
+            for (guest in listOf(bob, carol).filter { it.playerId != owner }) {
+                val uri = assertNotNull(guest.receivedMedia[mediaId], "${guest.displayName} has photo $mediaId")
+                assertContentEquals(photos[mediaId], guest.transport.readReceivedMedia(uri))
+            }
+
+            if (owner != alice.id) room.host.submitVote(owner)
+            listOf(bob, carol).filter { it.playerId != owner }.forEach { it.vote(owner) }
+            advanceUntilIdle()
+            assertEquals(SessionState.REVEAL, room.host.state.value.session.state, "everyone voted")
+            assertEquals(owner, room.host.state.value.session.currentRound!!.revealedOwnerId)
+            room.host.nextRound()
+        }
+
+        val final = room.host.state.value.session
+        assertEquals(SessionState.ENDED, final.state)
+        assertEquals(setOf("a1", "b1", "c1"), played.toSet())
+        assertEquals(3, played.size)
+        assertEquals(mapOf(alice.id to 2, "p-bob" to 2, "p-carol" to 2), final.scores)
+        advanceUntilIdle()
+        assertEquals(final, bob.session)
+        assertEquals(final, carol.session)
+    }
+
+    @Test
+    fun ownerCannotVoteOnTheirOwnPhoto() = runTest {
+        val room = room()
+        join(room, "p-bob", "Bob")
+        room.hostTransport.addLocalMedia("content://alice/a1", photo(1))
+        room.host.addLocalMedia(mapOf("a1" to "content://alice/a1"))
+        room.host.startGame()
+
+        room.host.submitVote("p-bob")
+
+        assertEquals(emptyMap(), room.host.state.value.session.currentRound!!.votes)
+    }
+
+    @Test
+    fun roundTimerForcesTheRevealWhenNobodyVotes() = runTest {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        room.hostTransport.addLocalMedia("content://alice/a1", photo(1))
+        room.host.addLocalMedia(mapOf("a1" to "content://alice/a1"))
+        room.host.startGame()
+        val deadline = room.host.state.value.session.currentRound!!.deadlineAtMs!!
+        assertEquals(testScheduler.currentTime + photoTimeoutMs, deadline)
+
+        advanceTimeBy(deadline - testScheduler.currentTime - 1)
+        runCurrent()
+        assertEquals(SessionState.IN_ROUND, room.host.state.value.session.state)
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(SessionState.REVEAL, room.host.state.value.session.state)
+        assertEquals(alice.id, room.host.state.value.session.currentRound!!.revealedOwnerId)
+        advanceUntilIdle()
+        assertEquals(SessionState.REVEAL, bob.session.state)
+    }
+
+    @Test
+    fun roundTimerIsDisarmedOnceTheRoundIsOver() = runTest {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        room.hostTransport.addLocalMedia("content://alice/a1", photo(1))
+        room.hostTransport.addLocalMedia("content://alice/a2", photo(2))
+        room.host.addLocalMedia(mapOf("a1" to "content://alice/a1", "a2" to "content://alice/a2"))
+        room.host.startGame()
+        bob.vote(alice.id)
+        advanceUntilIdle()
+        room.host.nextRound()
+        val secondRound = room.host.state.value.session.currentRound!!
+        bob.vote(alice.id)
+        advanceUntilIdle()
+        room.host.returnToLobby()
+        val lobby = room.host.state.value.session
+
+        advanceTimeBy(secondRound.deadlineAtMs!! - testScheduler.currentTime + 1)
+        runCurrent()
+
+        assertEquals(SessionState.LOBBY, lobby.state)
+        assertEquals(lobby, room.host.state.value.session, "no stale TimeExpired")
+    }
+
+    @Test
+    fun guestWhoLeavesIsRemovedAndNoLongerHoldsUpTheRound() = runTest {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        val carol = join(room, "p-carol", "Carol")
+        room.hostTransport.addLocalMedia("content://alice/a1", photo(1))
+        room.host.addLocalMedia(mapOf("a1" to "content://alice/a1"))
+        room.host.startGame()
+        advanceUntilIdle()
+        bob.vote(alice.id)
+        advanceUntilIdle()
+        assertEquals(SessionState.IN_ROUND, room.host.state.value.session.state, "waiting for Carol")
+
+        room.network.cut(room.hostTransport, carol.transport)
+        advanceUntilIdle()
+
+        val session = room.host.state.value.session
+        assertEquals(listOf(alice.id, "p-bob"), session.players.map { it.id })
+        assertEquals(SessionState.REVEAL, session.state)
+        assertEquals(session, bob.session)
+    }
+
+    @Test
+    fun guestWhoSaysByeIsRemoved() = runTest {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+
+        bob.toHost(NetMessage.Bye("leaving"))
+        advanceUntilIdle()
+
+        assertEquals(listOf(alice.id), room.host.state.value.session.players.map { it.id })
+    }
+
+    @Test
+    fun guestCanRequestTheRoundPhotoAgain() = runTest {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        room.hostTransport.addLocalMedia("content://alice/a1", photo(1))
+        room.host.addLocalMedia(mapOf("a1" to "content://alice/a1"))
+        room.host.startGame()
+        advanceUntilIdle()
+        val received = bob.events.count { it is TransportEvent.MediaReceived }
+
+        bob.toHost(NetMessage.RequestMedia("a1"))
+        bob.toHost(NetMessage.RequestMedia("not-this-round"))
+        advanceUntilIdle()
+
+        assertEquals(received + 1, bob.events.count { it is TransportEvent.MediaReceived })
+    }
+
+    @Test
+    fun transportFailureIsReported() = runTest {
+        val room = room()
+        room.hostTransport.send("fake-404", NetMessage.Bye("nobody"))
+        assertEquals(HostError.Transport(TransportOperation.SEND), room.host.state.value.error)
+    }
+
+    // --- Leaving -------------------------------------------------------------------------------
+
+    @Test
+    fun closeDropsEveryGuestAndDeletesReceivedPhotos() = runTest {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        bob.importPhoto("b1", photo(2))
+        bob.sendManifest()
+        advanceUntilIdle()
+        room.host.startGame()
+        advanceUntilIdle()
+        val hostUri = assertNotNull(room.host.state.value.currentRoundUri)
+        assertNotNull(room.hostTransport.readReceivedMedia(hostUri))
+
+        room.host.close()
+        advanceUntilIdle()
+
+        assertTrue(bob.events.any { it is TransportEvent.Disconnected })
+        assertNull(room.hostTransport.readReceivedMedia(hostUri))
+        assertNull(room.host.state.value.currentRoundUri)
+        val late = ScriptedGuest(this, room.network.newDevice(), "p-dan", "Dan")
+        late.transport.startDiscovery()
+        assertFalse(late.events.any { it is TransportEvent.EndpointFound }, "no longer advertising")
+    }
+}

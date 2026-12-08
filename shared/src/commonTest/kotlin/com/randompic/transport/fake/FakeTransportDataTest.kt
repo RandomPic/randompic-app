@@ -164,6 +164,23 @@ class FakeTransportDataTest {
     }
 
     @Test
+    fun receivedPhotoCanBeSentOnFromWhereItLanded() = runTest {
+        val (host, guests) = network().lobby(2)
+        val hostEvents = EventRecorder(this, host)
+        val lastGuestEvents = EventRecorder(this, guests[1])
+        guests[0].addLocalMedia(photoUri, photo)
+        guests[0].sendMedia(listOf(host.endpointId), "m1", photoUri)
+        advanceUntilIdle()
+
+        host.sendMedia(listOf(guests[1].endpointId), "m1", hostEvents.ofType<MediaReceived>().single().localUri)
+        advanceUntilIdle()
+
+        val relayed = lastGuestEvents.ofType<MediaReceived>().single()
+        assertEquals(host.endpointId, relayed.endpointId)
+        assertContentEquals(photo, guests[1].readReceivedMedia(relayed.localUri))
+    }
+
+    @Test
     fun photoThatCannotBeReadOrHasNoConnectedPeerFails() = runTest {
         val network = network()
         val (host, guests) = network.lobby(1)
