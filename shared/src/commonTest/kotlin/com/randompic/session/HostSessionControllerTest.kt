@@ -9,6 +9,7 @@ import com.randompic.transport.TransportEvent
 import com.randompic.transport.TransportOperation
 import com.randompic.transport.fake.FakeNetwork
 import com.randompic.transport.fake.FakeTransport
+import com.randompic.transport.fake.LinkConditions
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -362,6 +363,99 @@ class HostSessionControllerTest {
         val room = room()
         room.hostTransport.send("fake-404", NetMessage.Bye("nobody"))
         assertEquals(HostError.Transport(TransportOperation.SEND), room.host.state.value.error)
+    }
+
+    // --- Faults --------------------------------------------------------------------------------
+
+    @Test
+    fun ownerLostDuringTheirPhotoTransferLeavesTheRoundToTheTimer() = runTest {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        val carol = join(room, "p-carol", "Carol")
+        bob.importPhoto("b1", photo(2))
+        bob.sendManifest()
+        advanceUntilIdle()
+        room.network.cutDuringNextTransfer(bob.transport, room.hostTransport)
+
+        room.host.startGame()
+        advanceUntilIdle()
+
+        // As in the prototype (audit B4): nobody can show the photo, and the timer ends the round.
+        val session = room.host.state.value.session
+        assertEquals(listOf(alice.id, "p-carol"), session.players.map { it.id })
+        assertEquals(SessionState.IN_ROUND, session.state)
+        assertNull(room.host.state.value.currentRoundUri)
+        assertNull(carol.receivedMedia["b1"])
+        assertEquals(HostError.Transport(TransportOperation.RECEIVE_MEDIA), room.host.state.value.error)
+
+        advanceTimeBy(session.currentRound!!.deadlineAtMs!! - testScheduler.currentTime)
+        runCurrent()
+        assertEquals(SessionState.REVEAL, room.host.state.value.session.state)
+    }
+
+    @Test
+    fun guestWhoDropsCanRejoinUnderTheSameId() = runTest {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        room.network.cut(room.hostTransport, bob.transport)
+        advanceUntilIdle()
+        assertEquals(listOf(alice.id), room.host.state.value.session.players.map { it.id })
+
+        bob.requestToJoin(room.hostTransport)
+        room.host.acceptConnection(bob.transport.endpointId)
+        advanceUntilIdle()
+
+        assertEquals(listOf(alice.id, "p-bob"), room.host.state.value.session.players.map { it.id })
+        assertEquals(emptyList(), bob.byes)
+    }
+
+    @Test
+    fun guestWhoGivesUpDuringTheHandshakeNoLongerWaits() = runTest {
+        val room = room()
+        val bob = ScriptedGuest(this, room.network.newDevice(), "p-bob", "Bob")
+        bob.requestToJoin(room.hostTransport)
+
+        bob.transport.disconnect()
+
+        assertEquals(emptyList(), room.host.state.value.pendingConnections)
+    }
+
+    @Test
+    fun gameCompletesOverSlowUnevenLinks() = runTest {
+        val room = room()
+        val guests = List(4) { join(room, "p-$it", "Guest $it") }
+        guests.forEachIndexed { index, guest ->
+            room.network.setConditions(
+                room.hostTransport,
+                guest.transport,
+                LinkConditions(latencyMs = 40L + 150L * index, bytesPerSecond = 2_000L * (index + 1))
+            )
+            guest.importPhoto("g$index", photo(index + 5))
+            guest.sendManifest()
+        }
+        advanceUntilIdle()
+
+        room.host.startGame()
+        var rounds = 0
+        while (room.host.state.value.session.state == SessionState.IN_ROUND) {
+            advanceUntilIdle()
+            val session = room.host.state.value.session
+            val owner = session.mediaOwners.getValue(session.currentRound!!.mediaItemId)
+            for (guest in guests.filter { it.playerId != owner }) {
+                assertNotNull(guest.receivedMedia[session.currentRound!!.mediaItemId])
+                guest.vote(owner)
+            }
+            room.host.submitVote(owner)
+            advanceUntilIdle()
+            assertEquals(SessionState.REVEAL, room.host.state.value.session.state)
+            rounds++
+            room.host.nextRound()
+        }
+
+        assertEquals(4, rounds)
+        assertEquals(SessionState.ENDED, room.host.state.value.session.state)
+        assertEquals(4, room.host.state.value.session.scores[alice.id])
+        assertTrue(guests.all { room.host.state.value.session.scores[it.playerId] == 3 })
     }
 
     // --- Leaving -------------------------------------------------------------------------------
