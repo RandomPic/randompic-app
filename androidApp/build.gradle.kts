@@ -66,3 +66,23 @@ dependencies {
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.test.ext.junit)
 }
+
+// The CI keeps the instrumented test reports as artifacts, which agent sessions cannot download.
+// Print each failure in the build log, where they can read it.
+val printConnectedTestFailures = tasks.register("printConnectedTestFailures") {
+    val results = layout.buildDirectory.dir("outputs/androidTest-results/connected")
+    doLast {
+        val failure = Regex("""<testcase name="([^"]+)" classname="([^"]+)"[^>]*>\s*<failure[^>]*>([\s\S]*?)</failure>""")
+        results.get().asFile.walkTopDown()
+            .filter { it.isFile && it.name.startsWith("TEST-") && it.extension == "xml" }
+            .forEach { file ->
+                failure.findAll(file.readText()).forEach { match ->
+                    val (test, testClass, trace) = match.destructured
+                    logger.lifecycle("FAILED ${file.parentFile.name} $testClass.$test\n${trace.take(4000)}")
+                }
+            }
+    }
+}
+tasks.configureEach {
+    if (name == "connectedDebugAndroidTest") finalizedBy(printConnectedTestFailures)
+}

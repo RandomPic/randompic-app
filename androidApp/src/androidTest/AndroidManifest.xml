@@ -3,18 +3,13 @@
 
     <application>
         <!--
-          Test APK only: a real content:// URI, the kind the photo picker hands out, for the tests
-          that read a photo before sending it.
+          Test APK only: serves content:// photos, the kind the photo picker hands out, to the app
+          under test, which runs under another uid, hence exported.
         -->
         <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/test_file_paths" />
-        </provider>
+            android:name="com.randompic.android.transport.TestPhotoProvider"
+            android:authorities="${applicationId}.photos"
+            android:exported="true" />
     </application>
 
 </manifest>

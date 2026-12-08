@@ -3,7 +3,6 @@ package com.randompic.android.transport
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
-import androidx.core.content.FileProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
@@ -48,7 +47,7 @@ class GmsNearbyClientTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app: Context get() = instrumentation.targetContext
 
-    /** The test APK, which declares the FileProvider. */
+    /** The test APK, which serves the content:// photos. */
     private val testApk: Context get() = instrumentation.context
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -59,7 +58,7 @@ class GmsNearbyClientTest {
 
     @After
     fun tearDown() {
-        runCatching { transport.disconnect() }
+        transport.disconnect()
         scope.cancel()
     }
 
@@ -95,19 +94,14 @@ class GmsNearbyClientTest {
     }
 
     @Test
-    fun aContentUriIsReadable() {
-        // The photo picker hands out content:// URIs: the normal way a photo is sent.
-        val photo = File(testApk.cacheDir, "shared/content.jpg").apply {
-            parentFile?.mkdirs()
-            writeBytes(ByteArray(2048) { (it % 13).toByte() })
-        }
-        try {
-            val uri = FileProvider.getUriForFile(testApk, "${testApk.packageName}.fileprovider", photo)
-            val descriptor = clientFor(testApk).openForRead(uri.toString())
-            assertArrayEquals(photo.readBytes(), assertNotNull(descriptor).readAll())
-        } finally {
-            photo.delete()
-        }
+    fun aContentUriFromAnotherAppIsReadable() {
+        // The photo picker hands out content:// URIs from another process: the normal way a
+        // photo is sent. TestPhotoProvider, in the test APK, plays that part.
+        val uri = "content://${testApk.packageName}.photos/2048"
+
+        val descriptor = clientFor(app).openForRead(uri)
+
+        assertArrayEquals(TestPhotoProvider.photoBytes(2048), assertNotNull(descriptor).readAll())
     }
 
     @Test
