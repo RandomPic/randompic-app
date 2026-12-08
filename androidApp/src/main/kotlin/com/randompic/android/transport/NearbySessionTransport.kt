@@ -30,12 +30,11 @@ import java.util.concurrent.ConcurrentHashMap
 const val NEARBY_SERVICE_ID = "com.randompic.session"
 
 /**
- * Spec §3 and issue #17 ask for `P2P_CLUSTER`. The prototype used `P2P_STAR`, which Google's
- * documentation gives more bandwidth and which matches the game's topology (every guest talks to
- * the host only). The gap is reported to the project owner on the pull request; switching is this
- * one line.
+ * Spec §3: a star, the host as hub. The game is already one (every guest talks to the host only),
+ * and Google documents `P2P_STAR` as the higher-bandwidth strategy, able to move photos to Wi-Fi.
+ * Advertiser and discoverer must use the same strategy.
  */
-val DEFAULT_NEARBY_STRATEGY = NearbyStrategy.P2P_CLUSTER
+val DEFAULT_NEARBY_STRATEGY = NearbyStrategy.P2P_STAR
 
 /**
  * [SessionTransport] over Nearby Connections (issue #17), ported from the prototype's
