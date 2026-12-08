@@ -1,0 +1,41 @@
+package com.randompic.session
+
+import com.randompic.model.GameMode
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * What the screens may ask of the host's session. [HostSessionController] is the real one; the
+ * apps' view models only see this interface, so their tests can use a fake (issue #18).
+ */
+interface HostSession {
+    val state: StateFlow<HostSessionState>
+
+    fun start()
+    fun close()
+    fun acceptConnection(endpointId: String)
+    fun rejectConnection(endpointId: String)
+    fun addLocalMedia(media: Map<String, String>)
+    fun changeMode(mode: GameMode)
+    fun canStart(): Boolean
+    fun startGame()
+    fun submitVote(guessedOwnerId: String)
+    fun nextRound()
+    fun returnToLobby()
+    fun dismissError()
+}
+
+/** What the screens may ask of a guest's session. [ClientSessionController] is the real one. */
+interface ClientSession {
+    val state: StateFlow<ClientSessionState>
+
+    fun start()
+    fun leave()
+    fun startDiscovery()
+    fun cancelDiscovery()
+    fun join(endpointId: String)
+    fun acceptConnection()
+    fun rejectConnection()
+    fun addLocalMedia(media: Map<String, String>)
+    fun submitVote(guessedOwnerId: String)
+    fun dismissError()
+}

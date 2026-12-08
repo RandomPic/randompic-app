@@ -1,0 +1,239 @@
+package com.randompic.android.game
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.randompic.game.GameModePresets
+import com.randompic.model.GameMode
+import com.randompic.model.Session
+import com.randompic.session.ClientError
+import com.randompic.session.ClientPhase
+import com.randompic.session.ClientSession
+import com.randompic.session.ClientSessionState
+import com.randompic.session.HostError
+import com.randompic.session.HostSession
+import com.randompic.session.HostSessionState
+import com.randompic.session.LocalPlayer
+import com.randompic.transport.DiscoveredEndpoint
+import com.randompic.transport.PendingConnection
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Which side of a session this phone is on. */
+enum class Role { NONE, HOST, GUEST }
+
+/** The last failure to tell the player about. The screens word it. */
+sealed interface GameError {
+    data class Host(val error: HostError) : GameError
+    data class Guest(val error: ClientError) : GameError
+}
+
+/** Everything the game screens render. */
+data class GameUiState(
+    val localPlayerId: String,
+    val displayName: String,
+    val role: Role = Role.NONE,
+    val discovering: Boolean = false,
+    /** A guest asked a host to connect and waits for the code check and the host's answer. */
+    val connecting: Boolean = false,
+    val discoveredEndpoints: List<DiscoveredEndpoint> = emptyList(),
+    /** The connection whose 4-digit code this player must compare, one at a time. */
+    val pendingConnection: PendingConnection? = null,
+    /** Null on the start screen; set once hosting, or once a guest gets the host's first state. */
+    val session: Session? = null,
+    val currentRoundUri: String? = null,
+    /** True when the host's start button would start the game. */
+    val canStart: Boolean = false,
+    val error: GameError? = null
+) {
+    val isHost: Boolean get() = role == Role.HOST
+
+    /** True when this player owns the current round's photo and so cannot vote. */
+    val isRoundOwner: Boolean
+        get() {
+            val mediaId = session?.currentRound?.mediaItemId ?: return false
+            return session.mediaOwners[mediaId] == localPlayerId
+        }
+
+    val hasVoted: Boolean
+        get() = session?.currentRound?.votes?.containsKey(localPlayerId) == true
+}
+
+/**
+ * The game screens' view model (issue #18). It holds no game rule: it starts a host or guest
+ * session from [sessions], forwards each tap to it, and turns the session's state into
+ * [GameUiState]. The engine and the protocol live in the shared controllers.
+ */
+class GameViewModel(
+    private val players: LocalPlayerStore,
+    private val sessions: SessionFactory
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(idleState())
+    val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
+
+    /** The modes the host can pick: the beta's (decision D7), without Speed. */
+    val availableModes: List<GameMode> = GameModePresets.beta
+
+    private var host: HostSession? = null
+    private var guest: ClientSession? = null
+    private var watchJob: Job? = null
+    private var pickedPhotos = PickedPhotos()
+
+    fun setDisplayName(name: String) {
+        players.displayName = name
+        _uiState.update { it.copy(displayName = players.displayName) }
+    }
+
+    // --- Starting and leaving a session --------------------------------------------------------
+
+    fun hostGame() {
+        endSession()
+        val session = sessions.host(localPlayer(), viewModelScope)
+        host = session
+        watch(session.state) { renderHost(session, it) }
+        session.start()
+    }
+
+    /** Looks for nearby hosts. A guest whose join failed looks again with the same session. */
+    fun findGames() {
+        val session = guest ?: newGuest()
+        session.startDiscovery()
+    }
+
+    fun cancelDiscovery() {
+        guest?.cancelDiscovery()
+    }
+
+    fun joinGame(endpointId: String) {
+        guest?.join(endpointId)
+    }
+
+    /** Leaves the current session, as host or guest, and goes back to the start screen. */
+    fun leaveSession() {
+        endSession()
+        _uiState.value = idleState()
+    }
+
+    // --- Lobby ---------------------------------------------------------------------------------
+
+    fun acceptConnection() {
+        host?.let { session ->
+            _uiState.value.pendingConnection?.let { session.acceptConnection(it.endpointId) }
+        } ?: guest?.acceptConnection()
+    }
+
+    fun rejectConnection() {
+        host?.let { session ->
+            _uiState.value.pendingConnection?.let { session.rejectConnection(it.endpointId) }
+        } ?: guest?.rejectConnection()
+    }
+
+    /** Offers the photos picked in the system picker, given as readable URIs. */
+    fun importPhotos(uris: List<String>) {
+        val media = pickedPhotos.add(uris)
+        if (media.isEmpty()) return
+        host?.addLocalMedia(media) ?: guest?.addLocalMedia(media)
+    }
+
+    fun changeMode(mode: GameMode) {
+        host?.changeMode(mode)
+    }
+
+    fun startGame() {
+        host?.startGame()
+    }
+
+    // --- Game ----------------------------------------------------------------------------------
+
+    fun submitVote(guessedOwnerId: String) {
+        host?.submitVote(guessedOwnerId) ?: guest?.submitVote(guessedOwnerId)
+    }
+
+    fun nextRound() {
+        host?.nextRound()
+    }
+
+    fun returnToLobby() {
+        host?.returnToLobby()
+    }
+
+    fun dismissError() {
+        when {
+            host != null -> host?.dismissError()
+            guest != null -> guest?.dismissError()
+            else -> _uiState.update { it.copy(error = null) }
+        }
+    }
+
+    override fun onCleared() {
+        endSession()
+        sessions.release()
+    }
+
+    // --- Plumbing ------------------------------------------------------------------------------
+
+    private fun newGuest(): ClientSession {
+        endSession()
+        val session = sessions.guest(localPlayer(), viewModelScope)
+        guest = session
+        watch(session.state) { renderGuest(it) }
+        session.start()
+        return session
+    }
+
+    private fun <S> watch(states: StateFlow<S>, render: (S) -> Unit) {
+        watchJob?.cancel()
+        watchJob = viewModelScope.launch { states.collect(render) }
+    }
+
+    private fun renderHost(session: HostSession, state: HostSessionState) {
+        _uiState.value = idleState().copy(
+            role = Role.HOST,
+            pendingConnection = state.pendingConnections.firstOrNull(),
+            session = state.session,
+            currentRoundUri = state.currentRoundUri,
+            canStart = session.canStart(),
+            error = state.error?.let(GameError::Host)
+        )
+    }
+
+    private fun renderGuest(state: ClientSessionState) {
+        if (state.phase == ClientPhase.ENDED) {
+            // A controller serves one session: drop it, and keep why it ended for the player.
+            endSession()
+            _uiState.value = idleState().copy(error = state.error?.let(GameError::Guest))
+            return
+        }
+        _uiState.value = idleState().copy(
+            role = Role.GUEST,
+            discovering = state.phase == ClientPhase.DISCOVERING,
+            connecting = state.phase == ClientPhase.CONNECTING,
+            discoveredEndpoints = state.discoveredEndpoints,
+            pendingConnection = state.pendingConnection,
+            session = state.session,
+            currentRoundUri = state.currentRoundUri,
+            error = state.error?.let(GameError::Guest)
+        )
+    }
+
+    private fun endSession() {
+        watchJob?.cancel()
+        watchJob = null
+        host?.close()
+        guest?.leave()
+        host = null
+        guest = null
+        pickedPhotos = PickedPhotos()
+    }
+
+    private fun localPlayer() = LocalPlayer(players.playerId, players.displayName)
+
+    private fun idleState() = GameUiState(
+        localPlayerId = players.playerId,
+        displayName = players.displayName
+    )
+}
