@@ -1,0 +1,323 @@
+package com.randompic.session
+
+import com.randompic.model.Session
+import com.randompic.model.SessionState
+import com.randompic.protocol.NetMessage
+import com.randompic.transport.DiscoveredEndpoint
+import com.randompic.transport.PendingConnection
+import com.randompic.transport.SessionTransport
+import com.randompic.transport.TransportEvent
+import com.randompic.transport.TransportOperation
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Why the guest's session or last action failed. The UI words it; shared code holds no text. */
+sealed interface ClientError {
+    /** The host refused the connection. */
+    data object ConnectionDeclined : ClientError
+
+    /** The connection to the host was lost. The session is over. */
+    data object HostLost : ClientError
+
+    /** The host said goodbye. Its reason is text from another phone and is not shown. */
+    data object HostEndedSession : ClientError
+
+    /** The host refused this player's id: it is the host's own or already connected from another phone. */
+    data object PlayerIdRejected : ClientError
+
+    data class Transport(val operation: TransportOperation) : ClientError
+}
+
+/** Where the guest is in the session, in the order the screens follow it. */
+enum class ClientPhase {
+    /** Not looking for a host, or back here after a refused or failed connection. */
+    IDLE,
+    DISCOVERING,
+
+    /** A connection is requested: compare [ClientSessionState.pendingConnection]'s code, then wait for the host. */
+    CONNECTING,
+
+    /** Connected to the host. [ClientSessionState.session] arrives with the host's first snapshot. */
+    JOINED,
+
+    /** Left, or lost the host. A controller serves one session: make a new one to join again. */
+    ENDED
+}
+
+/** Everything the guest's screens render. */
+data class ClientSessionState(
+    val localPlayerId: String,
+    val phase: ClientPhase = ClientPhase.IDLE,
+    val discoveredEndpoints: List<DiscoveredEndpoint> = emptyList(),
+    /** The handshake waiting for this player to compare the 4-digit code and accept. */
+    val pendingConnection: PendingConnection? = null,
+    /** The session as the host last sent it, or null before the first snapshot and once ended. */
+    val session: Session? = null,
+    /** Where this device can read the current round's photo, or null while it is still on its way. */
+    val currentRoundUri: String? = null,
+    val error: ClientError? = null
+) {
+    /** True when the local player owns the current round's photo and so must not vote. */
+    val isRoundOwner: Boolean
+        get() {
+            val mediaId = session?.currentRound?.mediaItemId ?: return false
+            return session.mediaOwners[mediaId] == localPlayerId
+        }
+
+    /** True once the host has counted this player's vote for the current round. */
+    val hasVoted: Boolean
+        get() = session?.currentRound?.votes?.containsKey(localPlayerId) == true
+}
+
+/**
+ * A guest's side of a session. The guest never computes the session: it renders the
+ * [NetMessage.StateSnapshot]s the host sends, and sends the host its intentions (its photos'
+ * manifest and its votes). It finds and joins a host, answers the host's requests for its photos,
+ * and keeps the photos it receives until the session ends.
+ *
+ * Ported from the client half of the prototype's `MainViewModel` with the same behavior, flaws
+ * included: the guest writes its own `playerId` into `Manifest` and `VoteCast` (audit S1), gets
+ * the full session (S2) and measures its vote time against its own clock (S3). Deliberate
+ * differences are listed in ADR 0004.
+ *
+ * [clock] gives wall-clock milliseconds, compared with the host's `Round.startedAt`. Under test it
+ * must be the virtual time of [scope], the same time as the fake transport.
+ *
+ * Not thread-safe: call it from the thread of [scope]'s dispatcher (the main thread in the apps).
+ */
+class ClientSessionController(
+    private val transport: SessionTransport,
+    private val scope: CoroutineScope,
+    private val localPlayer: LocalPlayer,
+    private val clock: () -> Long
+) {
+    private val _state = MutableStateFlow(ClientSessionState(localPlayerId = localPlayer.id))
+    val state: StateFlow<ClientSessionState> = _state.asStateFlow()
+
+    /** mediaId -> readable URI, for this player's photos and the ones received from the host. */
+    private val mediaUris = mutableMapOf<String, String>()
+
+    /** Photos imported before the connection, sent in one manifest right after the Hello. */
+    private val unsentMediaIds = mutableListOf<String>()
+
+    /** The endpoint asked to connect, then the host once connected. */
+    private var targetEndpointId: String? = null
+    private var hostEndpointId: String? = null
+
+    private var eventsJob: Job? = null
+    private var ended = false
+
+    /** Starts handling the transport's events. Call once, before anything else. */
+    fun start() {
+        check(eventsJob == null && !ended) { "start() is called once, before leave()" }
+        eventsJob = scope.launch { transport.events.collect(::handleTransportEvent) }
+    }
+
+    /** Leaves the session: the host sees this player go, and every received photo is deleted. */
+    fun leave() = end(error = null)
+
+    // --- Finding a host ------------------------------------------------------------------------
+
+    fun startDiscovery() {
+        if (_state.value.phase != ClientPhase.IDLE) return
+        _state.update { it.copy(phase = ClientPhase.DISCOVERING, discoveredEndpoints = emptyList(), error = null) }
+        transport.startDiscovery()
+    }
+
+    /** Stops the radio scan, which otherwise keeps running. */
+    fun cancelDiscovery() {
+        if (_state.value.phase != ClientPhase.DISCOVERING) return
+        transport.stopDiscovery()
+        _state.update { it.copy(phase = ClientPhase.IDLE, discoveredEndpoints = emptyList()) }
+    }
+
+    /** Asks the host at [endpointId] to let this player in. Both then compare the 4-digit code. */
+    fun join(endpointId: String) {
+        val phase = _state.value.phase
+        if (phase != ClientPhase.DISCOVERING && phase != ClientPhase.IDLE) return
+        transport.stopDiscovery()
+        targetEndpointId = endpointId
+        _state.update { it.copy(phase = ClientPhase.CONNECTING, error = null) }
+        transport.requestConnection(endpointId, localPlayer.displayName)
+    }
+
+    /** Confirms the code shown on both phones. The host must accept on its side too. */
+    fun acceptConnection() {
+        val pending = _state.value.pendingConnection ?: return
+        _state.update { it.copy(pendingConnection = null) }
+        transport.acceptConnection(pending.endpointId)
+    }
+
+    fun rejectConnection() {
+        val pending = _state.value.pendingConnection ?: return
+        targetEndpointId = null
+        _state.update { it.copy(pendingConnection = null, phase = ClientPhase.IDLE) }
+        transport.rejectConnection(pending.endpointId)
+    }
+
+    // --- Playing -------------------------------------------------------------------------------
+
+    /**
+     * Offers this player's imported photos to the pick pool. [media] maps each media id to a URI
+     * that [transport] can read, so the photo can be sent when the host asks for it. Photos
+     * imported before the connection are announced once connected.
+     */
+    fun addLocalMedia(media: Map<String, String>) {
+        if (media.isEmpty() || ended) return
+        mediaUris += media
+        val host = hostEndpointId
+        if (host == null) {
+            unsentMediaIds += media.keys.filterNot { it in unsentMediaIds }
+        } else {
+            transport.send(host, NetMessage.Manifest(localPlayer.id, media.keys.toList()))
+        }
+        refreshCurrentRoundUri()
+    }
+
+    /** Sends this player's guess. The owner of the round's photo cannot vote. */
+    fun submitVote(guessedOwnerId: String) {
+        val state = _state.value
+        val session = state.session ?: return
+        val round = session.currentRound ?: return
+        val host = hostEndpointId ?: return
+        if (session.state != SessionState.IN_ROUND || state.isRoundOwner) return
+        // Audit S3: elapsed time against this phone's clock, as in the prototype.
+        transport.send(host, NetMessage.VoteCast(localPlayer.id, guessedOwnerId, clock() - round.startedAt))
+    }
+
+    fun dismissError() = _state.update { it.copy(error = null) }
+
+    // --- Transport -----------------------------------------------------------------------------
+
+    private fun handleTransportEvent(event: TransportEvent) {
+        if (ended) return
+        when (event) {
+            is TransportEvent.EndpointFound -> _state.update { state ->
+                if (state.discoveredEndpoints.any { it.endpointId == event.endpoint.endpointId }) state
+                else state.copy(discoveredEndpoints = state.discoveredEndpoints + event.endpoint)
+            }
+
+            is TransportEvent.EndpointLost -> _state.update { state ->
+                state.copy(discoveredEndpoints = state.discoveredEndpoints.filterNot { it.endpointId == event.endpointId })
+            }
+
+            is TransportEvent.ConnectionRequested -> if (event.pending.endpointId == targetEndpointId) {
+                _state.update { it.copy(pendingConnection = event.pending) }
+            }
+
+            is TransportEvent.Connected -> onConnected(event.endpointId)
+
+            is TransportEvent.ConnectionRejected -> if (event.endpointId == targetEndpointId) {
+                targetEndpointId = null
+                _state.update {
+                    it.copy(phase = ClientPhase.IDLE, pendingConnection = null, error = ClientError.ConnectionDeclined)
+                }
+            }
+
+            is TransportEvent.Disconnected -> if (event.endpointId == hostEndpointId) end(ClientError.HostLost)
+
+            is TransportEvent.MessageReceived -> if (event.endpointId == hostEndpointId) onHostMessage(event.message)
+
+            is TransportEvent.MediaReceived -> {
+                mediaUris[event.mediaId] = event.localUri
+                refreshCurrentRoundUri()
+            }
+
+            is TransportEvent.Failure -> onFailure(event)
+        }
+    }
+
+    private fun onConnected(endpointId: String) {
+        if (endpointId != targetEndpointId) return
+        hostEndpointId = endpointId
+        _state.update { it.copy(phase = ClientPhase.JOINED, pendingConnection = null) }
+        transport.send(endpointId, NetMessage.Hello(localPlayer.id, localPlayer.displayName, isHost = false))
+        if (unsentMediaIds.isNotEmpty()) {
+            transport.send(endpointId, NetMessage.Manifest(localPlayer.id, unsentMediaIds.toList()))
+            unsentMediaIds.clear()
+        }
+    }
+
+    private fun onHostMessage(message: NetMessage) {
+        when (message) {
+            // As in the prototype: a host claiming this player's own id is refused.
+            is NetMessage.Hello -> if (message.playerId == localPlayer.id) {
+                hostEndpointId?.let { transport.send(it, NetMessage.Bye(HostSessionController.INVALID_PLAYER_ID)) }
+            }
+
+            is NetMessage.StateSnapshot -> {
+                _state.update { it.copy(session = message.session) }
+                refreshCurrentRoundUri()
+            }
+
+            is NetMessage.ModeChanged -> _state.update { state ->
+                state.copy(session = state.session?.copy(mode = message.mode))
+            }
+
+            is NetMessage.RequestMedia -> {
+                val session = _state.value.session ?: return
+                if (session.currentRound?.mediaItemId != message.mediaId) return
+                val uri = mediaUris[message.mediaId] ?: return
+                hostEndpointId?.let { transport.sendMedia(listOf(it), message.mediaId, uri) }
+            }
+
+            is NetMessage.Bye -> end(
+                if (message.reason == HostSessionController.INVALID_PLAYER_ID) ClientError.PlayerIdRejected
+                else ClientError.HostEndedSession
+            )
+
+            // Only guests send these; headers stay inside the transport.
+            is NetMessage.Manifest, is NetMessage.VoteCast, is NetMessage.MediaHeader -> Unit
+        }
+    }
+
+    private fun onFailure(event: TransportEvent.Failure) {
+        val handshakeFailed = _state.value.phase == ClientPhase.CONNECTING &&
+            event.endpointId == targetEndpointId &&
+            event.operation in HANDSHAKE_OPERATIONS
+        if (handshakeFailed) targetEndpointId = null
+        _state.update { state ->
+            state.copy(
+                phase = if (handshakeFailed) ClientPhase.IDLE else state.phase,
+                pendingConnection = if (handshakeFailed) null else state.pendingConnection,
+                error = ClientError.Transport(event.operation)
+            )
+        }
+    }
+
+    /** Leaves for good: the radio is released and every received photo is deleted. */
+    private fun end(error: ClientError?) {
+        if (ended) return
+        ended = true
+        eventsJob?.cancel()
+        transport.stopDiscovery()
+        transport.disconnect()
+        transport.clearReceivedMedia()
+        mediaUris.clear()
+        unsentMediaIds.clear()
+        targetEndpointId = null
+        hostEndpointId = null
+        _state.value = ClientSessionState(localPlayerId = localPlayer.id, phase = ClientPhase.ENDED, error = error)
+    }
+
+    /**
+     * Derives the displayed photo from the current round every time, so the previous round's
+     * photo never stays on screen while the new one is on its way.
+     */
+    private fun refreshCurrentRoundUri() = _state.update { state ->
+        state.copy(currentRoundUri = state.session?.currentRound?.mediaItemId?.let { mediaUris[it] })
+    }
+
+    private companion object {
+        val HANDSHAKE_OPERATIONS = setOf(
+            TransportOperation.REQUEST_CONNECTION,
+            TransportOperation.ACCEPT_CONNECTION,
+            TransportOperation.CONNECT
+        )
+    }
+}
