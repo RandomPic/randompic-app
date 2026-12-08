@@ -18,6 +18,7 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildFeatures {
@@ -49,5 +50,39 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.kotlinx.coroutines.core)
+    // Nearby Connections, the Android radio transport (issue #17). Talks only to nearby phones.
+    implementation(libs.play.services.nearby)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.kotlinx.coroutines.test)
+
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.kotlin.test)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+}
+
+// The CI keeps the instrumented test reports as artifacts, which agent sessions cannot download.
+// Print each failure in the build log, where they can read it.
+val printConnectedTestFailures = tasks.register("printConnectedTestFailures") {
+    val results = layout.buildDirectory.dir("outputs/androidTest-results/connected")
+    doLast {
+        val failure = Regex("""<testcase name="([^"]+)" classname="([^"]+)"[^>]*>\s*<failure[^>]*>([\s\S]*?)</failure>""")
+        results.get().asFile.walkTopDown()
+            .filter { it.isFile && it.name.startsWith("TEST-") && it.extension == "xml" }
+            .forEach { file ->
+                failure.findAll(file.readText()).forEach { match ->
+                    val (test, testClass, trace) = match.destructured
+                    logger.lifecycle("FAILED ${file.parentFile.name} $testClass.$test\n${trace.take(4000)}")
+                }
+            }
+    }
+}
+tasks.configureEach {
+    if (name == "connectedDebugAndroidTest") finalizedBy(printConnectedTestFailures)
 }

@@ -1,0 +1,325 @@
+package com.randompic.android.transport
+
+import com.randompic.diagnostics.DiagnosticEvent
+import com.randompic.diagnostics.DiagnosticLog
+import com.randompic.diagnostics.DisconnectReason
+import com.randompic.diagnostics.TransferFailure
+import com.randompic.protocol.NetMessage
+import com.randompic.protocol.ProtocolCodec
+import com.randompic.transport.DiscoveredEndpoint
+import com.randompic.transport.PendingConnection
+import com.randompic.transport.SessionTransport
+import com.randompic.transport.TransportEvent
+import com.randompic.transport.TransportOperation
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * One service id for the whole app. Advertiser and discoverer must pass byte-identical values or
+ * discovery silently finds nothing: the prototype once advertised on "com.randompic.session.<uuid>"
+ * while discovering on "com.randompic.session".
+ */
+const val NEARBY_SERVICE_ID = "com.randompic.session"
+
+/**
+ * Spec §3 and issue #17 ask for `P2P_CLUSTER`. The prototype used `P2P_STAR`, which Google's
+ * documentation gives more bandwidth and which matches the game's topology (every guest talks to
+ * the host only). The gap is reported to the project owner on the pull request; switching is this
+ * one line.
+ */
+val DEFAULT_NEARBY_STRATEGY = NearbyStrategy.P2P_CLUSTER
+
+/**
+ * [SessionTransport] over Nearby Connections (issue #17), ported from the prototype's
+ * `NearbySessionTransport` to the contract of ADR 0003:
+ * - events go through an unbounded channel: nothing is lost before the controller collects;
+ * - no connection is accepted automatically: both users compare the 4-digit code first;
+ * - [disconnect] produces no local event, and drops pending handshakes;
+ * - failures are typed and name the peer and the photo when there is one.
+ *
+ * Photos: [sendMedia] sends a [NetMessage.MediaHeader] then the file; the receiver binds them with
+ * [MediaPayloadAssembler], whatever their order of arrival.
+ *
+ * All Nearby access goes through [NearbyClient], so this class runs on the JVM against a simulated
+ * radio. [scope] runs the copy of received files and their deletion, off the main thread.
+ * Thread-safe: Nearby calls back on the main thread, the controller calls from its own.
+ */
+class NearbySessionTransport(
+    newClient: (NearbyListener) -> NearbyClient,
+    private val assembler: MediaPayloadAssembler,
+    private val scope: CoroutineScope,
+    private val strategy: NearbyStrategy = DEFAULT_NEARBY_STRATEGY,
+    private val diagnostics: DiagnosticLog = DiagnosticLog.NoOp,
+    private val log: (String) -> Unit = {}
+) : SessionTransport {
+
+    private val client = newClient(Listener())
+
+    private val channel = Channel<TransportEvent>(Channel.UNLIMITED)
+    override val events: Flow<TransportEvent> = channel.receiveAsFlow()
+
+    private val connected = MutableStateFlow<List<String>>(emptyList())
+    override val connectedEndpoints: StateFlow<List<String>> = connected.asStateFlow()
+
+    /** Endpoints between onConnectionInitiated and their result. */
+    private val handshakes = ConcurrentHashMap.newKeySet<String>()
+
+    /** payloadId -> incoming file, until its transfer ends. */
+    private val incomingFiles = ConcurrentHashMap<Long, IncomingFile>()
+
+    /** payloadId -> photo being sent, until every recipient's transfer ends. */
+    private val outgoingFiles = ConcurrentHashMap<Long, OutgoingSend>()
+
+    /** (endpointId, payloadId) -> diagnostics of a file transfer in progress. */
+    private val transfers = ConcurrentHashMap<Pair<String, Long>, Transfer>()
+
+    private val peerIndices = ConcurrentHashMap<String, Int>()
+
+    private class OutgoingSend(val mediaId: String, val file: OutgoingFile, val remaining: MutableSet<String>)
+
+    /** [startedAtMs] is the diagnostic log's clock, set when the log records the start. */
+    private class Transfer(val peerIndex: Int, val sizeBytes: Long, var startedAtMs: Long? = null)
+
+    // --- SessionTransport ----------------------------------------------------------------------
+
+    override fun startAdvertising(displayName: String) =
+        client.startAdvertising(displayName, NEARBY_SERVICE_ID, strategy, onFailure(TransportOperation.START_ADVERTISING))
+
+    override fun stopAdvertising() = client.stopAdvertising()
+
+    override fun startDiscovery() =
+        client.startDiscovery(NEARBY_SERVICE_ID, strategy, onFailure(TransportOperation.START_DISCOVERY))
+
+    override fun stopDiscovery() = client.stopDiscovery()
+
+    override fun requestConnection(endpointId: String, displayName: String) =
+        client.requestConnection(displayName, endpointId, onFailure(TransportOperation.REQUEST_CONNECTION, endpointId))
+
+    override fun acceptConnection(endpointId: String) =
+        client.acceptConnection(endpointId, onFailure(TransportOperation.ACCEPT_CONNECTION, endpointId))
+
+    override fun rejectConnection(endpointId: String) =
+        client.rejectConnection(endpointId, onFailure(TransportOperation.REJECT_CONNECTION, endpointId))
+
+    override fun send(endpointId: String, message: NetMessage) =
+        client.sendBytes(listOf(endpointId), ProtocolCodec.encode(message), onFailure(TransportOperation.SEND, endpointId))
+
+    override fun broadcast(message: NetMessage, except: String?) {
+        val targets = connected.value.filter { it != except }
+        if (targets.isEmpty()) return
+        client.sendBytes(targets, ProtocolCodec.encode(message), onFailure(TransportOperation.BROADCAST))
+    }
+
+    override fun sendMedia(endpointIds: List<String>, mediaId: String, uri: String) {
+        if (endpointIds.isEmpty()) return
+        // The photo may have left the gallery since it was imported: report it, do not throw.
+        val file = runCatching { client.openFile(uri) }.getOrNull()
+            ?: return fail(TransportOperation.SEND_MEDIA, "cannot read the photo", mediaId = mediaId)
+        outgoingFiles[file.payloadId] = OutgoingSend(mediaId, file, ConcurrentHashMap.newKeySet<String>().apply { addAll(endpointIds) })
+        // The header goes first so the receiver can bind the file to the photo.
+        val header = ProtocolCodec.encode(NetMessage.MediaHeader(mediaId, file.payloadId))
+        client.sendBytes(endpointIds, header) { detail ->
+            fail(TransportOperation.SEND_MEDIA, detail, mediaId = mediaId)
+        }
+        client.sendFile(endpointIds, file) { detail ->
+            outgoingFiles.remove(file.payloadId)?.file?.close()
+            fail(TransportOperation.SEND_MEDIA, detail, mediaId = mediaId)
+        }
+    }
+
+    override fun disconnect() {
+        // Cleared first: the callbacks Nearby may still deliver for these endpoints are then ignored.
+        handshakes.clear()
+        connected.value = emptyList()
+        client.stopAdvertising()
+        client.stopDiscovery()
+        client.stopAllEndpoints()
+        incomingFiles.forEach { (payloadId, file) ->
+            file.close()
+            assembler.forget(payloadId)
+        }
+        incomingFiles.clear()
+        outgoingFiles.values.forEach { it.file.close() }
+        outgoingFiles.clear()
+        transfers.clear()
+        peerIndices.clear()
+    }
+
+    override fun clearReceivedMedia() {
+        scope.launch { assembler.clear() }
+    }
+
+    // --- Nearby callbacks ----------------------------------------------------------------------
+
+    private inner class Listener : NearbyListener {
+
+        override fun onEndpointFound(endpointId: String, endpointName: String) =
+            emit(TransportEvent.EndpointFound(DiscoveredEndpoint(endpointId, endpointName)))
+
+        override fun onEndpointLost(endpointId: String) = emit(TransportEvent.EndpointLost(endpointId))
+
+        override fun onConnectionInitiated(endpointId: String, endpointName: String, authenticationDigits: String) {
+            handshakes += endpointId
+            // Deliberately not accepted here: the users compare the digits on both screens first.
+            emit(TransportEvent.ConnectionRequested(PendingConnection(endpointId, endpointName, authenticationDigits)))
+        }
+
+        override fun onConnectionResult(endpointId: String, outcome: ConnectionOutcome) {
+            // A result for a handshake dropped by disconnect() is stale.
+            if (!handshakes.remove(endpointId)) return
+            when (outcome) {
+                ConnectionOutcome.Accepted -> {
+                    connected.update { if (endpointId in it) it else it + endpointId }
+                    diagnostics.record { at -> DiagnosticEvent.PeerConnected(at, peerIndexOf(endpointId)) }
+                    emit(TransportEvent.Connected(endpointId))
+                }
+                ConnectionOutcome.Rejected -> {
+                    recordDisconnect(endpointId, DisconnectReason.REJECTED)
+                    emit(TransportEvent.ConnectionRejected(endpointId))
+                }
+                is ConnectionOutcome.Failed -> {
+                    recordDisconnect(endpointId, DisconnectReason.TRANSPORT_ERROR)
+                    fail(TransportOperation.CONNECT, outcome.detail, endpointId)
+                }
+            }
+        }
+
+        override fun onDisconnected(endpointId: String) {
+            when {
+                removeConnected(endpointId) -> {
+                    recordDisconnect(endpointId, DisconnectReason.PEER_LEFT)
+                    emit(TransportEvent.Disconnected(endpointId))
+                }
+                handshakes.remove(endpointId) -> fail(TransportOperation.CONNECT, "peer vanished during the handshake", endpointId)
+                // After this device's own disconnect(): no event (ADR 0003).
+                else -> Unit
+            }
+        }
+
+        override fun onBytesReceived(endpointId: String, bytes: ByteArray) {
+            val message = ProtocolCodec.decode(bytes)
+            if (message == null) {
+                log("Dropped an undecodable or other-version message from $endpointId")
+                return
+            }
+            when (message) {
+                is NetMessage.MediaHeader ->
+                    // The file may already be here: the header claims it.
+                    assembler.onHeader(message.mediaId, message.payloadId)?.let { uri ->
+                        emit(TransportEvent.MediaReceived(endpointId, message.mediaId, uri))
+                    }
+                is NetMessage.Manifest -> {
+                    diagnostics.record { at ->
+                        DiagnosticEvent.ManifestReceived(at, peerIndexOf(endpointId), message.mediaIds.size)
+                    }
+                    emit(TransportEvent.MessageReceived(endpointId, message))
+                }
+                else -> emit(TransportEvent.MessageReceived(endpointId, message))
+            }
+        }
+
+        override fun onFileReceived(endpointId: String, payloadId: Long, file: IncomingFile) {
+            incomingFiles[payloadId] = file
+        }
+
+        override fun onTransferUpdate(endpointId: String, payloadId: Long, status: TransferStatus, totalBytes: Long) {
+            val incoming = incomingFiles.containsKey(payloadId)
+            val outgoing = outgoingFiles[payloadId]
+            if (!incoming && outgoing == null) return // a message's bytes, or a transfer dropped by disconnect()
+
+            val key = endpointId to payloadId
+            val transfer = transfers.getOrPut(key) {
+                Transfer(peerIndexOf(endpointId), totalBytes).also { started ->
+                    diagnostics.record { at ->
+                        started.startedAtMs = at
+                        DiagnosticEvent.MediaTransferStarted(at, started.peerIndex, totalBytes)
+                    }
+                }
+            }
+            if (status == TransferStatus.IN_PROGRESS) return
+            transfers.remove(key)
+            val succeeded = status == TransferStatus.SUCCESS
+            recordTransferEnd(transfer, status)
+
+            if (outgoing != null) {
+                outgoing.remaining.remove(endpointId)
+                if (outgoing.remaining.isEmpty()) outgoingFiles.remove(payloadId)?.file?.close()
+                if (!succeeded) fail(TransportOperation.SEND_MEDIA, "transfer $status", endpointId, outgoing.mediaId)
+                return
+            }
+            val file = incomingFiles.remove(payloadId) ?: return
+            if (succeeded) {
+                scope.launch { completeIncomingFile(endpointId, payloadId, file) }
+            } else {
+                val mediaId = assembler.pendingMediaId(payloadId)
+                file.close()
+                assembler.forget(payloadId)
+                fail(TransportOperation.RECEIVE_MEDIA, "transfer $status", endpointId, mediaId)
+            }
+        }
+    }
+
+    private fun completeIncomingFile(endpointId: String, payloadId: Long, file: IncomingFile) {
+        try {
+            when (val result = assembler.onFileComplete(payloadId) { file.openStream() }) {
+                is Assembled.Bound -> emit(TransportEvent.MediaReceived(endpointId, result.mediaId, result.localUri))
+                is Assembled.Orphan -> Unit // claimed when its header arrives
+                is Assembled.Failed -> {
+                    val mediaId = assembler.pendingMediaId(payloadId)
+                    assembler.forget(payloadId)
+                    fail(TransportOperation.RECEIVE_MEDIA, result.reason, endpointId, mediaId)
+                }
+            }
+        } finally {
+            file.close()
+        }
+    }
+
+    // --- Helpers -------------------------------------------------------------------------------
+
+    private fun recordTransferEnd(transfer: Transfer, status: TransferStatus) {
+        if (status == TransferStatus.SUCCESS) {
+            diagnostics.record { at ->
+                val duration = transfer.startedAtMs?.let { (at - it).coerceAtLeast(0) } ?: 0
+                DiagnosticEvent.MediaTransferCompleted(at, transfer.peerIndex, transfer.sizeBytes, duration)
+            }
+        } else {
+            val reason = if (status == TransferStatus.CANCELED) TransferFailure.CANCELLED else TransferFailure.IO_ERROR
+            diagnostics.record { at -> DiagnosticEvent.MediaTransferFailed(at, transfer.peerIndex, transfer.sizeBytes, reason) }
+        }
+    }
+
+    private fun recordDisconnect(endpointId: String, reason: DisconnectReason) =
+        diagnostics.record { at -> DiagnosticEvent.PeerDisconnected(at, peerIndexOf(endpointId), reason) }
+
+    /** A stable small number per peer for diagnostics, which never hold endpoint ids. */
+    private fun peerIndexOf(endpointId: String): Int = peerIndices.computeIfAbsent(endpointId) { peerIndices.size }
+
+    private fun removeConnected(endpointId: String): Boolean {
+        while (true) {
+            val current = connected.value
+            if (endpointId !in current) return false
+            if (connected.compareAndSet(current, current - endpointId)) return true
+        }
+    }
+
+    private fun onFailure(operation: TransportOperation, endpointId: String? = null): (String) -> Unit =
+        { detail -> fail(operation, detail, endpointId) }
+
+    private fun fail(operation: TransportOperation, detail: String, endpointId: String? = null, mediaId: String? = null) {
+        log("$operation failed: $detail")
+        emit(TransportEvent.Failure(operation, detail, endpointId, mediaId))
+    }
+
+    private fun emit(event: TransportEvent) {
+        channel.trySend(event)
+    }
+}

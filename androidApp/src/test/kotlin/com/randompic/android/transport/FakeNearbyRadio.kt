@@ -1,0 +1,235 @@
+package com.randompic.android.transport
+
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.InputStream
+import java.net.URI
+
+/**
+ * Nearby Connections simulated in memory, after its documented behavior: discovery by service id
+ * and strategy, a handshake both sides see with the same digits, a connection only once both
+ * accepted, bytes in order, files announced then completed, and a disconnection both sides see.
+ *
+ * It is deliberately not kinder than the real API: `stopAllEndpoints` also calls back
+ * `onDisconnected` on the device that stopped, which the transport must ignore. Calls deliver at
+ * once, on the caller's thread. Tests can also play a callback by hand through [FakeNearbyClient.listener].
+ */
+class FakeNearbyRadio {
+
+    private val clients = mutableListOf<FakeNearbyClient>()
+    private var nextPayloadId = 1_000L
+    private var nextDigits = 1_234
+
+    /** When true, a file completes before the header bytes sent ahead of it are delivered. */
+    var filesOvertakeMessages = false
+
+    /** When set, the next file transfer to any endpoint ends with this status instead of SUCCESS. */
+    var nextTransferStatus: TransferStatus? = null
+
+    fun newClient(endpointId: String): (NearbyListener) -> FakeNearbyClient = { listener ->
+        FakeNearbyClient(this, endpointId, listener).also { clients += it }
+    }
+
+    internal fun client(endpointId: String) = clients.firstOrNull { it.endpointId == endpointId }
+
+    internal fun advertisingStarted(advertiser: FakeNearbyClient) =
+        clients.filter { it.matches(advertiser) }.forEach { it.found(advertiser) }
+
+    internal fun discoveryStarted(discoverer: FakeNearbyClient) =
+        clients.filter { discoverer.matches(it) }.forEach { discoverer.found(it) }
+
+    internal fun requestConnection(from: FakeNearbyClient, name: String, toId: String): String? {
+        val to = client(toId)?.takeIf { it.advertisingName != null } ?: return "STATUS_ENDPOINT_UNKNOWN (8011)"
+        val digits = (nextDigits++).toString()
+        val handshake = Handshake(from, to)
+        from.handshakes[to.endpointId] = handshake
+        to.handshakes[from.endpointId] = handshake
+        from.listener.onConnectionInitiated(to.endpointId, to.advertisingName!!, digits)
+        to.listener.onConnectionInitiated(from.endpointId, name, digits)
+        return null
+    }
+
+    internal fun answer(by: FakeNearbyClient, peerId: String, accept: Boolean): String? {
+        val handshake = by.handshakes[peerId] ?: return "STATUS_ENDPOINT_UNKNOWN (8011)"
+        val peer = handshake.other(by)
+        if (!accept) {
+            handshake.close()
+            by.listener.onConnectionResult(peer.endpointId, ConnectionOutcome.Rejected)
+            peer.listener.onConnectionResult(by.endpointId, ConnectionOutcome.Rejected)
+            return null
+        }
+        handshake.accepted += by
+        if (handshake.accepted.size == 2) {
+            handshake.close()
+            by.connected += peer.endpointId
+            peer.connected += by.endpointId
+            by.listener.onConnectionResult(peer.endpointId, ConnectionOutcome.Accepted)
+            peer.listener.onConnectionResult(by.endpointId, ConnectionOutcome.Accepted)
+        }
+        return null
+    }
+
+    internal fun sendBytes(from: FakeNearbyClient, toIds: List<String>, bytes: ByteArray): String? {
+        if (toIds.any { it !in from.connected }) return "STATUS_ENDPOINT_UNKNOWN (8011)"
+        toIds.forEach { id ->
+            val delivery = { client(id)!!.listener.onBytesReceived(from.endpointId, bytes.copyOf()) }
+            if (filesOvertakeMessages) client(id)!!.heldBytes += delivery else delivery()
+        }
+        return null
+    }
+
+    internal fun newPayloadId() = nextPayloadId++
+
+    internal fun sendFile(from: FakeNearbyClient, toIds: List<String>, file: FakeOutgoingFile): String? {
+        if (toIds.any { it !in from.connected }) return "STATUS_ENDPOINT_UNKNOWN (8011)"
+        toIds.forEach { id ->
+            val to = client(id)!!
+            val size = file.bytes.size.toLong()
+            val status = nextTransferStatus?.also { nextTransferStatus = null } ?: TransferStatus.SUCCESS
+            to.listener.onFileReceived(from.endpointId, file.payloadId, FakeIncomingFile(file.bytes))
+            for (side in listOf(to to from.endpointId, from to id)) {
+                side.first.listener.onTransferUpdate(side.second, file.payloadId, TransferStatus.IN_PROGRESS, size)
+                side.first.listener.onTransferUpdate(side.second, file.payloadId, status, size)
+            }
+            to.releaseHeldBytes()
+        }
+        return null
+    }
+
+    internal fun stopAllEndpoints(by: FakeNearbyClient) {
+        by.handshakes.values.toList().forEach { it.close() }
+        by.connected.toList().forEach { peerId ->
+            by.connected -= peerId
+            client(peerId)?.let { peer ->
+                peer.connected -= by.endpointId
+                peer.listener.onDisconnected(by.endpointId)
+            }
+            by.listener.onDisconnected(peerId) // the real API is not documented to skip this
+        }
+    }
+
+}
+
+internal class Handshake(val a: FakeNearbyClient, val b: FakeNearbyClient) {
+    val accepted = mutableSetOf<FakeNearbyClient>()
+    fun other(side: FakeNearbyClient) = if (side === a) b else a
+    fun close() {
+        a.handshakes.remove(b.endpointId)
+        b.handshakes.remove(a.endpointId)
+    }
+}
+
+class FakeNearbyClient internal constructor(
+    private val radio: FakeNearbyRadio,
+    val endpointId: String,
+    val listener: NearbyListener
+) : NearbyClient {
+
+    var advertisingName: String? = null
+        private set
+    var serviceId: String? = null
+        private set
+    var strategy: NearbyStrategy? = null
+        private set
+    var discovering = false
+        private set
+    var stoppedAllEndpoints = 0
+        private set
+    val accepted = mutableListOf<String>()
+
+    internal val handshakes = mutableMapOf<String, Handshake>()
+    internal val connected = mutableSetOf<String>()
+    internal val heldBytes = mutableListOf<() -> Unit>()
+
+    /** Readable photos of this phone: uri -> bytes. `file://` URIs of real files are read too. */
+    val photos = mutableMapOf<String, ByteArray>()
+
+    override fun startAdvertising(name: String, serviceId: String, strategy: NearbyStrategy, onFailure: (String) -> Unit) {
+        if (advertisingName != null) return onFailure("STATUS_ALREADY_ADVERTISING (8001)")
+        advertisingName = name
+        this.serviceId = serviceId
+        this.strategy = strategy
+        radio.advertisingStarted(this)
+    }
+
+    override fun stopAdvertising() {
+        advertisingName = null
+    }
+
+    override fun startDiscovery(serviceId: String, strategy: NearbyStrategy, onFailure: (String) -> Unit) {
+        if (discovering) return onFailure("STATUS_ALREADY_DISCOVERING (8002)")
+        discovering = true
+        this.serviceId = serviceId
+        this.strategy = strategy
+        radio.discoveryStarted(this)
+    }
+
+    override fun stopDiscovery() {
+        discovering = false
+    }
+
+    override fun requestConnection(name: String, endpointId: String, onFailure: (String) -> Unit) {
+        radio.requestConnection(this, name, endpointId)?.let(onFailure)
+    }
+
+    override fun acceptConnection(endpointId: String, onFailure: (String) -> Unit) {
+        accepted += endpointId
+        radio.answer(this, endpointId, accept = true)?.let(onFailure)
+    }
+
+    override fun rejectConnection(endpointId: String, onFailure: (String) -> Unit) {
+        radio.answer(this, endpointId, accept = false)?.let(onFailure)
+    }
+
+    override fun sendBytes(endpointIds: List<String>, bytes: ByteArray, onFailure: (String) -> Unit) {
+        radio.sendBytes(this, endpointIds, bytes)?.let(onFailure)
+    }
+
+    override fun openFile(uri: String): OutgoingFile? {
+        val bytes = photos[uri] ?: runCatching { File(URI(uri)).readBytes() }.getOrNull() ?: return null
+        return FakeOutgoingFile(radio.newPayloadId(), bytes)
+    }
+
+    override fun sendFile(endpointIds: List<String>, file: OutgoingFile, onFailure: (String) -> Unit) {
+        radio.sendFile(this, endpointIds, file as FakeOutgoingFile)?.let(onFailure)
+    }
+
+    override fun stopAllEndpoints() {
+        stoppedAllEndpoints++
+        advertisingName = null
+        discovering = false
+        radio.stopAllEndpoints(this)
+    }
+
+    internal fun matches(advertiser: FakeNearbyClient) = discovering && advertiser !== this &&
+        advertiser.advertisingName != null && advertiser.serviceId == serviceId && advertiser.strategy == strategy
+
+    internal fun found(advertiser: FakeNearbyClient) =
+        listener.onEndpointFound(advertiser.endpointId, advertiser.advertisingName!!)
+
+    internal fun releaseHeldBytes() {
+        val held = heldBytes.toList()
+        heldBytes.clear()
+        held.forEach { it() }
+    }
+}
+
+class FakeOutgoingFile(override val payloadId: Long, val bytes: ByteArray) : OutgoingFile {
+    var closed = false
+        private set
+
+    override fun close() {
+        closed = true
+    }
+}
+
+class FakeIncomingFile(private val bytes: ByteArray?) : IncomingFile {
+    var closed = false
+        private set
+
+    override fun openStream(): InputStream? = bytes?.let(::ByteArrayInputStream)
+
+    override fun close() {
+        closed = true
+    }
+}

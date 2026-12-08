@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!--
+          Test APK only: serves content:// photos, the kind the photo picker hands out, to the app
+          under test, which runs under another uid, hence exported.
+        -->
+        <provider
+            android:name="com.randompic.android.transport.TestPhotoProvider"
+            android:authorities="${applicationId}.photos"
+            android:exported="true" />
+    </application>
+
+</manifest>
