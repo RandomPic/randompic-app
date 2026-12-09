@@ -512,8 +512,12 @@ class EvaluateTest(unittest.TestCase):
 
 
 class FakeGitHub:
-    def __init__(self, pr, files, checks, merge_status=200):
+    def __init__(self, pr, files, checks, merge_status=200, issues=None):
         self.pr = pr
+        # number -> issue as the API returns it; a missing number answers 404.
+        self.issues = issues or {}
+        self.closed = []
+        self.labels_removed = []
         self.files = files
         self.checks = checks
         self.merge_status = merge_status
@@ -545,6 +549,24 @@ class FakeGitHub:
     def merge(self, number, sha):
         self.merges.append((number, sha))
         return self.merge_status, "message from GitHub"
+
+    def get_issue(self, number):
+        if number not in self.issues:
+            raise merge_gate.GitHubError(f"GET /issues/{number}: HTTP 404")
+        return self.issues[number]
+
+    def close_issue(self, number):
+        self.closed.append(number)
+
+    def remove_label(self, number, label):
+        self.labels_removed.append((number, label))
+
+
+def issue(number, state="open", labels=("in-progress",), pull_request=False):
+    item = {"number": number, "state": state, "labels": [{"name": name} for name in labels]}
+    if pull_request:
+        item["pull_request"] = {"url": "…"}
+    return item
 
 
 class ProcessTest(unittest.TestCase):
@@ -607,6 +629,97 @@ class ProcessTest(unittest.TestCase):
         self.assertEqual(merge_gate.pull_numbers_for_commit(gh, HEAD_SHA), [])
 
 
+class ClosingReferencesTest(unittest.TestCase):
+    def refs(self, body):
+        return merge_gate.closing_issue_numbers(body, REPO)
+
+    def test_every_closing_keyword_in_any_case(self):
+        for keyword in ("close", "closes", "closed", "fix", "fixes", "fixed", "resolve", "resolves", "resolved"):
+            for variant in (keyword, keyword.upper(), keyword.capitalize()):
+                with self.subTest(variant=variant):
+                    self.assertEqual(self.refs(f"{variant} #12"), [12])
+
+    def test_several_issues_in_order_without_repeats(self):
+        body = "Fixes #12\n\nAlso closes #3, resolves: #12 and Fixes #40."
+        self.assertEqual(self.refs(body), [12, 3, 40])
+
+    def test_same_repository_named_in_full_counts(self):
+        self.assertEqual(self.refs(f"Fixes {REPO}#7"), [7])
+        self.assertEqual(self.refs(f"Fixes {REPO.upper()}#7"), [7])
+
+    def test_references_to_another_repository_are_ignored(self):
+        self.assertEqual(self.refs("Fixes RandomPic/randompic-spec#7 and fixes #8"), [8])
+
+    def test_mentions_without_a_keyword_are_ignored(self):
+        body = "Depends on #5, see #6. Prefixes #7 and unfixed #8 are not keywords. Fixes # 9. Fixes #10a"
+        self.assertEqual(self.refs(body), [])
+
+    def test_empty_or_missing_body(self):
+        self.assertEqual(self.refs(""), [])
+        self.assertEqual(self.refs(None), [])
+
+
+class CloseLinkedIssuesTest(unittest.TestCase):
+    def process(self, gh):
+        return merge_gate.process_pull(gh, 42, PATTERNS, REPO)
+
+    def test_a_merge_closes_the_fixed_issues_and_takes_off_in_progress(self):
+        pr = pull(changed_files=2, body="Fixes #19\nCloses #20")
+        gh = FakeGitHub(pr, CLEAN_FILES, GREEN_CHECKS, issues={19: issue(19), 20: issue(20, labels=())})
+        decision = self.process(gh)
+        self.assertEqual(decision.action, merge_gate.MERGE)
+        self.assertEqual(gh.closed, [19, 20])
+        self.assertEqual(gh.labels_removed, [(19, "in-progress")])
+        self.assertIn("Issue #19 fermée", decision.reasons)
+
+    def test_an_issue_already_closed_only_loses_in_progress(self):
+        pr = pull(changed_files=2, body="Fixes #19")
+        gh = FakeGitHub(pr, CLEAN_FILES, GREEN_CHECKS, issues={19: issue(19, state="closed")})
+        self.process(gh)
+        self.assertEqual(gh.closed, [])
+        self.assertEqual(gh.labels_removed, [(19, "in-progress")])
+
+    def test_a_pull_request_named_by_a_keyword_is_left_alone(self):
+        pr = pull(changed_files=2, body="Fixes #41")
+        gh = FakeGitHub(pr, CLEAN_FILES, GREEN_CHECKS, issues={41: issue(41, pull_request=True)})
+        self.process(gh)
+        self.assertEqual((gh.closed, gh.labels_removed), ([], []))
+
+    def test_nothing_is_closed_unless_the_merge_succeeds(self):
+        cases = [
+            ("refused", {"merge_status": 405}, GREEN_CHECKS, CLEAN_FILES),
+            ("moved", {"merge_status": 409}, GREEN_CHECKS, CLEAN_FILES),
+            ("waiting", {}, [check("ci-ok", status="in_progress", conclusion=None)], CLEAN_FILES),
+            ("needs a human", {}, GREEN_CHECKS, [file_entry("gradlew")]),
+        ]
+        for name, options, checks, files in cases:
+            with self.subTest(name):
+                pr = pull(changed_files=len(files), body="Fixes #19")
+                gh = FakeGitHub(pr, files, checks, issues={19: issue(19)}, **options)
+                self.process(gh)
+                self.assertEqual((gh.closed, gh.labels_removed), ([], []))
+
+    def test_nothing_is_closed_on_a_dry_run(self):
+        pr = pull(changed_files=2, body="Fixes #19")
+        gh = FakeGitHub(pr, CLEAN_FILES, GREEN_CHECKS, issues={19: issue(19)})
+        merge_gate.process_pull(gh, 42, PATTERNS, REPO, dry_run=True)
+        self.assertEqual((gh.merges, gh.closed), ([], []))
+
+    def test_an_unreadable_issue_is_reported_and_the_others_still_closed(self):
+        pr = pull(changed_files=2, body="Fixes #404 and fixes #19")
+        gh = FakeGitHub(pr, CLEAN_FILES, GREEN_CHECKS, issues={19: issue(19)})
+        decision = self.process(gh)
+        self.assertEqual(decision.action, merge_gate.MERGE)
+        self.assertEqual(gh.closed, [19])
+        self.assertTrue(any("#404 non mise à jour" in reason for reason in decision.reasons))
+
+    def test_a_merge_without_closing_keyword_touches_no_issue(self):
+        pr = pull(changed_files=2, body="Refs #19")
+        gh = FakeGitHub(pr, CLEAN_FILES, GREEN_CHECKS, issues={19: issue(19)})
+        self.process(gh)
+        self.assertEqual((gh.closed, gh.labels_removed), ([], []))
+
+
 class RecordingGitHub(merge_gate.GitHub):
     """The real client, with the HTTP layer replaced by canned answers."""
 
@@ -664,6 +777,25 @@ class GitHubClientTest(unittest.TestCase):
                 ("POST", f"https://api.example.test/repos/{REPO}/issues/42/comments", {"body": "body"}),
             ],
         )
+
+    def test_closing_an_issue_and_removing_its_label(self):
+        gh = RecordingGitHub([(200, {}), (200, []), (404, {"message": "Label does not exist"})])
+        gh.close_issue(19)
+        gh.remove_label(19, "in-progress")
+        gh.remove_label(20, "in-progress")
+        self.assertEqual(
+            gh.requests,
+            [
+                ("PATCH", f"https://api.example.test/repos/{REPO}/issues/19", {"state": "closed", "state_reason": "completed"}),
+                ("DELETE", f"https://api.example.test/repos/{REPO}/issues/19/labels/in-progress", None),
+                ("DELETE", f"https://api.example.test/repos/{REPO}/issues/20/labels/in-progress", None),
+            ],
+        )
+
+    def test_a_refused_close_raises(self):
+        gh = RecordingGitHub([(403, {"message": "Resource not accessible by integration"})])
+        with self.assertRaises(merge_gate.GitHubError):
+            gh.close_issue(19)
 
     def test_failed_read_raises(self):
         gh = RecordingGitHub([(404, {"message": "Not Found"})])

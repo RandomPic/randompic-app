@@ -31,6 +31,7 @@ import os
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -45,6 +46,15 @@ SENSITIVE_PATHS_FILE = Path(__file__).resolve().parents[1] / "sensitive-paths.tx
 # Net number of assertion lines removed from test files that counts as "in bulk".
 MASS_ASSERTION_REMOVAL = 3
 COMMENT_MARKER = "<!-- randompic-merge-gate -->"
+IN_PROGRESS_LABEL = "in-progress"
+
+# GitHub's closing keywords, followed by `#N` or `owner/repo#N`. A merge made with the workflow's
+# token leaves the issues they name open (issue #71), so the script closes them itself.
+CLOSING_REFERENCE = re.compile(
+    r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?[ \t]+"
+    r"(?:(?P<repo>[\w.-]+/[\w.-]+))?#(?P<number>\d+)\b",
+    re.IGNORECASE,
+)
 
 MERGE = "merge"
 NEEDS_HUMAN = "needs-human"
@@ -324,6 +334,20 @@ def evaluate(pr, files, check_runs, patterns, repo):
     return Decision(MERGE, ["CI verte, aucun fichier sensible, aucun test affaibli"])
 
 
+def closing_issue_numbers(body, repo):
+    """Issues of `repo` that `body` closes with a keyword (`Fixes #12`, `closes owner/repo#3`…),
+    in order and without repeats. References to another repository are ignored."""
+    numbers = []
+    for match in CLOSING_REFERENCE.finditer(body or ""):
+        other = match.group("repo")
+        if other and other.lower() != repo.lower():
+            continue
+        number = int(match.group("number"))
+        if number not in numbers:
+            numbers.append(number)
+    return numbers
+
+
 def render_comment(decision):
     lines = [
         COMMENT_MARKER,
@@ -417,6 +441,24 @@ class GitHub:
         if status != 201:
             raise GitHubError(f"comment on #{number}: HTTP {status} {payload}")
 
+    def get_issue(self, number):
+        return self._get(f"/issues/{number}")
+
+    def close_issue(self, number):
+        status, payload, _ = self._request(
+            "PATCH", f"{self.base}/issues/{number}", {"state": "closed", "state_reason": "completed"}
+        )
+        if status != 200:
+            raise GitHubError(f"close #{number}: HTTP {status} {payload}")
+
+    def remove_label(self, number, label):
+        """Removes `label`; a label the issue does not carry is not an error."""
+        status, payload, _ = self._request(
+            "DELETE", f"{self.base}/issues/{number}/labels/{urllib.parse.quote(label)}"
+        )
+        if status not in (200, 404):
+            raise GitHubError(f"remove label from #{number}: HTTP {status} {payload}")
+
     def merge(self, number, sha):
         """Squash-merge, only if the head is still `sha`. Returns (HTTP status, message)."""
         status, payload, _ = self._request(
@@ -456,7 +498,30 @@ def process_pull(github, number, patterns, repo, dry_run=False):
             return Decision(WAIT, [f"Nouveau commit poussé pendant la vérification : {message}"])
         if status != 200:
             raise GitHubError(f"merge #{number}: HTTP {status} {message}")
+        decision.reasons += close_linked_issues(github, pr, repo)
     return decision
+
+
+def close_linked_issues(github, pr, repo):
+    """After a merge: closes the open issues the description names with a closing keyword and
+    takes off their `in-progress` label. The merge is done, so a failure is reported, not raised."""
+    reasons = []
+    for number in closing_issue_numbers(pr.get("body"), repo):
+        try:
+            issue = github.get_issue(number)
+            if "pull_request" in issue:
+                reasons.append(f"#{number} est une PR : laissée telle quelle")
+                continue
+            if issue.get("state") == "open":
+                github.close_issue(number)
+                reasons.append(f"Issue #{number} fermée")
+            labels = [label["name"] for label in issue.get("labels", [])]
+            if IN_PROGRESS_LABEL in labels:
+                github.remove_label(number, IN_PROGRESS_LABEL)
+        except GitHubError as error:
+            print(f"::warning::#{pr['number']} merged, but issue #{number} could not be updated: {error}")
+            reasons.append(f"Issue #{number} non mise à jour : {error}")
+    return reasons
 
 
 def write_summary(results, dry_run):
