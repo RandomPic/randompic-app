@@ -69,7 +69,9 @@ data class GameUiState(
  */
 class GameViewModel(
     private val players: LocalPlayerStore,
-    private val sessions: SessionFactory
+    private val sessions: SessionFactory,
+    /** Debug builds only; null in release (issue #19). */
+    private val simulatedGames: SimulatedGames? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(idleState())
@@ -93,6 +95,16 @@ class GameViewModel(
     fun hostGame() {
         endSession()
         val session = sessions.host(localPlayer(), viewModelScope)
+        host = session
+        watch(session.state) { renderHost(session, it) }
+        session.start()
+    }
+
+    /** Debug builds only: hosts a game that [simulatedPlayers] simulated players join (issue #19). */
+    fun hostSimulatedGame(simulatedPlayers: Int) {
+        val games = simulatedGames ?: return
+        endSession()
+        val session = games.host(localPlayer(), viewModelScope, simulatedPlayers)
         host = session
         watch(session.state) { renderHost(session, it) }
         session.start()

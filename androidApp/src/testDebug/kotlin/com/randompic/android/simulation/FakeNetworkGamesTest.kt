@@ -1,0 +1,143 @@
+package com.randompic.android.simulation
+
+import com.randompic.model.SessionState
+import com.randompic.session.HostSession
+import com.randompic.session.LocalPlayer
+import kotlin.random.Random
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+
+/**
+ * The debug build's simulated game (issue #19) on the JVM: the real host controller of this phone
+ * against simulated players, each on the real client controller, over the fake network.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class FakeNetworkGamesTest {
+
+    /** Photos as files: what the screens would decode. */
+    private class InMemoryFiles : MediaFiles {
+        val stored = mutableMapOf<String, ByteArray>()
+        override fun read(uri: String): ByteArray? = stored[uri]
+        override fun save(mediaId: String, bytes: ByteArray): String =
+            "file:///cache/${safeFileName(mediaId)}".also { stored[it] = bytes }
+        override fun clear() = stored.keys.removeAll { it.startsWith("file:///cache/") }.let { }
+    }
+
+    private val files = InMemoryFiles()
+
+    /** Every sample photo is distinct, so a photo shown tells whose it is. */
+    private val samples = SampleImages { _, player, photo -> byteArrayOf(player.toByte(), photo.toByte()) + ByteArray(500) }
+
+    private val me = LocalPlayer("me", "Me")
+
+    private fun TestScope.games(): FakeNetworkGames = FakeNetworkGames(
+        files = files,
+        sampleImages = samples,
+        clock = { testScheduler.currentTime },
+        random = Random(19),
+        photosPerPlayer = 2,
+        voteDelayMs = 1_000L..4_000L
+    )
+
+    private fun TestScope.mainScope(): CoroutineScope =
+        CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+
+    /** Lets messages, photos and the simulated players' votes arrive, well before a round's timer. */
+    private fun TestScope.settle(ms: Long = 5_000) {
+        advanceTimeBy(ms)
+        runCurrent()
+    }
+
+    /** Hosts against [count] simulated players and accepts each one, as the player would tap. */
+    private fun TestScope.hostWithAllJoined(count: Int): HostSession {
+        val host = games().host(me, mainScope(), count)
+        host.start()
+        repeat(count) {
+            settle(100)
+            val pending = assertNotNull(host.state.value.pendingConnections.firstOrNull(), "player ${it + 1} asks to join")
+            host.acceptConnection(pending.endpointId)
+        }
+        settle()
+        return host
+    }
+
+    @Test
+    fun simulatedPlayersJoinOfferPhotosAndPlayAWholeGame() = runTest {
+        files.stored["content://me/1"] = ByteArray(300) { 7 }
+        val host = hostWithAllJoined(3)
+        host.addLocalMedia(mapOf("my-photo" to "content://me/1"))
+        settle()
+
+        val lobby = host.state.value.session
+        assertEquals(SessionState.LOBBY, lobby.state)
+        assertEquals(listOf("Me", "Ana (sim)", "Ben (sim)", "Chloe (sim)"), lobby.players.map { it.displayName })
+        assertEquals(mapOf("me" to 1, "simulated-1" to 2, "simulated-2" to 2, "simulated-3" to 2), lobby.manifestSizes)
+        assertTrue(host.canStart())
+
+        host.startGame()
+        val playedOwners = mutableListOf<String>()
+        while (host.state.value.session.state == SessionState.IN_ROUND) {
+            settle()
+            val state = host.state.value
+            val round = assertNotNull(state.session.currentRound)
+            val ownerId = state.session.mediaOwners.getValue(round.mediaItemId)
+            playedOwners += ownerId
+
+            // This phone shows the photo: its own file, or the copy received from its owner.
+            val shown = assertNotNull(state.currentRoundUri, "round ${state.session.roundNumber} photo shown")
+            val ownerIndex = ownerId.removePrefix("simulated-").toIntOrNull()?.minus(1)
+            if (ownerIndex == null) {
+                assertEquals("content://me/1", shown)
+            } else {
+                assertEquals(ownerIndex.toByte(), assertNotNull(files.read(shown)).first(), "the owner's photo")
+            }
+
+            // Every simulated player but the owner has voted, for someone other than itself.
+            assertEquals(state.session.players.map { it.id }.filter { it != ownerId && it != "me" }.toSet(), round.votes.keys)
+            round.votes.forEach { (voter, vote) -> assertTrue(vote.guessedOwnerId != voter, "$voter votes for someone else") }
+
+            if (ownerId != "me") host.submitVote(ownerId)
+            settle(100)
+            assertEquals(SessionState.REVEAL, host.state.value.session.state, "everyone voted: reveal")
+            host.nextRound()
+        }
+
+        assertEquals(SessionState.ENDED, host.state.value.session.state)
+        assertEquals(7, playedOwners.size, "one round per photo")
+        assertEquals(2, playedOwners.count { it == "simulated-2" })
+    }
+
+    @Test
+    fun closingTheGameSendsThePlayersAwayAndDeletesReceivedPhotos() = runTest {
+        val host = hostWithAllJoined(2)
+        host.startGame()
+        settle()
+        assertTrue(files.stored.keys.any { it.startsWith("file:///cache/") }, "a received photo is stored")
+
+        host.close()
+        settle()
+        assertTrue(files.stored.keys.none { it.startsWith("file:///cache/") }, "received photos deleted")
+    }
+
+    @Test
+    fun theNumberOfSimulatedPlayersIsTwoToFive() = runTest {
+        assertFailsWith<IllegalArgumentException> { games().host(me, mainScope(), 1) }
+        assertFailsWith<IllegalArgumentException> { games().host(me, mainScope(), 6) }
+    }
+
+    @Test
+    fun receivedPhotosGetSafeFileNames() {
+        assertEquals("a_b_c-d", safeFileName("a/b.c-d"))
+        assertEquals("_", safeFileName(""))
+    }
+}

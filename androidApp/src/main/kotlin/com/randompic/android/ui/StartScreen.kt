@@ -55,7 +55,9 @@ fun StartScreen(
     onJoinClicked: () -> Unit,
     onCancelJoinClicked: () -> Unit,
     onEndpointSelected: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Shown under the host and join buttons: the debug build's simulated game (issue #19). */
+    extraActions: @Composable () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
 
@@ -157,6 +159,7 @@ fun StartScreen(
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                         )
                     }
+                    extraActions()
                 }
             }
         }
