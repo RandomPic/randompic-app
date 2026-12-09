@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only (issue #19). -->
+<resources>
+    <string name="simulated_game">Simulated game (debug build)</string>
+    <plurals name="simulated_players">
+        <item quantity="one">%1$d bot</item>
+        <item quantity="other">%1$d bots</item>
+    </plurals>
+</resources>

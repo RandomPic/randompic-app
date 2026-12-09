@@ -1,0 +1,67 @@
+package com.randompic.android.simulation
+
+import com.randompic.android.game.SimulatedGames
+import com.randompic.session.ClientSessionController
+import com.randompic.session.HostSession
+import com.randompic.session.HostSessionController
+import com.randompic.session.LocalPlayer
+import com.randompic.transport.fake.FakeNetwork
+import kotlin.random.Random
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+
+/**
+ * Games against simulated players, on the fake network of `shared/` (issue #19). This phone runs
+ * the real [HostSessionController] on a [LocalDeviceTransport], which reads and stores real photo
+ * files; each simulated player runs the real [ClientSessionController] on its own fake device,
+ * driven by a [SimulatedPlayer]. Nothing leaves the phone.
+ *
+ * Everything runs on the thread of the host's scope, the main thread in the app: the fake network
+ * and the controllers are not thread-safe.
+ */
+class FakeNetworkGames(
+    private val files: MediaFiles,
+    private val sampleImages: SampleImages,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val random: Random = Random.Default,
+    private val photosPerPlayer: Int = 3,
+    private val voteDelayMs: LongRange = 1_500L..5_000L
+) : SimulatedGames {
+
+    override fun host(player: LocalPlayer, scope: CoroutineScope, simulatedPlayers: Int): HostSession {
+        require(simulatedPlayers in SimulatedGames.PLAYER_COUNTS) { "simulatedPlayers out of range: $simulatedPlayers" }
+        // The room dies with the host's scope, or earlier when the host closes the session.
+        val room = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
+        val network = FakeNetwork(room, Random(random.nextLong()))
+        val hostDevice = LocalDeviceTransport(network.newDevice(), files)
+        val host = HostSessionController(hostDevice, scope, player, clock, Random(random.nextLong()))
+
+        repeat(simulatedPlayers) { index ->
+            val simulated = LocalPlayer(id = "simulated-${index + 1}", displayName = NAMES[index % NAMES.size])
+            val device = network.newDevice()
+            SimulatedPlayer(
+                controller = ClientSessionController(device, room, simulated, clock),
+                device = device,
+                scope = room,
+                random = Random(random.nextLong()),
+                photos = List(photosPerPlayer) { sampleImages.image(simulated.displayName, index, it) },
+                voteDelayMs = voteDelayMs
+            ).start()
+        }
+        return SimulatedHostSession(host, room)
+    }
+
+    /** The host's session; closing it also sends the simulated players away. */
+    private class SimulatedHostSession(private val host: HostSession, private val room: CoroutineScope) : HostSession by host {
+        override fun close() {
+            host.close()
+            room.cancel()
+        }
+    }
+
+    private companion object {
+        val NAMES = listOf("Ana (sim)", "Ben (sim)", "Chloe (sim)", "Dario (sim)", "Eve (sim)")
+    }
+}
