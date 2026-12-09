@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same as BackgroundDark in ui/theme/Color.kt. -->
+    <color name="background_dark">#13131D</color>
+</resources>

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.randompic.game.GameModePresets
 import com.randompic.model.Round
+import com.randompic.model.Session
 import com.randompic.model.SessionState
 import com.randompic.model.Vote
 import com.randompic.session.ClientError
@@ -192,6 +193,17 @@ class GameViewModelTest {
         assertEquals("accept", guest().calls[3])
         assertTrue(guest().calls[4].startsWith("media"))
         assertEquals(listOf("vote alice", "cancelDiscovery"), guest().calls.drop(5))
+    }
+
+    @Test
+    fun aJoinedGuestIsStillConnectingUntilTheHostsFirstState() {
+        viewModel.findGames()
+        guest().state.update { it.copy(phase = ClientPhase.JOINED) }
+        assertTrue(ui.connecting)
+
+        guest().state.update { it.copy(session = Session("s", "alice", GameModePresets.Competitive, emptyList(), state = SessionState.LOBBY)) }
+        assertFalse(ui.connecting)
+        assertEquals(SessionState.LOBBY, ui.session?.state)
     }
 
     @Test

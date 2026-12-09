@@ -211,7 +211,9 @@ class GameViewModel(
         _uiState.value = idleState().copy(
             role = Role.GUEST,
             discovering = state.phase == ClientPhase.DISCOVERING,
-            connecting = state.phase == ClientPhase.CONNECTING,
+            // Still connecting until the host's first state arrives: there is no lobby to show yet.
+            connecting = state.phase == ClientPhase.CONNECTING ||
+                (state.phase == ClientPhase.JOINED && state.session == null),
             discoveredEndpoints = state.discoveredEndpoints,
             pendingConnection = state.pendingConnection,
             session = state.session,

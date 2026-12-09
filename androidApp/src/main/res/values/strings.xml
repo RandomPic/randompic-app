@@ -11,6 +11,19 @@
     <string name="connecting">Connecting to the host…</string>
     <string name="cancel">Cancel</string>
 
+    <!-- Errors -->
+    <string name="permissions_denied">Permissions were denied. RandomPic needs Bluetooth and Wi-Fi access to find nearby players — enable them in system settings to play.</string>
+    <string name="error_not_enough_players">Need at least 2 players to start a game.</string>
+    <string name="error_not_enough_photos">Not enough photos imported to start this mode.</string>
+    <string name="error_connection_declined">Connection was declined.</string>
+    <string name="error_host_lost">Lost connection to the host.</string>
+    <string name="error_host_ended">The host ended the session.</string>
+    <string name="error_player_rejected">The host refused this phone. Try joining again.</string>
+    <string name="error_radio">Could not use the radio. Check that Bluetooth and Wi-Fi are on.</string>
+    <string name="error_connection">The connection failed. Try again.</string>
+    <string name="error_send">A message could not be sent.</string>
+    <string name="error_photo_transfer">A photo could not be transferred.</string>
+
     <!-- Connection confirmation -->
     <string name="confirm_connection_title">Connect to %1$s?</string>
     <string name="confirm_connection_body">Check that this code matches the one shown on the other phone. Only accept if it does — the connection will share your selected photos.</string>
