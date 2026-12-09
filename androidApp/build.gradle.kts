@@ -34,6 +34,11 @@ android {
     // cannot see: compile its folder as a unit test source here, for NearbyContractTest.
     sourceSets.getByName("test").kotlin.directories += "../shared/src/commonTest/kotlin/com/randompic/transport/contract"
 
+    testOptions {
+        // Robolectric renders the screens with the app's real resources (issue #75).
+        unitTests.isIncludeAndroidResources = true
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -66,6 +71,13 @@ dependencies {
     // Maps kotlin.test.Test to JUnit 4 for the transport contract suite compiled from shared.
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    // Compose UI and screenshot tests on the JVM (issue #75): Robolectric runs the screens,
+    // Roborazzi compares their captures with the references in src/test/screenshots.
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
 
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.kotlin.test)
@@ -76,6 +88,17 @@ dependencies {
     // Compose UI tests of the game screens, on the CI emulators (issue #18).
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+}
+
+// Screenshot tests (issue #75): by default the unit tests compare each capture with its reference
+// in src/test/screenshots and fail on a difference. `-PrecordScreenshots` writes the references
+// instead. Set here rather than through Roborazzi's Gradle plugin, which would be a third plugin.
+val recordScreenshots = providers.gradleProperty("recordScreenshots").isPresent
+tasks.withType<Test>().configureEach {
+    systemProperty("roborazzi.test.record", recordScreenshots.toString())
+    systemProperty("roborazzi.test.verify", (!recordScreenshots).toString())
+    // A changed reference must run the tests again, never reuse a cached result.
+    inputs.dir("src/test/screenshots").withPropertyName("screenshotReferences").optional()
 }
 
 // The CI keeps the instrumented test reports as artifacts, which agent sessions cannot download.

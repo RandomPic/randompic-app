@@ -45,11 +45,18 @@ Prérequis : JDK 17 ou plus récent, et le SDK Android (`ANDROID_HOME`, ou `sdk.
 | Tests de `shared/` sur la JVM | `./gradlew :shared:jvmTest` |
 | Tests de `shared/` pour la cible Android (sur la JVM) | `./gradlew :shared:testAndroidHostTest` |
 | Tests unitaires Android | `./gradlew :androidApp:testDebugUnitTest` |
+| Enregistrer les captures d'écran de référence | `./gradlew :androidApp:testDebugUnitTest -PrecordScreenshots` |
 | Lint Android | `./gradlew :androidApp:lintDebug` |
 | Build debug | `./gradlew :androidApp:assembleDebug` |
 | Build release (R8) | `./gradlew :androidApp:assembleRelease` |
 | Tout ce qui précède | `./gradlew :shared:jvmTest :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :androidApp:assembleDebug` |
 | Scan de secrets des commits de la branche | `gitleaks git --redact --ignore-gitleaks-allow --log-opts="origin/dev..HEAD"` |
+
+**Captures d'écran** : les tests de `androidApp/src/test/.../screenshots/` dessinent les écrans sur la
+JVM (Robolectric) et comparent chaque capture à sa référence dans `androidApp/src/test/screenshots/`
+(Roborazzi, ADR 0007). `testDebugUnitTest` échoue sur une différence ; après un changement d'écran
+voulu, enregistre les références et relis les PNG dans le diff. Tu peux ouvrir ces PNG pour voir un
+écran sans émulateur.
 
 **Simulations de parties** : ce sont des tests de `shared/src/commonTest` qui jouent des parties à
 N joueurs sur le faux transport (issue #16). Elles tournent avec `./gradlew :shared:jvmTest`.
