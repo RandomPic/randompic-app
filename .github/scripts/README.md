@@ -41,12 +41,17 @@ est fait au commit vérifié : si un commit arrive entre-temps, GitHub refuse le
 | Fermée, en brouillon, base autre que `dev`, label `needs-human` ou `blocked` | Rien |
 | Fichier sensible, test affaibli, fork, liste de fichiers incomplète | Label `needs-human` et un commentaire qui liste les raisons |
 | CI en cours ou rouge | Rien : la correction se fait dans la PR, et la fin de la CI suivante relance le tri |
-| Tout est vert | Squash-merge |
+| Tout est vert | Squash-merge, puis fermeture des issues citées par `Fixes`, `Closes` ou `Resolves #N` dans la description, et retrait de leur label `in-progress` |
 
 Test affaibli : fichier de test supprimé ou sorti des sources de test, fonction de test supprimée,
 `@Ignore`, `@Disabled`, `XCTSkip`, `.disabled(…)` ou skip Python ajouté, au moins 3 lignes
 d'assertion retirées de plus qu'ajoutées dans les tests, vecteur de protocole existant modifié, ou
 diff d'un fichier source trop gros pour être lu.
+
+Un merge fait avec le jeton du workflow ne ferme pas les issues citées par un mot-clé de fermeture
+(constaté sur les PR 66 et 95, issue #71) : le script les ferme lui-même, une fois le merge réussi.
+Les références à un autre repo sont ignorées. Si la fermeture échoue, le merge reste fait et le
+résumé du job le signale.
 
 Le workflow de merge ne se déclenche qu'à la fin des workflows listés sous `workflow_run` dans
 `merge.yml` (aujourd'hui `CI`, `Script tests` et `Secret scan`). Un nouveau workflow de checks doit

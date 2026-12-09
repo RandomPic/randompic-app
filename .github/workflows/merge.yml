@@ -62,6 +62,7 @@ jobs:
     permissions:
       contents: write # squash-merge
       pull-requests: write # label and comment
+      issues: write # close the issues a merged pull request fixes (issue #71)
       checks: read # check runs of the last commit
     steps:
       - name: Check out the default branch
