@@ -229,6 +229,11 @@ class GameViewModel(
         host?.changeMode(mode)
     }
 
+    /** The photos each player must bring (decision D1); only the host can change it. */
+    fun changeMinimumPhotos(minCount: Int) {
+        host?.changeMinimumPhotos(minCount)
+    }
+
     fun startGame() {
         host?.startGame()
     }
