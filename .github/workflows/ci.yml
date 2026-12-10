@@ -4,10 +4,17 @@
 # billed rounded up to the whole minute, so:
 #   - a pull request that only touches docs/ or Markdown runs two tiny jobs (`changes` and
 #     `ci-ok`) and no build;
-#   - the emulator jobs only run when androidApp/, the network code of shared/ or this
-#     workflow changes, plus once a week on a schedule;
-#   - there is no run on push to dev: the weekly scheduled run rebuilds dev and refreshes
-#     the Gradle cache that pull requests read.
+#   - pull requests never start the emulators (about 20 of the 25 minutes of a full run):
+#     they run the JVM tests, lint and the builds only;
+#   - the emulators run on dev, once a night, after the day's merges: only when dev moved
+#     since the last nightly run and the change touches androidApp/, the network code of
+#     shared/ or this workflow. A red nightly run is fixed by a pull request the next day;
+#   - there is no run on push to dev: merges by the merge workflow use the workflow token,
+#     which starts no push workflow anyway. The nightly run also refreshes the Gradle cache
+#     that pull requests read;
+#   - a risky pull request (radio, permissions, camera) can still run the emulators before
+#     its merge: start this workflow by hand (workflow_dispatch) on its branch, which runs
+#     everything on its head commit.
 #
 # `ci-ok` is the single check that sums up the run. It always reports, even when the
 # build is skipped, so the merge workflow can wait on that one name.
@@ -21,8 +28,8 @@ on:
   pull_request:
     branches: [dev]
   schedule:
-    # Mondays at 04:17 UTC: full run on dev, emulators included.
-    - cron: '17 4 * * 1'
+    # Every night at 03:17 UTC: dev with the emulators, if dev changed since the last night.
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -44,6 +51,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     outputs:
       build: ${{ steps.filter.outputs.build }}
       emulator: ${{ steps.filter.outputs.emulator }}
@@ -54,17 +62,38 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
-          if [ "$EVENT" != "pull_request" ]; then
+          if [ "$EVENT" = "workflow_dispatch" ]; then
             echo "Event $EVENT: run everything."
             echo "build=true" >> "$GITHUB_OUTPUT"
             echo "emulator=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          # Up to 3,000 files, which is the API limit for a pull request.
-          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
-            --jq '.[].filename' > files.txt
+          if [ "$EVENT" = "schedule" ]; then
+            # Compare dev with the commit the last successful nightly run tested.
+            last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=dev&event=schedule&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // empty')
+            if [ "$last" = "$HEAD_SHA" ]; then
+              echo "dev has not moved since the last nightly run: nothing to do."
+              echo "build=false" >> "$GITHUB_OUTPUT"
+              echo "emulator=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [ -z "$last" ]; then
+              echo "No earlier nightly run: run everything."
+              echo "build=true" >> "$GITHUB_OUTPUT"
+              echo "emulator=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$last...$HEAD_SHA?per_page=100" \
+              --jq '.files[].filename' > files.txt
+          else
+            # Up to 3,000 files, which is the API limit for a pull request.
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
+              --jq '.[].filename' > files.txt
+          fi
           echo "Changed files:"
           cat files.txt
 
@@ -80,6 +109,12 @@ jobs:
           if grep -E '^androidApp/|^shared/src/[^/]+/kotlin/(.+/)?(protocol|transport|session)/|^\.github/workflows/ci\.yml$' \
               files.txt > /dev/null; then
             emulator=true
+          fi
+
+          # Pull requests never start the emulators: they run on dev at night.
+          if [ "$EVENT" = "pull_request" ] && [ "$emulator" = "true" ]; then
+            echo "Emulator tests left to the nightly run on dev."
+            emulator=false
           fi
 
           echo "build=$build emulator=$emulator"
@@ -108,7 +143,7 @@ jobs:
           java-version: '21'
 
       - name: Set up Gradle
-        # Writes the cache only on dev (scheduled runs); pull requests read it.
+        # Writes the cache only on dev (nightly runs); pull requests read it.
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: Shared tests (JVM)
