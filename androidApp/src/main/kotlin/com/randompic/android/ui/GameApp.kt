@@ -107,7 +107,8 @@ fun GameApp(viewModel: GameViewModel) {
                 onStartGameClicked = viewModel::startGame,
                 onModeChanged = viewModel::changeMode,
                 onBackClicked = viewModel::leaveSession,
-                modifier = modifier
+                modifier = modifier,
+                onMinimumPhotosChanged = viewModel::changeMinimumPhotos
             )
 
             SessionState.IN_ROUND -> RoundScreen(

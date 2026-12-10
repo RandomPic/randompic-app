@@ -44,6 +44,7 @@
     <string name="gallery_explanation">RandomPic draws photos from your gallery at random, so nobody, not even you, knows which ones will come up. They are only sent to the phones in this game. You can share all your photos, or only some.</string>
     <string name="gallery_allow">Allow access</string>
     <string name="gallery_pick_instead">Pick photos myself</string>
+    <string name="minimum_photos">At least %1$d photos each</string>
     <string name="game_mode">Game Mode</string>
     <string name="mode_button">Mode: %1$s</string>
     <string name="done">Done</string>
