@@ -159,7 +159,7 @@ fun StartScreen(
                         enabled = hasName,
                         modifier = Modifier.fillMaxWidth(0.8f).height(64.dp).clip(RoundedCornerShape(32.dp)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.secondary),
-                        border = BorderStroke(2.dp, colors.primary)
+                        border = BorderStroke(2.dp, if (hasName) colors.primary else colors.surfaceVariant)
                     ) {
                         Text(
                             text = stringResource(R.string.join_game),
