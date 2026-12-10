@@ -1,0 +1,24 @@
+# Permissions of the release build, as the merged manifest declares them (issue #82).
+#
+# assembleRelease fails when the merged manifest and this list differ: a permission that a
+# library adds on its own then shows up in the pull request. One permission per line, with
+# "maxSdkVersion=N" when it is limited to older Android versions. A change here comes with the
+# manifest change that explains it, and the pull request waits for the project owner.
+
+# Nearby Connections (src/main/AndroidManifest.xml, issue #17).
+android.permission.ACCESS_WIFI_STATE
+android.permission.CHANGE_WIFI_STATE
+android.permission.BLUETOOTH maxSdkVersion=30
+android.permission.BLUETOOTH_ADMIN maxSdkVersion=30
+android.permission.ACCESS_COARSE_LOCATION maxSdkVersion=32
+android.permission.ACCESS_FINE_LOCATION maxSdkVersion=32
+android.permission.BLUETOOTH_ADVERTISE
+android.permission.BLUETOOTH_CONNECT
+android.permission.BLUETOOTH_SCAN
+android.permission.NEARBY_WIFI_DEVICES
+
+# Added by play-services-nearby: reads whether a network is up, sends nothing.
+android.permission.ACCESS_NETWORK_STATE
+
+# Added by androidx.core: protects the app's own non-exported broadcast receivers.
+com.randompic.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
