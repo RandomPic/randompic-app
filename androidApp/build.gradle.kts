@@ -37,6 +37,12 @@ android {
     // cannot see: compile its folder as a unit test source here, for NearbyContractTest.
     sourceSets.getByName("test").kotlin.directories += "../shared/src/commonTest/kotlin/com/randompic/transport/contract"
 
+    // The classifier report on the test corpus (issue #79): its arithmetic is unit tested, and the
+    // instrumented test runs the phone's model on the corpus, packed into the test APK only.
+    sourceSets.getByName("test").kotlin.directories += "src/testShared/kotlin"
+    sourceSets.getByName("androidTest").kotlin.directories += "src/testShared/kotlin"
+    sourceSets.getByName("androidTest").assets.directories += "../testdata"
+
     // Decision D1: `-PpickerOnly` builds the app without any gallery permission, in case Google
     // Play refuses READ_MEDIA_IMAGES; the import then uses the system picker alone.
     if (providers.gradleProperty("pickerOnly").isPresent) {
@@ -152,8 +158,29 @@ val printConnectedTestFailures = tasks.register("printConnectedTestFailures") {
             }
     }
 }
+// The classifier report on the corpus (issue #79) is logged by ClassifierCorpusReportTest; the
+// test run keeps each test's logcat. Rebuild it, one Markdown and one JSON file per device.
+val printClassifierReport = tasks.register("printClassifierReport") {
+    val results = layout.buildDirectory.dir("outputs/androidTest-results/connected")
+    val reports = layout.buildDirectory.dir("reports/classifier")
+    doLast {
+        val line = Regex("""ClassifierReport: (md|json)(?: (.*))?$""")
+        results.get().asFile.walkTopDown()
+            .filter { it.isFile && it.name.startsWith("logcat-") && "ClassifierCorpusReportTest" in it.name }
+            .forEach { file ->
+                val parts = file.readLines().mapNotNull { line.find(it)?.destructured }
+                val markdown = parts.filter { it.component1() == "md" }.joinToString("\n") { it.component2() }
+                val json = parts.filter { it.component1() == "json" }.joinToString("") { it.component2() }
+                val device = file.parentFile.name
+                reports.get().asFile.mkdirs()
+                reports.get().file("$device.md").asFile.writeText(markdown)
+                reports.get().file("$device.json").asFile.writeText(json)
+                logger.lifecycle("BEGIN-CLASSIFIER-REPORT $device\n$markdown\nEND-CLASSIFIER-REPORT")
+            }
+    }
+}
 tasks.configureEach {
-    if (name == "connectedDebugAndroidTest") finalizedBy(printConnectedTestFailures)
+    if (name == "connectedDebugAndroidTest") finalizedBy(printConnectedTestFailures, printClassifierReport)
 }
 
 // Release checks (issue #82), run by every assembleRelease, so by the CI on each pull request:

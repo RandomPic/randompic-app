@@ -50,16 +50,19 @@ class LiteRtPhotoClassifier(
     /** The model file and the score it takes: changing either analyzes the gallery again (issue #37). */
     override val version: String = "$MODEL_ASSET@${ImageNetCategories.DEFAULT_MIN_SCORE}"
 
-    override suspend fun classify(photo: PhotoInfo): PhotoAnalysis = withContext(dispatcher) {
+    override suspend fun classify(photo: PhotoInfo): PhotoAnalysis =
+        PhotoAnalysis(ImageNetCategories.categoriesOf(scores(photo)))
+
+    /** The model's score of each ImageNet label for [photo]; the corpus report reads them (issue #79). */
+    internal suspend fun scores(photo: PhotoInfo): Map<String, Float> = withContext(dispatcher) {
         mutex.withLock {
             val loaded = model ?: LoadedModel.from(appContext).also { model = it }
             val thumbnail = decodeThumbnail(Uri.parse(photo.uri)) ?: error("cannot decode a photo")
-            val scores = try {
+            try {
                 loaded.run(thumbnail)
             } finally {
                 thumbnail.recycle()
             }
-            PhotoAnalysis(ImageNetCategories.categoriesOf(scores))
         }
     }
 
