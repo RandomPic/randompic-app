@@ -1,6 +1,7 @@
 package com.randompic.android.simulation
 
 import com.randompic.model.SessionState
+import com.randompic.session.DEFAULT_REVEAL_HOLD_MS
 import com.randompic.session.HostSession
 import com.randompic.session.LocalPlayer
 import kotlin.random.Random
@@ -135,6 +136,26 @@ class FakeNetworkGamesTest {
         assertTrue(session.mediaOwners.getValue(round.mediaItemId) in round.choices, "the owner is offered")
         assertEquals(session.players.map { it.id }.filter { it != "me" }.toSet(), round.votes.keys)
         round.votes.forEach { (voter, vote) -> assertTrue(vote.guessedOwnerId in round.choices, "$voter votes for a name offered") }
+    }
+
+    @Test
+    fun theNextPhotoComesOnItsOwnAfterEachResult() = runTest {
+        val host = hostWithAllJoined(2)
+        host.startGame()
+        var rounds = 0
+        while (host.state.value.session.state == SessionState.IN_ROUND) {
+            settle()
+            val round = assertNotNull(host.state.value.session.currentRound)
+            host.submitVote(host.state.value.session.players.first().id)
+            settle(100)
+            assertEquals(SessionState.REVEAL, host.state.value.session.state)
+            rounds++
+            // Nobody taps "Next round": the result stays a few seconds, then the game moves on.
+            settle(DEFAULT_REVEAL_HOLD_MS)
+            assertTrue(host.state.value.session.currentRound?.mediaItemId != round.mediaItemId || host.state.value.session.state == SessionState.ENDED)
+        }
+        assertEquals(SessionState.ENDED, host.state.value.session.state)
+        assertEquals(4, rounds, "two photos per simulated player")
     }
 
     @Test

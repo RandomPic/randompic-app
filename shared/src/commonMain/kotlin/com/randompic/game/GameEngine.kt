@@ -41,6 +41,12 @@ sealed class GameEvent {
     data object TimeExpired : GameEvent()
 }
 
+/** The most photos one player can bring: the top of the host's minimum range (decision D1). */
+const val MAX_PHOTOS_PER_PLAYER: Int = 100
+
+/** Longer media ids are refused: the apps make 36-character UUIDs. */
+const val MAX_MEDIA_ID_LENGTH: Int = 64
+
 /**
  * Pure reducer over [Session]. Holds no platform dependencies and no clock or RNG access
  * of its own — both are injected so that rounds are reproducible under test.
@@ -92,8 +98,14 @@ class GameEngine(
 
         is GameEvent.ManifestReceived -> {
             val newOwners = state.mediaOwners.toMutableMap()
-            // Drop ids already claimed by someone else so a late duplicate cannot steal ownership.
-            val fresh = event.mediaIds.filter { it.isNotBlank() && it !in newOwners }
+            // Drop ids already claimed by someone else so a late duplicate cannot steal ownership,
+            // and keep each player within the limits (audit S10): ids of a sane length, and no
+            // more photos than the largest minimum the host can set (decision D1).
+            val room = (MAX_PHOTOS_PER_PLAYER - (state.manifestSizes[event.playerId] ?: 0)).coerceAtLeast(0)
+            val fresh = event.mediaIds
+                .filter { it.isNotBlank() && it.length <= MAX_MEDIA_ID_LENGTH && it !in newOwners }
+                .distinct()
+                .take(room)
             fresh.forEach { newOwners[it] = event.playerId }
             state.copy(
                 pickPool = (state.pickPool + fresh).distinct(),

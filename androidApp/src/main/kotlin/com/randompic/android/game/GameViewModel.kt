@@ -3,6 +3,7 @@ package com.randompic.android.game
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.randompic.game.GameModePresets
+import com.randompic.media.MediaPreparer
 import com.randompic.model.GameMode
 import com.randompic.model.Session
 import com.randompic.session.ClientError
@@ -29,6 +30,9 @@ enum class Role { NONE, HOST, GUEST }
 sealed interface GameError {
     data class Host(val error: HostError) : GameError
     data class Guest(val error: ClientError) : GameError
+
+    /** Android stopped the app in the background mid-game: the session is gone (audit B3). */
+    data object SessionLost : GameError
 }
 
 /** Everything the game screens render. */
@@ -63,6 +67,8 @@ data class GameUiState(
 class GameViewModel(
     private val players: LocalPlayerStore,
     private val sessions: SessionFactory,
+    /** Makes the copy of each picked photo that the game sends, without metadata (audit S5). */
+    private val preparer: MediaPreparer,
     /** Debug builds only; null in release (issue #19). */
     private val simulatedGames: SimulatedGames? = null
 ) : ViewModel() {
@@ -77,6 +83,11 @@ class GameViewModel(
     private var guest: ClientSession? = null
     private var watchJob: Job? = null
     private var pickedPhotos = PickedPhotos()
+
+    init {
+        // Copies left by a session whose process was killed go now (audit S6, PRIVACY.md).
+        preparer.clear()
+    }
 
     fun setDisplayName(name: String) {
         players.displayName = name
@@ -123,6 +134,15 @@ class GameViewModel(
         _uiState.value = idleState()
     }
 
+    /**
+     * The app comes back after Android stopped it while a session was on: back on the start
+     * screen, saying why. Does nothing if this view model still holds a session.
+     */
+    fun reportSessionLost() {
+        if (host != null || guest != null) return
+        _uiState.update { it.copy(error = GameError.SessionLost) }
+    }
+
     // --- Lobby ---------------------------------------------------------------------------------
 
     fun acceptConnection() {
@@ -137,11 +157,22 @@ class GameViewModel(
         } ?: guest?.rejectConnection()
     }
 
-    /** Offers the photos picked in the system picker, given as readable URIs. */
+    /**
+     * Offers the photos picked in the system picker, given as readable URIs. Each is first
+     * prepared (audit S5): only the prepared copy is offered, and a photo that cannot be prepared
+     * is left out. Photos prepared after the player left the session are not offered.
+     */
     fun importPhotos(uris: List<String>) {
-        val media = pickedPhotos.add(uris)
-        if (media.isEmpty()) return
-        host?.addLocalMedia(media) ?: guest?.addLocalMedia(media)
+        val picked = pickedPhotos.add(uris)
+        if (picked.isEmpty()) return
+        val hostSession = host
+        val guestSession = guest
+        if (hostSession == null && guestSession == null) return
+        viewModelScope.launch {
+            val prepared = picked.mapNotNull { (mediaId, uri) -> preparer.prepare(uri)?.let { mediaId to it } }.toMap()
+            if (prepared.isEmpty() || host !== hostSession || guest !== guestSession) return@launch
+            hostSession?.addLocalMedia(prepared) ?: guestSession?.addLocalMedia(prepared)
+        }
     }
 
     fun changeMode(mode: GameMode) {
@@ -175,7 +206,7 @@ class GameViewModel(
     }
 
     override fun onCleared() {
-        endSession()
+        leaveSession()
         sessions.release()
     }
 
@@ -235,6 +266,8 @@ class GameViewModel(
         host = null
         guest = null
         pickedPhotos = PickedPhotos()
+        // The copies sent during the session go with it (PRIVACY.md).
+        preparer.clear()
     }
 
     private fun localPlayer() = LocalPlayer(players.playerId, players.displayName)

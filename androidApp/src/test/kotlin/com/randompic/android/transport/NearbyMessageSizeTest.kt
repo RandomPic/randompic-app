@@ -9,6 +9,7 @@ import com.randompic.model.Player
 import com.randompic.model.Session
 import com.randompic.model.SessionState
 import com.randompic.model.TimedReveal
+import com.randompic.protocol.MAX_MESSAGE_BYTES
 import com.randompic.protocol.NetMessage
 import com.randompic.protocol.ProtocolCodec
 import org.junit.Test
@@ -42,5 +43,13 @@ class NearbyMessageSizeTest {
         val size = ProtocolCodec.encode(NetMessage.StateSnapshot(session)).size
 
         assertTrue(size < ConnectionsClient.MAX_BYTES_DATA_SIZE, "snapshot is $size bytes, over Nearby's limit")
+    }
+
+    @Test
+    fun theSharedMessageLimitFitsInOneNearbyMessage() {
+        assertTrue(
+            MAX_MESSAGE_BYTES <= ConnectionsClient.MAX_BYTES_DATA_SIZE,
+            "shared/ accepts $MAX_MESSAGE_BYTES bytes, Nearby only ${ConnectionsClient.MAX_BYTES_DATA_SIZE}"
+        )
     }
 }

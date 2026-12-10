@@ -58,7 +58,7 @@ class GameViewModelPartyTest {
     private fun TestScope.phone(id: String, name: String, device: FakeTransport): GameViewModel {
         val store = ViewModelStore().also { stores += it }
         val sessions = FakeNetworkSessions(device) { testScheduler.currentTime }
-        val factory = viewModelFactory { initializer { GameViewModel(InMemoryPlayerStore(id, name), sessions) } }
+        val factory = viewModelFactory { initializer { GameViewModel(InMemoryPlayerStore(id, name), sessions, FakeMediaPreparer(passThrough = true)) } }
         return ViewModelProvider.create(store, factory)[GameViewModel::class]
     }
 

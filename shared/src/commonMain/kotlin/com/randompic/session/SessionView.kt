@@ -12,13 +12,18 @@ import com.randompic.model.SessionState
  *   [com.randompic.model.Round.revealedOwnerId].
  * - While a round is open, its votes keep only the player's own: the others' guesses appear once
  *   the round is revealed.
+ * - The pick pool and the played ids stay with the host, which alone draws the photos. A guest
+ *   has no use for them, and with eight players of a hundred photos each they would not fit in
+ *   one message ([com.randompic.protocol.MAX_MESSAGE_BYTES], audit S10).
  *
- * Everything else (players, pick pool, scores, mode) is public to the table.
+ * Everything else (players, photo counts, scores, mode) is public to the table.
  */
 fun Session.viewFor(playerId: String): Session {
     val round = currentRound
     return copy(
         mediaOwners = mediaOwners.filterValues { it == playerId },
+        pickPool = emptyList(),
+        playedItemIds = emptySet(),
         currentRound = if (round != null && state == SessionState.IN_ROUND) {
             round.copy(votes = round.votes.filterKeys { it == playerId })
         } else {

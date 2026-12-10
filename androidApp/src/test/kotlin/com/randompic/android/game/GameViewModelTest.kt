@@ -33,13 +33,14 @@ import kotlin.test.assertTrue
 class GameViewModelTest {
 
     private val sessions = FakeSessionFactory()
+    private val preparer = FakeMediaPreparer()
     private val store = ViewModelStore()
     private lateinit var viewModel: GameViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        val factory = viewModelFactory { initializer { GameViewModel(InMemoryPlayerStore(), sessions) } }
+        val factory = viewModelFactory { initializer { GameViewModel(InMemoryPlayerStore(), sessions, preparer) } }
         viewModel = ViewModelProvider.create(store, factory)[GameViewModel::class]
     }
 
@@ -142,7 +143,36 @@ class GameViewModelTest {
 
         val offered = host().calls.filter { it.startsWith("media") }
         assertEquals(1, offered.size)
-        assertTrue("content://a" in offered.single() && "content://b" in offered.single())
+        assertTrue("prepared://a" in offered.single() && "prepared://b" in offered.single())
+    }
+
+    @Test
+    fun onlyThePreparedCopiesAreOffered() {
+        viewModel.hostGame()
+        viewModel.importPhotos(listOf("content://a", "content://broken", "content://c"))
+
+        assertEquals(listOf("content://a", "content://c"), preparer.prepared)
+        val offered = host().calls.single { it.startsWith("media") }
+        assertFalse("content://" in offered, "no picked original is offered: $offered")
+        assertTrue("prepared://a" in offered && "prepared://c" in offered)
+    }
+
+    @Test
+    fun photosThatCannotBePreparedAreNotOffered() {
+        viewModel.hostGame()
+        viewModel.importPhotos(listOf("content://broken"))
+
+        assertTrue(host().calls.none { it.startsWith("media") })
+    }
+
+    @Test
+    fun preparedCopiesAreDeletedWhenTheSessionEnds() {
+        viewModel.hostGame()
+        val before = preparer.clears
+
+        viewModel.leaveSession()
+
+        assertEquals(before + 1, preparer.clears)
     }
 
     @Test
