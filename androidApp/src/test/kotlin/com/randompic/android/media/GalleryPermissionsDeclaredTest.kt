@@ -1,5 +1,6 @@
 package com.randompic.android.media
 
+import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Test
@@ -14,12 +15,12 @@ class GalleryPermissionsDeclaredTest {
     @Test
     @Config(sdk = [36])
     fun theDefaultBuildDeclaresTheGalleryOnRecentAndroid() {
-        assertTrue(GalleryPermissions.declared(ApplicationProvider.getApplicationContext()))
+        assertTrue(GalleryPermissions.declared(ApplicationProvider.getApplicationContext<Context>()))
     }
 
     @Test
     @Config(sdk = [28])
     fun theDefaultBuildDeclaresTheGalleryBeforeAndroid13() {
-        assertTrue(GalleryPermissions.declared(ApplicationProvider.getApplicationContext()))
+        assertTrue(GalleryPermissions.declared(ApplicationProvider.getApplicationContext<Context>()))
     }
 }
