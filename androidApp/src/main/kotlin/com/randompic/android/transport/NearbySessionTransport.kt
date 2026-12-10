@@ -7,6 +7,8 @@ import com.randompic.diagnostics.TransferFailure
 import com.randompic.protocol.NetMessage
 import com.randompic.protocol.ProtocolCodec
 import com.randompic.transport.DiscoveredEndpoint
+import com.randompic.transport.MAX_MEDIA_BYTES
+import com.randompic.transport.MediaFilter
 import com.randompic.transport.PendingConnection
 import com.randompic.transport.SessionTransport
 import com.randompic.transport.TransportEvent
@@ -45,7 +47,9 @@ val DEFAULT_NEARBY_STRATEGY = NearbyStrategy.P2P_STAR
  * - failures are typed and name the peer and the photo when there is one.
  *
  * Photos: [sendMedia] sends a [NetMessage.MediaHeader] then the file; the receiver binds them with
- * [MediaPayloadAssembler], whatever their order of arrival.
+ * [MediaPayloadAssembler], whatever their order of arrival. The receiver cancels a file its
+ * [MediaFilter] refuses as soon as the header arrives, and one larger than [MAX_MEDIA_BYTES] as soon
+ * as Nearby gives its size; it asks the filter again once the file is bound (issue #22).
  *
  * All Nearby access goes through [NearbyClient], so this class runs on the JVM against a simulated
  * radio. [scope] runs the copy of received files and their deletion, off the main thread.
@@ -81,6 +85,12 @@ class NearbySessionTransport(
     private val transfers = ConcurrentHashMap<Pair<String, Long>, Transfer>()
 
     private val peerIndices = ConcurrentHashMap<String, Int>()
+
+    @Volatile
+    private var mediaFilter: MediaFilter = MediaFilter.AcceptAll
+
+    /** Files refused from their header before Nearby announced them: cancelled when they start. */
+    private val refusedPayloads = ConcurrentHashMap.newKeySet<Long>()
 
     private class Incoming(val endpointId: String, val file: IncomingFile)
 
@@ -150,8 +160,13 @@ class NearbySessionTransport(
         incomingFiles.clear()
         outgoingFiles.values.forEach { it.file.close() }
         outgoingFiles.clear()
+        refusedPayloads.clear()
         transfers.clear()
         peerIndices.clear()
+    }
+
+    override fun setMediaFilter(filter: MediaFilter) {
+        mediaFilter = filter
     }
 
     override fun clearReceivedMedia() {
@@ -213,11 +228,7 @@ class NearbySessionTransport(
                 return
             }
             when (message) {
-                is NetMessage.MediaHeader ->
-                    // The file may already be here: the header claims it.
-                    assembler.onHeader(message.mediaId, message.payloadId)?.let { uri ->
-                        emit(TransportEvent.MediaReceived(endpointId, message.mediaId, uri))
-                    }
+                is NetMessage.MediaHeader -> onMediaHeader(endpointId, message)
                 is NetMessage.Manifest -> {
                     diagnostics.record { at ->
                         DiagnosticEvent.ManifestReceived(at, peerIndexOf(endpointId), message.mediaIds.size)
@@ -229,6 +240,11 @@ class NearbySessionTransport(
         }
 
         override fun onFileReceived(endpointId: String, payloadId: Long, file: IncomingFile) {
+            if (refusedPayloads.remove(payloadId)) {
+                file.close()
+                client.cancelPayload(payloadId)
+                return
+            }
             incomingFiles[payloadId] = Incoming(endpointId, file)
         }
 
@@ -236,6 +252,9 @@ class NearbySessionTransport(
             val incoming = incomingFiles.containsKey(payloadId)
             val outgoing = outgoingFiles[payloadId]
             if (!incoming && outgoing == null) return // a message's bytes, or a transfer dropped by disconnect()
+            if (incoming && totalBytes > MAX_MEDIA_BYTES) {
+                return refuse(endpointId, payloadId, assembler.pendingMediaId(payloadId), "file too large: $totalBytes bytes")
+            }
 
             val key = endpointId to payloadId
             val transfer = transfers.getOrPut(key) {
@@ -273,7 +292,7 @@ class NearbySessionTransport(
     private fun completeIncomingFile(endpointId: String, payloadId: Long, file: IncomingFile) {
         try {
             when (val result = assembler.onFileComplete(payloadId) { file.openStream() }) {
-                is Assembled.Bound -> emit(TransportEvent.MediaReceived(endpointId, result.mediaId, result.localUri))
+                is Assembled.Bound -> deliver(endpointId, result.mediaId, result.localUri)
                 is Assembled.Orphan -> Unit // claimed when its header arrives
                 is Assembled.Failed -> {
                     val mediaId = assembler.pendingMediaId(payloadId)
@@ -283,6 +302,40 @@ class NearbySessionTransport(
             }
         } finally {
             file.close()
+        }
+    }
+
+    // --- Incoming photos (issue #22) ------------------------------------------------------------
+
+    private fun onMediaHeader(endpointId: String, header: NetMessage.MediaHeader) {
+        if (!mediaFilter.accepts(endpointId, header.mediaId)) {
+            return refuse(endpointId, header.payloadId, header.mediaId, "file not expected")
+        }
+        // The file may already be here: the header claims it.
+        assembler.onHeader(header.mediaId, header.payloadId)?.let { uri -> deliver(endpointId, header.mediaId, uri) }
+    }
+
+    /** Cancels an unwanted file wherever it is: not started yet, in flight, or parked unclaimed. */
+    private fun refuse(endpointId: String, payloadId: Long, mediaId: String?, reason: String) {
+        val incoming = incomingFiles.remove(payloadId)
+        if (incoming == null) {
+            refusedPayloads += payloadId
+        } else {
+            incoming.file.close()
+            client.cancelPayload(payloadId)
+        }
+        transfers.remove(endpointId to payloadId)
+        assembler.forget(payloadId)
+        fail(TransportOperation.RECEIVE_MEDIA, reason, endpointId, mediaId)
+    }
+
+    /** Hands a bound photo over, unless the round moved on while it travelled. */
+    private fun deliver(endpointId: String, mediaId: String, localUri: String) {
+        if (mediaFilter.accepts(endpointId, mediaId)) {
+            emit(TransportEvent.MediaReceived(endpointId, mediaId, localUri))
+        } else {
+            assembler.discard(localUri)
+            fail(TransportOperation.RECEIVE_MEDIA, "file no longer expected", endpointId, mediaId)
         }
     }
 

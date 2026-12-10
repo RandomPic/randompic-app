@@ -31,6 +31,9 @@ interface NearbyClient {
     fun openFile(uri: String): OutgoingFile?
     fun sendFile(endpointIds: List<String>, file: OutgoingFile, onFailure: (String) -> Unit)
 
+    /** Stops a transfer, incoming or outgoing. Both sides then get [TransferStatus.CANCELED]. */
+    fun cancelPayload(payloadId: Long)
+
     /** Drops every connection and handshake, and stops advertising and discovery. */
     fun stopAllEndpoints()
 }

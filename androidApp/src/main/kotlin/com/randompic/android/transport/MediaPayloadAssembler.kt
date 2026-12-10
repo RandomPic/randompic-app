@@ -86,6 +86,11 @@ class MediaPayloadAssembler(
         Unit
     }
 
+    /** Deletes a bound photo that turned out to be unwanted, given the URI it was bound under. */
+    fun discard(localUri: String) {
+        directory.listFiles()?.filter { uriOf(it) == localUri }?.forEach { it.delete() }
+    }
+
     /** Deletes every received photo. Personal media must not outlive the session. */
     fun clear() {
         synchronized(lock) {

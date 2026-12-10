@@ -5,6 +5,7 @@ package com.randompic.session
 import com.randompic.game.GameModePresets
 import com.randompic.model.SessionState
 import com.randompic.protocol.NetMessage
+import com.randompic.transport.MAX_MEDIA_BYTES
 import com.randompic.transport.TransportEvent
 import com.randompic.transport.TransportOperation
 import com.randompic.transport.fake.FakeNetwork
@@ -292,6 +293,80 @@ class HostSessionControllerTest {
         advanceUntilIdle()
 
         assertTrue(stranger.snapshots.isEmpty())
+    }
+
+    // --- Which files the host keeps (audit S4) ---------------------------------------------------
+
+    /** Bob owns the only photo, "b1", so the round is on it; Carol is connected too. */
+    private fun TestScope.roundOnBobsPhoto(): Triple<Room, ScriptedGuest, ScriptedGuest> {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        val carol = join(room, "p-carol", "Carol")
+        bob.importPhoto("b1", photo(2))
+        bob.sendManifest()
+        advanceUntilIdle()
+        room.host.startGame()
+        return Triple(room, bob, carol)
+    }
+
+    /** Sends a file straight from [guest]'s device, as a modified app could. */
+    private fun ScriptedGuest.pushFile(mediaId: String, bytes: ByteArray) {
+        val uri = "content://$playerId/pushed/$mediaId"
+        transport.addLocalMedia(uri, bytes)
+        transport.sendMedia(listOf(hostEndpointId!!), mediaId, uri)
+    }
+
+    @Test
+    fun theOwnersPhotoForTheCurrentRoundIsKeptAndRelayed() = runTest {
+        val (room, _, carol) = roundOnBobsPhoto()
+        advanceUntilIdle()
+
+        val uri = assertNotNull(room.host.state.value.currentRoundUri)
+        assertContentEquals(photo(2), room.hostTransport.readReceivedMedia(uri))
+        assertNotNull(carol.receivedMedia["b1"])
+    }
+
+    @Test
+    fun anUnsolicitedFileIsRefused() = runTest {
+        val (room, bob, carol) = roundOnBobsPhoto()
+        advanceUntilIdle()
+
+        bob.pushFile("b7", photo(7))
+        advanceUntilIdle()
+
+        assertEquals(HostError.Transport(TransportOperation.RECEIVE_MEDIA), room.host.state.value.error)
+        assertNull(carol.receivedMedia["b7"], "nothing is relayed")
+        assertContentEquals(photo(2), room.hostTransport.readReceivedMedia(room.host.state.value.currentRoundUri!!))
+    }
+
+    @Test
+    fun aFileFromAnotherPlayerThanTheOwnerIsRefused() = runTest {
+        val (room, _, carol) = roundOnBobsPhoto()
+
+        // Carol's file under Bob's media id lands before Bob answers the host's request.
+        carol.pushFile("b1", photo(9))
+        advanceUntilIdle()
+
+        val uri = assertNotNull(room.host.state.value.currentRoundUri)
+        assertContentEquals(photo(2), room.hostTransport.readReceivedMedia(uri), "only Bob's photo is kept")
+        assertEquals(HostError.Transport(TransportOperation.RECEIVE_MEDIA), room.host.state.value.error)
+    }
+
+    @Test
+    fun aPhotoOverTheSizeLimitIsRefusedAndTheTimerEndsTheRound() = runTest {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        bob.importPhoto("b1", ByteArray((MAX_MEDIA_BYTES + 1).toInt()))
+        bob.sendManifest()
+        advanceUntilIdle()
+        room.host.startGame()
+        advanceUntilIdle()
+
+        assertNull(room.host.state.value.currentRoundUri)
+        assertEquals(HostError.Transport(TransportOperation.RECEIVE_MEDIA), room.host.state.value.error)
+        advanceTimeBy(photoTimeoutMs)
+        runCurrent()
+        assertEquals(SessionState.REVEAL, room.host.state.value.session.state, "the timer ended the round")
     }
 
     // --- Lobby ---------------------------------------------------------------------------------

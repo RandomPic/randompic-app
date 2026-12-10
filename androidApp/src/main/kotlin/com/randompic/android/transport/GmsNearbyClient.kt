@@ -116,6 +116,10 @@ class GmsNearbyClient(
     override fun sendFile(endpointIds: List<String>, file: OutgoingFile, onFailure: (String) -> Unit) =
         connections.sendPayload(endpointIds, (file as GmsOutgoingFile).payload).reportFailure(onFailure)
 
+    override fun cancelPayload(payloadId: Long) {
+        connections.cancelPayload(payloadId)
+    }
+
     override fun stopAllEndpoints() = connections.stopAllEndpoints()
 
     /**
