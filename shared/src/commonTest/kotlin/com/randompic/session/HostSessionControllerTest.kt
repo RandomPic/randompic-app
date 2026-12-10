@@ -442,7 +442,7 @@ class HostSessionControllerTest {
     // --- Faults --------------------------------------------------------------------------------
 
     @Test
-    fun ownerLostDuringTheirPhotoTransferLeavesTheRoundToTheTimer() = runTest {
+    fun ownerLostDuringTheirPhotoTransferSkipsTheRound() = runTest {
         val room = room()
         val bob = join(room, "p-bob", "Bob")
         val carol = join(room, "p-carol", "Carol")
@@ -454,17 +454,38 @@ class HostSessionControllerTest {
         room.host.startGame()
         advanceUntilIdle()
 
-        // As in the prototype (audit B4): nobody can show the photo, and the timer ends the round.
+        // Audit B4: the photo can no longer arrive, so the round is skipped instead of waiting for
+        // its timer. Bob's photo was the only one: the game is over.
         val session = room.host.state.value.session
         assertEquals(listOf(alice.id, "p-carol"), session.players.map { it.id })
-        assertEquals(SessionState.IN_ROUND, session.state)
+        assertEquals(SessionState.ENDED, session.state)
         assertNull(room.host.state.value.currentRoundUri)
         assertNull(carol.receivedMedia["b1"])
         assertEquals(HostError.Transport(TransportOperation.RECEIVE_MEDIA), room.host.state.value.error)
+        assertEquals(session, carol.session)
+    }
 
-        advanceTimeBy(session.currentRound!!.deadlineAtMs!! - testScheduler.currentTime)
-        runCurrent()
-        assertEquals(SessionState.REVEAL, room.host.state.value.session.state)
+    @Test
+    fun aGuestWhoLeavesTakesTheirUnplayedPhotosAlong() = runTest {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        join(room, "p-carol", "Carol")
+        bob.importPhoto("b1", photo(2))
+        bob.importPhoto("b2", photo(3))
+        bob.sendManifest()
+        room.hostTransport.addLocalMedia("content://alice/a1", photo(1))
+        room.host.addLocalMedia(mapOf("a1" to "content://alice/a1"))
+        advanceUntilIdle()
+        assertEquals(setOf("a1", "b1", "b2"), room.host.state.value.session.pickPool.toSet())
+
+        room.network.cut(room.hostTransport, bob.transport)
+        advanceUntilIdle()
+
+        val session = room.host.state.value.session
+        assertEquals(listOf("a1"), session.pickPool)
+        assertEquals(mapOf("a1" to alice.id), session.mediaOwners)
+        room.host.startGame()
+        assertEquals("a1", room.host.state.value.session.currentRound!!.mediaItemId)
     }
 
     @Test

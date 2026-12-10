@@ -34,7 +34,9 @@ data class RoundRecord(
     /** voterId -> elapsed time the vote carried. */
     val voteTimesMs: Map<String, Long>,
     val revealedAfterMs: Long,
-    val scores: Map<String, Int>
+    val scores: Map<String, Int>,
+    /** True if the owner left while their photo was on screen: the next photo replaced it. */
+    val skipped: Boolean = false
 )
 
 /** What a whole simulated game produced. Two runs with the same seed give equal records. */
@@ -122,7 +124,7 @@ class GameSimulation(
         beforeRound(1)
         host.startGame()
         while (host.state.value.session.state == SessionState.IN_ROUND) {
-            playRound(duringRound)
+            if (!playRound(duringRound)) continue // skipped: the next round is already on
             beforeRound(host.state.value.session.roundNumber + 1)
             host.nextRound()
         }
@@ -139,7 +141,8 @@ class GameSimulation(
         return GameRecord(final.id, final.players.map { it.id }, rounds.toList(), final.scores)
     }
 
-    private fun playRound(duringRound: (Session) -> Unit) {
+    /** Plays the round on screen; false if its owner left and the host skipped it. */
+    private fun playRound(duringRound: (Session) -> Unit): Boolean {
         val startedAt = assertNotNull(host.state.value.session.currentRound).startedAt
         scope.advanceUntilIdle()
         val session = host.state.value.session
@@ -155,13 +158,29 @@ class GameSimulation(
         val cast = mutableMapOf<String, String>()
         plan.forEachIndexed { index, (voterId, vote) ->
             if (index == plan.size / 2) duringRound(host.state.value.session)
-            if (vote == null || host.state.value.session.state != SessionState.IN_ROUND) return@forEachIndexed
+            val stillOn = host.state.value.session.let { it.state == SessionState.IN_ROUND && it.currentRound?.mediaItemId == round.mediaItemId }
+            if (vote == null || !stillOn) return@forEachIndexed
             check(vote.atMs < timeoutMs)
             advanceTo(startedAt + vote.atMs)
             if (castVote(voterId, vote.guess)) cast[voterId] = vote.guess
             scope.advanceUntilIdle()
         }
         if (plan.isEmpty()) duringRound(host.state.value.session)
+        if (wasSkipped(round.mediaItemId, ownerId)) {
+            rounds += RoundRecord(
+                roundNumber = session.roundNumber,
+                mediaId = round.mediaItemId,
+                ownerId = ownerId,
+                photoShown = photoShown,
+                votes = emptyMap(),
+                voteTimesMs = emptyMap(),
+                revealedAfterMs = scope.testScheduler.currentTime - startedAt,
+                scores = host.state.value.session.scores,
+                skipped = true
+            )
+            assertEquals(expectedScores.toMap(), host.state.value.session.scores, "$context: nobody scores on a skipped round")
+            return false
+        }
         if (host.state.value.session.state == SessionState.IN_ROUND) {
             advanceTo(deadline + 1)
             scope.advanceUntilIdle()
@@ -188,6 +207,25 @@ class GameSimulation(
             revealedAfterMs = scope.testScheduler.currentTime - startedAt,
             scores = revealed.scores
         )
+        return true
+    }
+
+    /**
+     * True if the round's owner left while it was on screen: the host dropped the round, and the
+     * next photo (or the end of the game) replaced it on every phone.
+     */
+    private fun wasSkipped(mediaId: String, ownerId: String): Boolean {
+        val now = host.state.value.session
+        if (now.players.any { it.id == ownerId }) return false
+        if (now.state == SessionState.REVEAL && now.currentRound?.mediaItemId == mediaId) return false
+        assertTrue(now.currentRound?.mediaItemId != mediaId, "$context: the leaver's round is dropped")
+        assertTrue(now.state == SessionState.IN_ROUND || now.state == SessionState.ENDED, context)
+        assertTrue(now.pickPool.none { it !in now.playedItemIds && now.mediaOwners[it] == ownerId }, "$context: their photos left the draw")
+        scope.advanceUntilIdle()
+        for (guest in connectedGuests) {
+            assertEquals(host.state.value.session, guest.state.session, "$context: ${guest.id} follows the skip")
+        }
+        return true
     }
 
     /**

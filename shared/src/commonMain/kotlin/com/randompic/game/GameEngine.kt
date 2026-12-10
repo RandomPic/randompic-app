@@ -151,18 +151,30 @@ class GameEngine(
         if (state.players.none { it.id == playerId }) return state
 
         val remaining = state.players.filter { it.id != playerId }
+        // Their photos that were never shown leave the draw (audit B4, spec §3): nobody could send
+        // them any more. Played ones keep their owner, for the reveal on screen.
+        val unplayed = state.mediaOwners
+            .filter { (mediaId, ownerId) -> ownerId == playerId && mediaId !in state.playedItemIds }
+            .keys
         val withoutPlayer = state.copy(
             players = remaining,
+            pickPool = state.pickPool - unplayed,
+            mediaOwners = state.mediaOwners - unplayed,
+            manifestSizes = state.manifestSizes - playerId,
             // Their vote leaves with them so the remaining-vote count stays consistent.
             currentRound = state.currentRound?.let { it.copy(votes = it.votes - playerId) }
         )
+        if (withoutPlayer.state != SessionState.IN_ROUND) return withoutPlayer
+
+        // Their photo was on screen: it may never arrive, and the round would only end on its
+        // timer. The round is skipped instead, and the next photo takes its number.
+        val roundOwner = withoutPlayer.currentRound?.let { withoutPlayer.mediaOwners[it.mediaItemId] }
+        if (roundOwner == playerId) {
+            return startNewRound(withoutPlayer.copy(roundNumber = withoutPlayer.roundNumber - 1))
+        }
 
         // Losing the last voter must not leave the round hanging forever.
-        return if (withoutPlayer.state == SessionState.IN_ROUND && allVotesIn(withoutPlayer)) {
-            transitionToReveal(withoutPlayer)
-        } else {
-            withoutPlayer
-        }
+        return if (allVotesIn(withoutPlayer)) transitionToReveal(withoutPlayer) else withoutPlayer
     }
 
     /** Everyone except the photo's owner has voted. */

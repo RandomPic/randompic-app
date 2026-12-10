@@ -491,7 +491,7 @@ class ClientSessionControllerTest {
     }
 
     @Test
-    fun ownerLostDuringTheirPhotoTransferLeavesTheRoundToTheTimer() = runTest {
+    fun ownerLostDuringTheirPhotoTransferSkipsTheRound() = runTest {
         val party = party()
         val bob = party.joinedGuest("p-bob")
         val carol = party.joinedGuest("p-carol")
@@ -504,10 +504,9 @@ class ClientSessionControllerTest {
         assertEquals(ClientPhase.ENDED, bob.state.phase)
         assertEquals(ClientError.HostLost, bob.state.error)
         assertNull(carol.state.currentRoundUri, "the photo never arrived")
-
-        advanceTimeBy(photoTimeoutMs + 1)
-        advanceUntilIdle()
-        assertEquals(SessionState.REVEAL, carol.state.session?.state)
+        // Bob's photo was the only one: the round is skipped and the game is over, at once.
+        assertEquals(SessionState.ENDED, carol.state.session?.state)
+        assertEquals(0, carol.state.session?.roundNumber)
     }
 
     /**
