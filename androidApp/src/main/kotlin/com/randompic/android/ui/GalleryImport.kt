@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.randompic.android.R
@@ -62,6 +63,13 @@ fun rememberGalleryImport(onGallery: (MediaSource) -> Unit, onPicker: () -> Unit
             }
         }
     }
+}
+
+/** The gallery as far as the player shares it, or null when this build or the player gives none. */
+fun gallerySource(context: Context): MediaSource? {
+    if (!GalleryPermissions.declared(context)) return null
+    val access = GalleryPermissions.access(context)
+    return if (access == MediaAccess.PICKER) null else MediaStoreSource(context.contentResolver, access)
 }
 
 /** Why the game asks for the gallery, before the system does; the picker stays one tap away. */

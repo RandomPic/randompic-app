@@ -70,7 +70,9 @@ fun LobbyScreen(
     onModeChanged: (GameMode) -> Unit,
     onBackClicked: () -> Unit,
     modifier: Modifier = Modifier,
-    onMinimumPhotosChanged: (Int) -> Unit = {}
+    onMinimumPhotosChanged: (Int) -> Unit = {},
+    /** Opens this player's photo filters; null hides the button (no gallery access in this build). */
+    onFiltersClicked: (() -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     var showModes by remember { mutableStateOf(false) }
@@ -157,7 +159,13 @@ fun LobbyScreen(
                 )
             }
 
-            Spacer(Modifier.height(16.dp))
+            if (onFiltersClicked != null) {
+                TextButton(onClick = onFiltersClicked, modifier = Modifier.testTag(TestTags.FILTERS_BUTTON)) {
+                    Text(stringResource(R.string.filters_button), color = colors.secondary)
+                }
+            } else {
+                Spacer(Modifier.height(16.dp))
+            }
 
             if (isHost) {
                 Button(

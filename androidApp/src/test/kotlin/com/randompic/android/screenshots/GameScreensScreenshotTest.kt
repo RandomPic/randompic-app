@@ -13,6 +13,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.randompic.android.ui.ConnectionConfirmDialog
+import com.randompic.android.ui.ImportFiltersDialog
 import com.randompic.android.ui.LobbyScreen
 import com.randompic.android.ui.RevealScreen
 import com.randompic.android.ui.RoundScreen
@@ -21,6 +22,10 @@ import com.randompic.android.ui.StartScreen
 import com.randompic.android.ui.TestTags
 import com.randompic.android.ui.theme.RandomPicTheme
 import com.randompic.game.GameModePresets
+import com.randompic.media.AlbumChoice
+import com.randompic.media.AlbumSummary
+import com.randompic.media.ImportFilters
+import com.randompic.media.ImportPeriod
 import com.randompic.model.Player
 import com.randompic.transport.DiscoveredEndpoint
 import com.randompic.transport.PendingConnection
@@ -80,6 +85,22 @@ class GameScreensScreenshotTest {
     }
 
     @Test
+    fun importFiltersDialog() {
+        compose.setContent {
+            RandomPicTheme {
+                ImportFiltersDialog(
+                    filters = ImportFilters(ImportPeriod.LAST_YEAR, AlbumChoice.EXCEPT, setOf("WhatsApp Images")),
+                    albums = listOf(AlbumSummary("Camera", 1_204), AlbumSummary("WhatsApp Images", 312), AlbumSummary("Download", 18)),
+                    onFiltersChanged = {},
+                    onDismiss = {}
+                )
+            }
+        }
+        compose.waitForIdle()
+        reportingScreenshotFailure("import_filters_dialog") { captureScreenRoboImage(referencePath("import_filters_dialog")) }
+    }
+
+    @Test
     fun lobbyAsHost() = capture("lobby_host") {
         LobbyScreen(
             players = listOf(alice, bob, chloe),
@@ -91,7 +112,8 @@ class GameScreensScreenshotTest {
             onImportClicked = {},
             onStartGameClicked = {},
             onModeChanged = {},
-            onBackClicked = {}
+            onBackClicked = {},
+            onFiltersClicked = {}
         )
     }
 
