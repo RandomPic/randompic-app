@@ -1,5 +1,6 @@
 package com.randompic.transport.fake
 
+import com.randompic.protocol.MAX_MESSAGE_BYTES
 import com.randompic.protocol.NetMessage
 import com.randompic.protocol.ProtocolCodec
 import com.randompic.transport.PendingConnection
@@ -141,6 +142,8 @@ class FakeNetwork(
             ?: return from.fail(operation, "not connected", endpointId)
         val to = connection.other(from)
         val bytes = ProtocolCodec.encode(message)
+        // As Nearby does: a message over the limit is not sent at all.
+        if (bytes.size > MAX_MESSAGE_BYTES) return from.fail(operation, "message too large: ${bytes.size} bytes", endpointId)
         wireTap?.invoke(from.endpointId, to.endpointId, bytes)
         deliverInOrder(from, to) {
             if (connection.open) {

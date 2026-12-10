@@ -164,4 +164,23 @@ class ProtocolCodecTest {
         val text = ProtocolCodec.encode(NetMessage.RequestMedia("m1")).decodeToString()
         assertTrue(text.startsWith("""{"protocolVersion":$PROTOCOL_VERSION,"message":{"t":"request_media""""), text)
     }
+
+    @Test
+    fun aMessageOverTheSizeLimitIsDroppedUnread() {
+        // A manifest of 2,000 ids: valid JSON, but over what any transport carries (audit S10).
+        val huge = ProtocolCodec.encode(NetMessage.Manifest((1..2_000).map { "media-$it-0000-0000-0000" }))
+        assertTrue(huge.size > MAX_MESSAGE_BYTES)
+
+        assertNull(ProtocolCodec.decode(huge))
+    }
+
+    @Test
+    fun aMessageJustUnderTheLimitIsRead() {
+        val ids = mutableListOf<String>()
+        while (ProtocolCodec.encode(NetMessage.Manifest(ids + "x".repeat(30))).size <= MAX_MESSAGE_BYTES) ids += "x".repeat(30)
+        val bytes = ProtocolCodec.encode(NetMessage.Manifest(ids))
+        assertTrue(bytes.size <= MAX_MESSAGE_BYTES)
+
+        assertEquals(NetMessage.Manifest(ids), ProtocolCodec.decode(bytes))
+    }
 }
