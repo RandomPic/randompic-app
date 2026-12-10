@@ -3,6 +3,7 @@
 package com.randompic.session
 
 import com.randompic.game.GameModePresets
+import com.randompic.game.MAX_PHOTOS_PER_PLAYER
 import com.randompic.model.SessionState
 import com.randompic.protocol.NetMessage
 import com.randompic.transport.MAX_MEDIA_BYTES
@@ -180,6 +181,31 @@ class HostSessionControllerTest {
         advanceUntilIdle()
 
         assertEquals(setOf("p-bob"), room.host.state.value.session.currentRound!!.votes.keys)
+    }
+
+    @Test
+    fun aVoteInTheLobbyIsIgnored() = runTest {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        val before = room.host.state.value.session
+
+        bob.vote(alice.id)
+        advanceUntilIdle()
+
+        assertEquals(before, room.host.state.value.session)
+    }
+
+    @Test
+    fun aGiantManifestIsCappedAtTheLargestMinimum() = runTest {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+
+        bob.toHost(NetMessage.Manifest((1..500).map { "b$it" }))
+        advanceUntilIdle()
+
+        val session = room.host.state.value.session
+        assertEquals(MAX_PHOTOS_PER_PLAYER, session.manifestSizes["p-bob"])
+        assertEquals(MAX_PHOTOS_PER_PLAYER, session.mediaOwners.count { it.value == "p-bob" })
     }
 
     @Test

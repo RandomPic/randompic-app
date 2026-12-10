@@ -84,6 +84,42 @@ class GameEngineTest {
     }
 
     @Test
+    fun aPlayerBringsAtMostTheLargestMinimumOfPhotos() {
+        // Audit S10: a giant manifest, or many small ones, cannot flood the pool.
+        var s = session(players = listOf(host, p2))
+        s = engine.reduce(s, GameEvent.ManifestReceived("p2", (1..150).map { "b$it" }))
+        assertEquals(MAX_PHOTOS_PER_PLAYER, s.manifestSizes["p2"])
+        assertEquals((1..MAX_PHOTOS_PER_PLAYER).map { "b$it" }, s.pickPool, "the first ones are kept")
+
+        s = engine.reduce(s, GameEvent.ManifestReceived("p2", listOf("b999")))
+        assertEquals(MAX_PHOTOS_PER_PLAYER, s.pickPool.size, "a later manifest adds nothing more")
+        assertFalse("b999" in s.mediaOwners)
+
+        s = engine.reduce(s, GameEvent.ManifestReceived("host1", listOf("h1")))
+        assertEquals("host1", s.mediaOwners["h1"], "the cap is per player")
+    }
+
+    @Test
+    fun overlongOrRepeatedIdsAreRefused() {
+        var s = session(players = listOf(host, p2))
+        val tooLong = "x".repeat(MAX_MEDIA_ID_LENGTH + 1)
+        val longest = "y".repeat(MAX_MEDIA_ID_LENGTH)
+        s = engine.reduce(s, GameEvent.ManifestReceived("p2", listOf(tooLong, longest, "b1", "b1")))
+        assertEquals(listOf(longest, "b1"), s.pickPool)
+        assertEquals(2, s.manifestSizes["p2"], "a repeated id counts once")
+    }
+
+    @Test
+    fun aVoteWithNoRoundOnIsIgnored() {
+        val lobby = session(players = listOf(host, p2), pool = listOf("m1"), owners = mapOf("m1" to "host1"))
+        assertEquals(lobby, engine.reduce(lobby, GameEvent.VoteSubmitted("p2", "host1", clock)))
+
+        val inRoundWithoutOne = lobby.copy(state = SessionState.IN_ROUND, currentRound = null)
+        assertEquals(inRoundWithoutOne, engine.reduce(inRoundWithoutOne, GameEvent.VoteSubmitted("p2", "host1", clock)))
+        assertEquals(SessionState.REVEAL, engine.reduce(inRoundWithoutOne, GameEvent.TimeExpired).state)
+    }
+
+    @Test
     fun aMediaIdCannotBeClaimedTwice() {
         var s = session(players = listOf(host, p2))
         s = engine.reduce(s, GameEvent.ManifestReceived("host1", listOf("m1")))
