@@ -39,6 +39,7 @@
     <string name="import_photos">IMPORT PHOTOS</string>
     <string name="start_game">START GAME</string>
     <string name="host_configuring">Host is configuring the game…</string>
+    <string name="minimum_photos">At least %1$d photos each</string>
     <string name="game_mode">Game Mode</string>
     <string name="mode_button">Mode: %1$s</string>
     <string name="done">Done</string>

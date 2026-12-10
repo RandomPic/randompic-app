@@ -4,6 +4,7 @@ package com.randompic.session
 
 import com.randompic.game.GameModePresets
 import com.randompic.game.MAX_PHOTOS_PER_PLAYER
+import com.randompic.game.withoutMinimum
 import com.randompic.model.FALLBACK_DISPLAY_NAME
 import com.randompic.model.MAX_DISPLAY_NAME_LENGTH
 import com.randompic.model.SessionState
@@ -55,6 +56,7 @@ class HostSessionControllerTest {
             localPlayer = alice,
             clock = { testScheduler.currentTime },
             random = Random(11),
+            mode = GameModePresets.Competitive.withoutMinimum(),
             revealHoldMs = revealHoldMs
         )
         host.start()
@@ -468,7 +470,7 @@ class HostSessionControllerTest {
         assertEquals(HostError.NotEnoughPhotos(listOf("Alice", "Bob")), room.host.state.value.error)
         assertEquals(SessionState.LOBBY, room.host.state.value.session.state)
 
-        room.host.changeMode(GameModePresets.Competitive)
+        room.host.changeMode(GameModePresets.Competitive.withoutMinimum())
         assertTrue(room.host.canStart())
         room.host.startGame()
         assertEquals(SessionState.IN_ROUND, room.host.state.value.session.state)

@@ -1,6 +1,7 @@
 package com.randompic.session
 
 import com.randompic.game.GameModePresets
+import com.randompic.game.withoutMinimum
 import com.randompic.model.GameMode
 import com.randompic.model.MinimumPhotosConstraint
 import kotlin.test.Test
@@ -18,7 +19,12 @@ import kotlinx.coroutines.test.runTest
  */
 class GameSimulationTest {
 
-    /** Enough photos for the mode: Champion asks each player for 10. */
+    // A game plays every photo: with the 50 photos of decision D1 each, single games would last
+    // hundreds of rounds. Champion keeps its minimum, since it plays only ten.
+    private val casual = GameModePresets.Casual.withoutMinimum()
+    private val competitive = GameModePresets.Competitive.withoutMinimum()
+
+    /** Enough photos for the mode's minimum, if it has one. */
     private fun photosFor(mode: GameMode, extra: Int) =
         ((mode.importConstraint as? MinimumPhotosConstraint)?.minCount ?: 1) + extra
 
@@ -47,17 +53,17 @@ class GameSimulationTest {
     // --- Full games ----------------------------------------------------------------------------
 
     @Test
-    fun casualPlaysToTheEndWithTwoToEightPlayers() = runTest { playEveryPartySize(GameModePresets.Casual) }
+    fun casualPlaysToTheEndWithTwoToEightPlayers() = runTest { playEveryPartySize(casual) }
 
     @Test
-    fun competitivePlaysToTheEndWithTwoToEightPlayers() = runTest { playEveryPartySize(GameModePresets.Competitive) }
+    fun competitivePlaysToTheEndWithTwoToEightPlayers() = runTest { playEveryPartySize(competitive) }
 
     @Test
     fun championPlaysItsTenRoundsWithTwoToEightPlayers() = runTest { playEveryPartySize(GameModePresets.Champion) }
 
     @Test
     fun casualKeepsNoScore() = runTest {
-        val record = simulation(GameModePresets.Casual, players = 5, seed = 7).playToEnd()
+        val record = simulation(casual, players = 5, seed = 7).playToEnd()
 
         assertEquals(emptyMap(), record.finalScores)
         assertTrue(record.rounds.any { it.votes.isNotEmpty() }, "players did vote")
@@ -65,7 +71,7 @@ class GameSimulationTest {
 
     @Test
     fun silentPlayersAreRevealedByTheTimer() = runTest {
-        val record = simulation(GameModePresets.Competitive, players = 6, seed = 11).playToEnd()
+        val record = simulation(competitive, players = 6, seed = 11).playToEnd()
 
         val timeoutMs = 30_000L
         val timedOut = record.rounds.filter { it.revealedAfterMs > timeoutMs }
@@ -85,8 +91,8 @@ class GameSimulationTest {
 
     @Test
     fun anotherSeedPlaysAnotherGame() = runTest {
-        val first = simulation(GameModePresets.Competitive, players = 4, seed = 1).playToEnd()
-        val second = simulation(GameModePresets.Competitive, players = 4, seed = 2).playToEnd()
+        val first = simulation(competitive, players = 4, seed = 1).playToEnd()
+        val second = simulation(competitive, players = 4, seed = 2).playToEnd()
 
         assertNotEquals(first.rounds, second.rounds)
     }
@@ -95,7 +101,7 @@ class GameSimulationTest {
 
     @Test
     fun playersLeavingMidRoundDoNotStopTheGame() = runTest {
-        val simulation = simulation(GameModePresets.Competitive, players = 7, seed = 21)
+        val simulation = simulation(competitive, players = 7, seed = 21)
         val leavers = mutableListOf<SimulatedGuest>()
         val lost = mutableListOf<SimulatedGuest>()
         val incidents = mutableSetOf<Int>()
@@ -139,7 +145,7 @@ class GameSimulationTest {
 
     @Test
     fun lateArrivalInTheLobbyJoinsTheNextGame() = runTest {
-        val simulation = simulation(GameModePresets.Competitive, players = 4, seed = 31)
+        val simulation = simulation(competitive, players = 4, seed = 31)
 
         val late = simulation.addGuest(photoCount = 2, importFirst = false)
 
@@ -157,7 +163,7 @@ class GameSimulationTest {
 
     @Test
     fun guestCutWhileReceivingAPhotoIsDroppedAndTheGameGoesOn() = runTest {
-        val simulation = simulation(GameModePresets.Competitive, players = 6, seed = 41)
+        val simulation = simulation(competitive, players = 6, seed = 41)
         val victim = simulation.guests[2]
 
         val record = simulation.playToEnd(beforeRound = { round ->
@@ -172,7 +178,7 @@ class GameSimulationTest {
 
     @Test
     fun ownerCutWhileSendingTheirPhotoIsSkippedWithAllTheirPhotos() = runTest {
-        val simulation = simulation(GameModePresets.Competitive, players = 6, seed = 51)
+        val simulation = simulation(competitive, players = 6, seed = 51)
         val owner = simulation.guests[1]
         simulation.party.network.cutDuringNextTransfer(owner.transport, simulation.party.hostTransport)
 

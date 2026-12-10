@@ -196,6 +196,8 @@ class HostSessionController(
 
     override fun changeMode(mode: GameMode) = applyEvent(GameEvent.ModeChanged(mode))
 
+    override fun changeMinimumPhotos(minCount: Int) = applyEvent(GameEvent.MinimumPhotosChanged(minCount))
+
     /** True when [startGame] would start the game, for enabling its button. */
     override fun canStart(): Boolean {
         val session = _state.value.session

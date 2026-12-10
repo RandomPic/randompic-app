@@ -3,6 +3,7 @@
 package com.randompic.session
 
 import com.randompic.game.GameModePresets
+import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.Session
 import com.randompic.model.SessionState
 import com.randompic.protocol.NetMessage
@@ -224,6 +225,18 @@ class ClientSessionControllerTest {
         advanceUntilIdle()
 
         assertEquals(GameModePresets.Casual, bob.state.session?.mode)
+    }
+
+    @Test
+    fun theHostsMinimumOfPhotosReachesTheGuestInTheLobby() = runTest {
+        val party = party()
+        val bob = party.joinedGuest("p-bob")
+        party.host.changeMode(GameModePresets.Champion)
+
+        party.host.changeMinimumPhotos(35)
+        advanceUntilIdle()
+
+        assertEquals(MinimumPhotosConstraint(35), bob.state.session?.mode?.importConstraint)
     }
 
     @Test

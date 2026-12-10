@@ -87,6 +87,12 @@ data object NoConstraint : ImportConstraint
 @SerialName("import.minPhotos")
 data class MinimumPhotosConstraint(val minCount: Int) : ImportConstraint
 
+/** Photos each player brings by default before a game can start (decision D1). */
+const val DEFAULT_MIN_PHOTOS: Int = 50
+
+/** The minimums the host can choose from (decision D1). */
+val MIN_PHOTOS_RANGE: IntRange = 20..100
+
 @Serializable
 sealed interface SessionStructure
 

@@ -36,6 +36,7 @@ class FakeHostSession(val player: LocalPlayer) : HostSession {
     override fun rejectConnection(endpointId: String) { calls += "reject $endpointId" }
     override fun addLocalMedia(media: Map<String, String>) { calls += "media $media" }
     override fun changeMode(mode: GameMode) { calls += "mode ${mode.name}" }
+    override fun changeMinimumPhotos(minCount: Int) { calls += "minimum $minCount" }
     override fun canStart() = startable
     override fun startGame() { calls += "startGame" }
     override fun submitVote(guessedOwnerId: String) { calls += "vote $guessedOwnerId" }
