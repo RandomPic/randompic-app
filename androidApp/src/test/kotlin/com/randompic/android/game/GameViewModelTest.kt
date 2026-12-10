@@ -99,13 +99,14 @@ class GameViewModelTest {
     fun theHostsActionsGoToTheHostSession() {
         viewModel.hostGame()
         viewModel.changeMode(GameModePresets.Champion)
+        viewModel.changeMinimumPhotos(30)
         viewModel.startGame()
         viewModel.submitVote("bob")
         viewModel.nextRound()
         viewModel.returnToLobby()
 
         assertEquals(
-            listOf("start", "mode Champion", "startGame", "vote bob", "nextRound", "returnToLobby"),
+            listOf("start", "mode Champion", "minimum 30", "startGame", "vote bob", "nextRound", "returnToLobby"),
             host().calls
         )
     }
