@@ -18,7 +18,8 @@ class ImportFiltersTest {
     fun byDefaultOnlyScreenshotsAreLeftOut() {
         val filters = ImportFilters()
 
-        assertEquals(listOf<MediaFilter>(ScreenshotFilter), filters.chain(now))
+        // Among the free filters; the classifier's categories are checked below.
+        assertEquals(listOf<MediaFilter>(ScreenshotFilter), filters.chain(now).filterNot { it.needsAnalysis })
         assertTrue(filters.keeps(photo.copy(takenAtMs = null, album = null)))
         assertFalse(filters.keeps(photo.copy(isScreenshot = true)))
     }
@@ -55,8 +56,21 @@ class ImportFiltersTest {
         val all = ImportFilters(albumChoice = AlbumChoice.ALL, chosenAlbums = setOf("Camera"))
 
         assertTrue(all.keeps(photo))
-        assertEquals(listOf<MediaFilter>(ScreenshotFilter), all.chain(now))
-        assertEquals(listOf<MediaFilter>(), ImportFilters(albumChoice = AlbumChoice.EXCEPT, excludeScreenshots = false).chain(now))
+        assertEquals(listOf<MediaFilter>(ScreenshotFilter), all.chain(now).filterNot { it.needsAnalysis })
+        assertEquals(
+            listOf<MediaFilter>(),
+            ImportFilters(albumChoice = AlbumChoice.EXCEPT, excludeScreenshots = false, excludedCategories = emptySet()).chain(now)
+        )
+    }
+
+    @Test
+    fun documentsAndScreensFoundByTheClassifierAreLeftOutByDefault() {
+        val filters = ImportFilters()
+        val document = PhotoAnalysis(setOf(PhotoCategory.DOCUMENT))
+
+        assertEquals(ExcludedCategoriesFilter(setOf(PhotoCategory.DOCUMENT, PhotoCategory.SCREEN)), filters.chain(now).single { it.needsAnalysis })
+        assertFalse(filters.chain(now).all { it.accepts(photo, document) })
+        assertTrue(ImportFilters(excludedCategories = emptySet()).chain(now).all { it.accepts(photo, document) })
     }
 
     @Test

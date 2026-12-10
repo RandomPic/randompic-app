@@ -4,6 +4,7 @@ import android.content.Context
 import com.randompic.media.AlbumChoice
 import com.randompic.media.ImportFilters
 import com.randompic.media.ImportPeriod
+import com.randompic.media.PhotoCategory
 import com.randompic.model.sanitizeDisplayName
 import java.util.UUID
 
@@ -45,7 +46,9 @@ class SharedPrefsLocalPlayerStore(context: Context) : LocalPlayerStore {
                 period = enumOr(prefs.getString(KEY_PERIOD, null), default.period),
                 albumChoice = enumOr(prefs.getString(KEY_ALBUM_CHOICE, null), default.albumChoice),
                 chosenAlbums = prefs.getStringSet(KEY_CHOSEN_ALBUMS, null)?.toSet() ?: default.chosenAlbums,
-                excludeScreenshots = prefs.getBoolean(KEY_EXCLUDE_SCREENSHOTS, default.excludeScreenshots)
+                excludeScreenshots = prefs.getBoolean(KEY_EXCLUDE_SCREENSHOTS, default.excludeScreenshots),
+                excludedCategories = prefs.getStringSet(KEY_EXCLUDED_CATEGORIES, null)?.map(::PhotoCategory)?.toSet()
+                    ?: default.excludedCategories
             )
         }
         set(value) {
@@ -54,6 +57,7 @@ class SharedPrefsLocalPlayerStore(context: Context) : LocalPlayerStore {
                 .putString(KEY_ALBUM_CHOICE, value.albumChoice.name)
                 .putStringSet(KEY_CHOSEN_ALBUMS, value.chosenAlbums)
                 .putBoolean(KEY_EXCLUDE_SCREENSHOTS, value.excludeScreenshots)
+                .putStringSet(KEY_EXCLUDED_CATEGORIES, value.excludedCategories.map { it.name }.toSet())
                 .apply()
         }
 
@@ -65,6 +69,7 @@ class SharedPrefsLocalPlayerStore(context: Context) : LocalPlayerStore {
         const val KEY_ALBUM_CHOICE = "import_album_choice"
         const val KEY_CHOSEN_ALBUMS = "import_chosen_albums"
         const val KEY_EXCLUDE_SCREENSHOTS = "import_exclude_screenshots"
+        const val KEY_EXCLUDED_CATEGORIES = "import_excluded_categories"
 
         /** A value written by another version of the app falls back to the default. */
         inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =

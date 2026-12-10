@@ -35,6 +35,7 @@ import com.randompic.media.AlbumChoice
 import com.randompic.media.AlbumSummary
 import com.randompic.media.ImportFilters
 import com.randompic.media.ImportPeriod
+import com.randompic.media.PhotoCategory
 
 /**
  * The player's free filters, set in the lobby before the game (decision D1, issue #35). Each change
@@ -45,7 +46,9 @@ fun ImportFiltersDialog(
     filters: ImportFilters,
     albums: List<AlbumSummary>,
     onFiltersChanged: (ImportFilters) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** What this phone's classifier can find (issue #36); nothing to offer without one. */
+    availableCategories: Set<PhotoCategory> = emptySet()
 ) {
     val colors = MaterialTheme.colorScheme
     Dialog(onDismissRequest = onDismiss) {
@@ -67,6 +70,16 @@ fun ImportFiltersDialog(
                     modifier = Modifier.testTag(TestTags.SCREENSHOTS_SWITCH)
                 ) {
                     Switch(checked = filters.excludeScreenshots, onCheckedChange = null)
+                }
+                availableCategories.sortedBy { it.name }.forEach { category ->
+                    val excluded = category in filters.excludedCategories
+                    Choice(
+                        label = stringResource(categoryLabel(category)),
+                        onClick = { onFiltersChanged(filters.togglingCategory(category)) },
+                        modifier = Modifier.testTag(TestTags.category(category))
+                    ) {
+                        Switch(checked = excluded, onCheckedChange = null)
+                    }
                 }
 
                 Heading(R.string.filters_period)
@@ -111,6 +124,19 @@ private fun AlbumList(filters: ImportFilters, albums: List<AlbumSummary>, onFilt
             Checkbox(checked = album.name in filters.chosenAlbums, onCheckedChange = null)
         }
     }
+}
+
+/** [category] left out if it was kept, kept if it was left out. */
+internal fun ImportFilters.togglingCategory(category: PhotoCategory): ImportFilters =
+    copy(excludedCategories = if (category in excludedCategories) excludedCategories - category else excludedCategories + category)
+
+@StringRes
+internal fun categoryLabel(category: PhotoCategory): Int = when (category) {
+    PhotoCategory.DOCUMENT -> R.string.filters_documents
+    PhotoCategory.SCREEN -> R.string.filters_screens
+    PhotoCategory.RECEIPT -> R.string.filters_receipts
+    PhotoCategory.WHITEBOARD -> R.string.filters_whiteboards
+    else -> R.string.filters_other_category
 }
 
 /** [name] chosen if it was not, left out if it was. */

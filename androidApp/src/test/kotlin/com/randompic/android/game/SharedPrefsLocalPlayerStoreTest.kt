@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.randompic.media.AlbumChoice
 import com.randompic.media.ImportFilters
 import com.randompic.media.ImportPeriod
+import com.randompic.media.PhotoCategory
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -51,7 +52,8 @@ class SharedPrefsLocalPlayerStoreTest {
             period = ImportPeriod.LAST_3_YEARS,
             albumChoice = AlbumChoice.EXCEPT,
             chosenAlbums = setOf("Moi", "WhatsApp Images"),
-            excludeScreenshots = false
+            excludeScreenshots = false,
+            excludedCategories = setOf(PhotoCategory.SCREEN)
         )
 
         SharedPrefsLocalPlayerStore(context).importFilters = chosen
@@ -70,5 +72,12 @@ class SharedPrefsLocalPlayerStoreTest {
 
         assertEquals(ImportPeriod.ANY_TIME, filters.period)
         assertEquals(AlbumChoice.ALL, filters.albumChoice)
+    }
+
+    @Test
+    fun keepingEveryCategoryIsKeptToo() {
+        SharedPrefsLocalPlayerStore(context).importFilters = ImportFilters(excludedCategories = emptySet())
+
+        assertEquals(emptySet(), SharedPrefsLocalPlayerStore(context).importFilters.excludedCategories)
     }
 }
