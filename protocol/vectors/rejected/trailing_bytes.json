@@ -1,5 +1,5 @@
 {
   "description": "A valid envelope followed by extra bytes.",
-  "wire": "{\"protocolVersion\":3,\"message\":{\"t\":\"hello\",\"playerId\":\"p1\",\"displayName\":\"Alice\",\"isHost\":true}}x",
-  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjMsIm1lc3NhZ2UiOnsidCI6ImhlbGxvIiwicGxheWVySWQiOiJwMSIsImRpc3BsYXlOYW1lIjoiQWxpY2UiLCJpc0hvc3QiOnRydWV9fXg="
+  "wire": "{\"protocolVersion\":4,\"message\":{\"t\":\"hello\",\"playerId\":\"p1\",\"displayName\":\"Alice\",\"isHost\":true}}x",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjQsIm1lc3NhZ2UiOnsidCI6ImhlbGxvIiwicGxheWVySWQiOiJwMSIsImRpc3BsYXlOYW1lIjoiQWxpY2UiLCJpc0hvc3QiOnRydWV9fXg="
 }
