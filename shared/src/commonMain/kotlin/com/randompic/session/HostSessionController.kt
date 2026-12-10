@@ -9,7 +9,7 @@ import com.randompic.model.Player
 import com.randompic.model.Session
 import com.randompic.model.SessionState
 import com.randompic.protocol.NetMessage
-import com.randompic.transport.MediaFilter
+import com.randompic.transport.IncomingMediaFilter
 import com.randompic.transport.PendingConnection
 import com.randompic.transport.SessionTransport
 import com.randompic.transport.TransportEvent
@@ -117,7 +117,7 @@ class HostSessionController(
     override fun start() {
         check(eventsJob == null && !closed) { "start() is called once, before close()" }
         eventsJob = scope.launch { transport.events.collect(::handleTransportEvent) }
-        transport.setMediaFilter(MediaFilter(::acceptsMedia))
+        transport.setMediaFilter(IncomingMediaFilter(::acceptsMedia))
         transport.startAdvertising(localPlayer.displayName)
     }
 

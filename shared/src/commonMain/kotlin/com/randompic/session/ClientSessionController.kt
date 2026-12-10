@@ -4,7 +4,7 @@ import com.randompic.model.Session
 import com.randompic.model.SessionState
 import com.randompic.protocol.NetMessage
 import com.randompic.transport.DiscoveredEndpoint
-import com.randompic.transport.MediaFilter
+import com.randompic.transport.IncomingMediaFilter
 import com.randompic.transport.PendingConnection
 import com.randompic.transport.SessionTransport
 import com.randompic.transport.TransportEvent
@@ -120,7 +120,7 @@ class ClientSessionController(
     override fun start() {
         check(eventsJob == null && !ended) { "start() is called once, before leave()" }
         eventsJob = scope.launch { transport.events.collect(::handleTransportEvent) }
-        transport.setMediaFilter(MediaFilter(::acceptsMedia))
+        transport.setMediaFilter(IncomingMediaFilter(::acceptsMedia))
     }
 
     /**
