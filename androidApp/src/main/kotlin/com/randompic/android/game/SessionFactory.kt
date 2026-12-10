@@ -3,6 +3,7 @@ package com.randompic.android.game
 import android.content.Context
 import com.randompic.android.transport.NearbySessionTransport
 import com.randompic.android.transport.nearbySessionTransport
+import com.randompic.android.transport.receivedMediaAssembler
 import com.randompic.session.ClientSession
 import com.randompic.session.ClientSessionController
 import com.randompic.session.HostSession
@@ -37,6 +38,11 @@ class NearbySessionFactory(context: Context) : SessionFactory {
 
     private val transport: NearbySessionTransport by lazy {
         nearbySessionTransport(appContext, transportScope)
+    }
+
+    init {
+        // Photos received by a session whose process was killed go now (audit S6, PRIVACY.md).
+        receivedMediaAssembler(appContext).clear()
     }
 
     override fun host(player: LocalPlayer, scope: CoroutineScope): HostSession =
