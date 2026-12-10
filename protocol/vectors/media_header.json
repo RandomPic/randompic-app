@@ -5,6 +5,6 @@
     "mediaId": "m1",
     "payloadId": -4611686018427387904
   },
-  "wire": "{\"protocolVersion\":2,\"message\":{\"t\":\"media_header\",\"mediaId\":\"m1\",\"payloadId\":-4611686018427387904}}",
-  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjIsIm1lc3NhZ2UiOnsidCI6Im1lZGlhX2hlYWRlciIsIm1lZGlhSWQiOiJtMSIsInBheWxvYWRJZCI6LTQ2MTE2ODYwMTg0MjczODc5MDR9fQ=="
+  "wire": "{\"protocolVersion\":3,\"message\":{\"t\":\"media_header\",\"mediaId\":\"m1\",\"payloadId\":-4611686018427387904}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjMsIm1lc3NhZ2UiOnsidCI6Im1lZGlhX2hlYWRlciIsIm1lZGlhSWQiOiJtMSIsInBheWxvYWRJZCI6LTQ2MTE2ODYwMTg0MjczODc5MDR9fQ=="
 }

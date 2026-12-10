@@ -1,5 +1,5 @@
 {
   "description": "A required field set to null.",
-  "wire": "{\"protocolVersion\":2,\"message\":{\"t\":\"hello\",\"playerId\":\"p1\",\"displayName\":null,\"isHost\":true}}",
-  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjIsIm1lc3NhZ2UiOnsidCI6ImhlbGxvIiwicGxheWVySWQiOiJwMSIsImRpc3BsYXlOYW1lIjpudWxsLCJpc0hvc3QiOnRydWV9fQ=="
+  "wire": "{\"protocolVersion\":3,\"message\":{\"t\":\"hello\",\"playerId\":\"p1\",\"displayName\":null,\"isHost\":true}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjMsIm1lc3NhZ2UiOnsidCI6ImhlbGxvIiwicGxheWVySWQiOiJwMSIsImRpc3BsYXlOYW1lIjpudWxsLCJpc0hvc3QiOnRydWV9fQ=="
 }

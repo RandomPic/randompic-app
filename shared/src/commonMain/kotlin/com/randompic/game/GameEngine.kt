@@ -194,6 +194,18 @@ class GameEngine(
         scores = emptyMap()
     )
 
+    /**
+     * Spec §1: every player's photos come up about as often, whatever they imported. The draw
+     * picks a player among those with photos left, then one of their photos: with 50 and 5 photos,
+     * each player owns about half of the rounds, instead of one round in eleven for the smaller
+     * collection. A photo whose owner is unknown counts as its own player.
+     */
+    private fun drawEvenly(available: List<String>, owners: Map<String, String>): String {
+        val byOwner = available.groupBy { owners[it] ?: "?$it" }.values.toList()
+        val photos = byOwner[random.nextInt(byOwner.size)]
+        return photos[random.nextInt(photos.size)]
+    }
+
     private fun startNewRound(state: Session): Session {
         val structure = state.mode.sessionStructure
         if (structure is MultiRoundTournament && state.roundNumber >= structure.totalRounds) {
@@ -205,7 +217,7 @@ class GameEngine(
             return state.copy(state = SessionState.ENDED, currentRound = null)
         }
 
-        val nextItem = available[random.nextInt(available.size)]
+        val nextItem = drawEvenly(available, state.mediaOwners)
         val startedAt = now()
         val round = Round(
             mediaItemId = nextItem,
