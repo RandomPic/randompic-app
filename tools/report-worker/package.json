@@ -1,0 +1,12 @@
+{
+  "name": "randompic-report-relay",
+  "private": true,
+  "type": "module",
+  "description": "Relays the bug reports players send from the app to the private triage repository (decision D4).",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

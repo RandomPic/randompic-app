@@ -1,0 +1,39 @@
+# Tests of the bug report relay (tools/report-worker/, issue #38), on the pull requests that
+# change it. Under a minute: Node comes with the runner and the Worker has no dependency.
+#
+# The merge workflow listens to this workflow (workflow_run): keep its name in sync there.
+
+name: Report worker
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'tools/report-worker/**'
+      - '.github/workflows/report-worker.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  report-worker:
+    name: report-worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: tools/report-worker
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run the tests
+        run: |
+          node --version
+          node --test
