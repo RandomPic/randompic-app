@@ -74,3 +74,24 @@ class InMemoryPlayerStore(override val playerId: String = "me", name: String = "
     override var displayName: String = name
         set(value) { normalizeDisplayName(value)?.let { field = it } }
 }
+
+/**
+ * A [com.randompic.media.MediaPreparer] for view model tests: `content://x` is prepared as
+ * `prepared://x`, a URI containing "broken" cannot be prepared, and each [clear] is counted.
+ * With [passThrough], the prepared copy is the picked photo itself, for tests over the fake network.
+ */
+class FakeMediaPreparer(private val passThrough: Boolean = false) : com.randompic.media.MediaPreparer {
+    val prepared = mutableListOf<String>()
+    var clears = 0
+        private set
+
+    override suspend fun prepare(sourceUri: String): String? {
+        if ("broken" in sourceUri) return null
+        prepared += sourceUri
+        return if (passThrough) sourceUri else sourceUri.replace("content://", "prepared://")
+    }
+
+    override fun clear() {
+        clears++
+    }
+}

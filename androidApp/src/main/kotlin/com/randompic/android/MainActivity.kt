@@ -12,6 +12,7 @@ import com.randompic.android.game.NearbySessionFactory
 import com.randompic.android.game.ProcessViewModels
 import com.randompic.android.game.Role
 import com.randompic.android.game.SharedPrefsLocalPlayerStore
+import com.randompic.android.media.AndroidMediaPreparer
 import com.randompic.android.simulation.simulatedGames
 import com.randompic.android.ui.GameApp
 import com.randompic.android.ui.theme.RandomPicTheme
@@ -25,6 +26,7 @@ class MainActivity : ComponentActivity() {
                 GameViewModel(
                     SharedPrefsLocalPlayerStore(applicationContext),
                     NearbySessionFactory(applicationContext),
+                    AndroidMediaPreparer(applicationContext),
                     // Null in release builds (issue #19).
                     simulatedGames(applicationContext)
                 )
