@@ -4,6 +4,6 @@
     "t": "request_media",
     "mediaId": "m1"
   },
-  "wire": "{\"protocolVersion\":3,\"message\":{\"t\":\"request_media\",\"mediaId\":\"m1\"}}",
-  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjMsIm1lc3NhZ2UiOnsidCI6InJlcXVlc3RfbWVkaWEiLCJtZWRpYUlkIjoibTEifX0="
+  "wire": "{\"protocolVersion\":4,\"message\":{\"t\":\"request_media\",\"mediaId\":\"m1\"}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjQsIm1lc3NhZ2UiOnsidCI6InJlcXVlc3RfbWVkaWEiLCJtZWRpYUlkIjoibTEifX0="
 }

@@ -1,5 +1,6 @@
 package com.randompic.android.simulation
 
+import com.randompic.game.voteOptions
 import com.randompic.model.SessionState
 import com.randompic.session.ClientPhase
 import com.randompic.session.ClientSessionController
@@ -57,8 +58,8 @@ class SimulatedPlayer(
         if (session.state != SessionState.IN_ROUND || state.hasVoted) return
         if (votedRoundStart == round.startedAt) return
         votedRoundStart = round.startedAt
-        // A bot guesses among everyone, itself included, like a player (spec §1).
-        val candidates = session.players.map { it.id }
+        // A bot guesses among the names offered, itself included, like a player (spec §1).
+        val candidates = session.voteOptions().map { it.id }
         if (candidates.isEmpty()) return
         val guess = candidates[random.nextInt(candidates.size)]
         scope.launch {

@@ -2,6 +2,7 @@
 
 package com.randompic.session
 
+import com.randompic.game.voteOptions
 import com.randompic.model.FixedPointScoring
 import com.randompic.model.GameMode
 import com.randompic.model.MultiRoundTournament
@@ -146,6 +147,7 @@ class GameSimulation(
         val round = assertNotNull(session.currentRound, context)
         val ownerId = session.mediaOwners.getValue(round.mediaItemId)
         val photoShown = checkEveryoneShowsThePhoto(session, ownerId)
+        checkTheVoteOffersTheOwner(round.choices, ownerId, session)
 
         val deadline = assertNotNull(round.deadlineAtMs, "$context: beta modes have a timer")
         val timeoutMs = (mode.revealPolicy as TimedReveal).durationMs
@@ -207,6 +209,14 @@ class GameSimulation(
         return ownerPresent
     }
 
+    /** Spec §1: at most [GameMode.voteChoices] names, the owner's among them, none twice. */
+    private fun checkTheVoteOffersTheOwner(choices: List<String>, ownerId: String, session: Session) {
+        val expected = minOf(session.players.size, mode.voteChoices)
+        assertEquals(expected, choices.size, "$context: the vote offers $expected names")
+        assertEquals(choices.size, choices.toSet().size, "$context: no name is offered twice")
+        if (session.players.any { it.id == ownerId }) assertTrue(ownerId in choices, "$context: the owner is offered")
+    }
+
     private class PlannedVote(val guess: String, val atMs: Long)
 
     /**
@@ -216,11 +226,14 @@ class GameSimulation(
     private fun planVote(voterId: String, ownerId: String, session: Session): PlannedVote? {
         val timeoutMs = (mode.revealPolicy as TimedReveal).durationMs
         val roll = random.nextInt(100)
-        val others = session.players.map { it.id }.filter { it != voterId && it != ownerId }
+        // Only the names offered can be picked (spec §1); an owner who left is not among them.
+        val offered = session.voteOptions().map { it.id }
+        val others = offered.filter { it != voterId && it != ownerId }
         val guess = when {
             roll < 15 -> return null
-            roll < 50 && others.isNotEmpty() -> others[random.nextInt(others.size)]
-            else -> ownerId
+            (roll < 50 || ownerId !in offered) && others.isNotEmpty() -> others[random.nextInt(others.size)]
+            ownerId in offered -> ownerId
+            else -> return null
         }
         return PlannedVote(guess, atMs = random.nextLong(500, timeoutMs - 2_000))
     }

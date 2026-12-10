@@ -7,13 +7,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -42,6 +41,9 @@ import com.randompic.model.Player
 /**
  * A round: the photo, the countdown, and the vote until this player has voted. Every player sees
  * the same screen, the photo's owner included, so it never gives the answer away (spec §1).
+ *
+ * [players] are the names the round offers, four at most by default: the vote takes only the
+ * room it needs, and the photo gets the rest of the screen.
  */
 @Composable
 fun RoundScreen(
@@ -62,7 +64,7 @@ fun RoundScreen(
             RoundPhoto(
                 mediaUri = mediaUri,
                 contentDescription = stringResource(R.string.round_photo),
-                modifier = Modifier.fillMaxWidth().weight(0.55f)
+                modifier = Modifier.fillMaxWidth().weight(1f)
             )
             Spacer(Modifier.height(16.dp))
 
@@ -76,28 +78,32 @@ fun RoundScreen(
             }
 
             when {
-                hasVoted -> WaitingText(stringResource(R.string.vote_submitted), Modifier.weight(0.45f))
+                hasVoted -> WaitingText(stringResource(R.string.vote_submitted), Modifier.padding(vertical = 32.dp))
                 else -> {
                     Text(
                         text = stringResource(R.string.whose_photo),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = colors.onBackground
                     )
-                    Spacer(Modifier.height(16.dp))
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(0.45f)
-                    ) {
-                        items(players, key = { it.id }) { player ->
-                            PlayerOption(
-                                name = player.displayName,
-                                isSelected = selectedPlayerId == player.id,
-                                onClick = { selectedPlayerId = player.id }
-                            )
+                    Spacer(Modifier.height(12.dp))
+                    // Two names a row; a short list, so no lazy grid that would claim a fixed share.
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        players.chunked(2).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                row.forEach { player ->
+                                    PlayerOption(
+                                        name = player.displayName,
+                                        isSelected = selectedPlayerId == player.id,
+                                        onClick = { selectedPlayerId = player.id },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                // An odd last name keeps the width of the others.
+                                if (row.size == 1) Spacer(Modifier.weight(1f))
+                            }
                         }
                     }
+                    Spacer(Modifier.height(16.dp))
                     Button(
                         onClick = { selectedPlayerId?.let(onVoteSubmitted) },
                         enabled = selectedPlayerId != null,
@@ -126,7 +132,7 @@ private fun WaitingText(text: String, modifier: Modifier) {
 }
 
 @Composable
-private fun PlayerOption(name: String, isSelected: Boolean, onClick: () -> Unit) {
+private fun PlayerOption(name: String, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val containerColor by animateColorAsState(
         targetValue = if (isSelected) colors.primary else colors.surfaceVariant,
@@ -140,9 +146,8 @@ private fun PlayerOption(name: String, isSelected: Boolean, onClick: () -> Unit)
     )
     val shape = RoundedCornerShape(16.dp)
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(80.dp)
+        modifier = modifier
+            .height(64.dp)
             .clip(shape)
             .border(width = if (isSelected) 2.dp else 0.dp, color = borderColor, shape = shape)
             .clickable(onClick = onClick),

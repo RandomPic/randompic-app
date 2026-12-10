@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.randompic.android.R
 import com.randompic.android.game.GameViewModel
+import com.randompic.game.voteOptions
 import com.randompic.model.NoScoring
 import com.randompic.model.SessionState
 import kotlinx.coroutines.delay
@@ -109,7 +110,7 @@ fun GameApp(viewModel: GameViewModel) {
             SessionState.IN_ROUND -> RoundScreen(
                 mediaUri = state.currentRoundUri,
                 mediaId = session.currentRound?.mediaItemId.orEmpty(),
-                players = session.players,
+                players = session.voteOptions(),
                 hasVoted = state.hasVoted,
                 secondsRemaining = rememberSecondsRemaining(session.currentRound?.deadlineAtMs),
                 onVoteSubmitted = viewModel::submitVote,

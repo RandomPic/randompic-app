@@ -5,6 +5,7 @@ import com.randompic.diagnostics.DiagnosticLog
 import com.randompic.model.FixedPointScoring
 import com.randompic.model.GameMode
 import com.randompic.model.ImmediateReveal
+import com.randompic.model.MIN_VOTE_CHOICES
 import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.MultiRoundTournament
 import com.randompic.model.NoConstraint
@@ -116,8 +117,10 @@ class GameEngine(
                 state
             } else {
                 // Everyone votes, the photo's owner included (spec §1). A player cannot change a
-                // submitted vote (which would let them re-time a time-weighted answer).
-                if (round.votes.containsKey(event.playerId)) {
+                // submitted vote (which would let them re-time a time-weighted answer), nor name
+                // someone the prompt did not offer.
+                val offered = round.choices.isEmpty() || event.guessedOwnerId in round.choices
+                if (round.votes.containsKey(event.playerId) || !offered) {
                     state
                 } else {
                     diagnostics.record { at -> DiagnosticEvent.VoteSubmitted(at, roundNumber = state.roundNumber) }
@@ -191,6 +194,20 @@ class GameEngine(
         return photos[random.nextInt(photos.size)]
     }
 
+    /**
+     * Spec §1: the vote offers at most [GameMode.voteChoices] names, the owner plus other players
+     * drawn at random, shuffled so that the owner's place gives nothing away. When every player
+     * fits, they are all offered in the lobby's order, and the draw takes no random number.
+     */
+    private fun drawChoices(state: Session, ownerId: String?): List<String> {
+        val ids = state.players.map { it.id }
+        val limit = state.mode.voteChoices.coerceAtLeast(MIN_VOTE_CHOICES)
+        if (ids.size <= limit) return ids
+        val owner = listOfNotNull(ownerId?.takeIf { it in ids })
+        val others = ids.filter { it != ownerId }.shuffled(random).take(limit - owner.size)
+        return (owner + others).shuffled(random)
+    }
+
     private fun startNewRound(state: Session): Session {
         val structure = state.mode.sessionStructure
         if (structure is MultiRoundTournament && state.roundNumber >= structure.totalRounds) {
@@ -203,6 +220,7 @@ class GameEngine(
         }
 
         val nextItem = drawEvenly(available, state.mediaOwners)
+        val choices = drawChoices(state, state.mediaOwners[nextItem])
         val startedAt = now()
         val round = Round(
             mediaItemId = nextItem,
@@ -212,7 +230,8 @@ class GameEngine(
             deadlineAtMs = when (val policy = state.mode.revealPolicy) {
                 ImmediateReveal -> null
                 is TimedReveal -> startedAt + policy.durationMs
-            }
+            },
+            choices = choices
         )
         val next = state.copy(
             state = SessionState.IN_ROUND,
