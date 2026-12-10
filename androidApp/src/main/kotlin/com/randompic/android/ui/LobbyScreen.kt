@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,11 +47,15 @@ import com.randompic.android.R
 import com.randompic.android.ui.theme.ScreenBackground
 import com.randompic.android.ui.theme.SurfaceDisabled
 import com.randompic.model.GameMode
+import com.randompic.model.MIN_PHOTOS_RANGE
+import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.Player
 
 /**
  * The lobby: who has joined and how many photos each one offers. Everyone imports photos here; the
- * host picks the mode and starts the game once [canStart].
+ * host picks the mode, sets the photos each player must bring, and starts the game once [canStart].
+ * The minimum comes with [currentMode] (decision D1); a player still short of it shows their count
+ * in the error color, so the room sees who must import more.
  */
 @Composable
 fun LobbyScreen(
@@ -64,10 +69,14 @@ fun LobbyScreen(
     onStartGameClicked: () -> Unit,
     onModeChanged: (GameMode) -> Unit,
     onBackClicked: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onMinimumPhotosChanged: (Int) -> Unit = {},
+    /** Opens this player's photo filters; null hides the button (no gallery access in this build). */
+    onFiltersClicked: (() -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     var showModes by remember { mutableStateOf(false) }
+    val minimum = (currentMode.importConstraint as? MinimumPhotosConstraint)?.minCount
 
     if (showModes) {
         GameModeDialog(
@@ -108,8 +117,16 @@ fun LobbyScreen(
                 text = stringResource(R.string.waiting_for_players),
                 style = MaterialTheme.typography.bodyLarge,
                 color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 32.dp)
+                modifier = Modifier.padding(bottom = if (minimum == null) 32.dp else 8.dp)
             )
+            if (minimum != null) {
+                MinimumPhotosRow(
+                    minimum = minimum,
+                    isHost = isHost,
+                    onMinimumPhotosChanged = onMinimumPhotosChanged,
+                    modifier = Modifier.padding(bottom = 16.dp)
+                )
+            }
 
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -123,7 +140,8 @@ fun LobbyScreen(
                         visible = isVisible,
                         enter = fadeIn(tween(400)) + slideInVertically(tween(400)) { it / 2 }
                     ) {
-                        PlayerRow(name = player.displayName, importedCount = manifestSizes[player.id] ?: 0)
+                        val count = manifestSizes[player.id] ?: 0
+                        PlayerRow(name = player.displayName, importedCount = count, isShort = minimum != null && count < minimum)
                     }
                 }
             }
@@ -141,7 +159,13 @@ fun LobbyScreen(
                 )
             }
 
-            Spacer(Modifier.height(16.dp))
+            if (onFiltersClicked != null) {
+                TextButton(onClick = onFiltersClicked, modifier = Modifier.testTag(TestTags.FILTERS_BUTTON)) {
+                    Text(stringResource(R.string.filters_button), color = colors.secondary)
+                }
+            } else {
+                Spacer(Modifier.height(16.dp))
+            }
 
             if (isHost) {
                 Button(
@@ -169,8 +193,43 @@ fun LobbyScreen(
     }
 }
 
+/** How far each tap on − or + moves the host's minimum, within [MIN_PHOTOS_RANGE]. */
+private const val MINIMUM_STEP = 10
+
 @Composable
-private fun PlayerRow(name: String, importedCount: Int) {
+private fun MinimumPhotosRow(
+    minimum: Int,
+    isHost: Boolean,
+    onMinimumPhotosChanged: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = MaterialTheme.colorScheme
+    val label = stringResource(R.string.minimum_photos, minimum)
+    if (!isHost) {
+        Text(text = label, style = MaterialTheme.typography.titleMedium, color = colors.onBackground, modifier = modifier)
+        return
+    }
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        TextButton(
+            onClick = { onMinimumPhotosChanged((minimum - MINIMUM_STEP).coerceAtLeast(MIN_PHOTOS_RANGE.first)) },
+            enabled = minimum > MIN_PHOTOS_RANGE.first,
+            modifier = Modifier.testTag(TestTags.FEWER_PHOTOS)
+        ) {
+            Text("−", style = MaterialTheme.typography.headlineSmall)
+        }
+        Text(text = label, style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
+        TextButton(
+            onClick = { onMinimumPhotosChanged((minimum + MINIMUM_STEP).coerceAtMost(MIN_PHOTOS_RANGE.last)) },
+            enabled = minimum < MIN_PHOTOS_RANGE.last,
+            modifier = Modifier.testTag(TestTags.MORE_PHOTOS)
+        ) {
+            Text("+", style = MaterialTheme.typography.headlineSmall)
+        }
+    }
+}
+
+@Composable
+private fun PlayerRow(name: String, importedCount: Int, isShort: Boolean) {
     val colors = MaterialTheme.colorScheme
     Card(
         modifier = Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(16.dp)),
@@ -185,7 +244,7 @@ private fun PlayerRow(name: String, importedCount: Int) {
             Text(
                 text = pluralStringResource(R.plurals.photos_imported, importedCount, importedCount),
                 style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant
+                color = if (isShort) colors.error else colors.onSurfaceVariant
             )
         }
     }

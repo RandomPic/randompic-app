@@ -38,4 +38,24 @@ object GalleryPermissions {
     fun access(context: Context): MediaAccess = access {
         context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
     }
+
+    /**
+     * True when the build declares the gallery permission of this Android version. A build made
+     * without it (in case Google Play refuses READ_MEDIA_IMAGES) imports with the picker alone.
+     */
+    fun declared(requested: Collection<String>, sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
+        toRequest(sdkInt).first() in requested
+
+    fun declared(context: Context): Boolean {
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getPackageInfo(
+                context.packageName,
+                PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong())
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+        }
+        return declared(info.requestedPermissions?.toList().orEmpty())
+    }
 }

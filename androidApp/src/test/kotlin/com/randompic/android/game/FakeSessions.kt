@@ -1,10 +1,11 @@
 package com.randompic.android.game
 
+import com.randompic.game.GameModePresets
 import com.randompic.model.GameMode
 import com.randompic.model.Player
 import com.randompic.model.Session
 import com.randompic.model.SessionState
-import com.randompic.game.GameModePresets
+import com.randompic.model.sanitizeDisplayName
 import com.randompic.session.ClientSession
 import com.randompic.session.ClientSessionState
 import com.randompic.session.HostSession
@@ -35,6 +36,7 @@ class FakeHostSession(val player: LocalPlayer) : HostSession {
     override fun rejectConnection(endpointId: String) { calls += "reject $endpointId" }
     override fun addLocalMedia(media: Map<String, String>) { calls += "media $media" }
     override fun changeMode(mode: GameMode) { calls += "mode ${mode.name}" }
+    override fun changeMinimumPhotos(minCount: Int) { calls += "minimum $minCount" }
     override fun canStart() = startable
     override fun startGame() { calls += "startGame" }
     override fun submitVote(guessedOwnerId: String) { calls += "vote $guessedOwnerId" }
@@ -72,7 +74,8 @@ class FakeSessionFactory : SessionFactory {
 
 class InMemoryPlayerStore(override val playerId: String = "me", name: String = "Me") : LocalPlayerStore {
     override var displayName: String = name
-        set(value) { normalizeDisplayName(value)?.let { field = it } }
+        set(value) { sanitizeDisplayName(value)?.let { field = it } }
+    override var importFilters: com.randompic.media.ImportFilters = com.randompic.media.ImportFilters()
 }
 
 /**

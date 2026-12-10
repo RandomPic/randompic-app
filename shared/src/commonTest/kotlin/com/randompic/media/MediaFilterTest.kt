@@ -34,6 +34,13 @@ class MediaFilterTest {
     }
 
     @Test
+    fun includedAlbumsKeepOnlyTheirPhotos() {
+        assertTrue(IncludedAlbumsFilter(setOf("Camera")).accepts(photo.copy(album = "Camera"), null))
+        assertFalse(IncludedAlbumsFilter(setOf("Camera")).accepts(photo.copy(album = "Moi"), null))
+        assertFalse(IncludedAlbumsFilter(setOf("Camera")).accepts(photo, null), "no album, not chosen")
+    }
+
+    @Test
     fun onlyTheCategoriesFilterNeedsTheClassifier() {
         assertFalse(PeriodFilter().needsAnalysis)
         assertFalse(ScreenshotFilter.needsAnalysis)

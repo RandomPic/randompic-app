@@ -2,9 +2,11 @@ package com.randompic.game
 
 import com.randompic.diagnostics.DiagnosticEvent
 import com.randompic.diagnostics.DiagnosticLog
+import com.randompic.diagnostics.SkipReason
 import com.randompic.model.FixedPointScoring
 import com.randompic.model.GameMode
 import com.randompic.model.ImmediateReveal
+import com.randompic.model.MIN_PHOTOS_RANGE
 import com.randompic.model.MIN_VOTE_CHOICES
 import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.MultiRoundTournament
@@ -24,6 +26,9 @@ sealed class GameEvent {
     data class PlayerLeft(val playerId: String) : GameEvent()
     data class ManifestReceived(val playerId: String, val mediaIds: List<String>) : GameEvent()
     data class ModeChanged(val mode: GameMode) : GameEvent()
+
+    /** The host's minimum of photos per player, brought within [MIN_PHOTOS_RANGE] (decision D1). */
+    data class MinimumPhotosChanged(val minCount: Int) : GameEvent()
     data object StartSession : GameEvent()
     data object NextRound : GameEvent()
     data object ReturnToLobby : GameEvent()
@@ -39,6 +44,12 @@ sealed class GameEvent {
 
     /** Round timer elapsed; force the reveal so a silent or dropped player cannot stall the game. */
     data object TimeExpired : GameEvent()
+
+    /**
+     * The photo [mediaId] cannot reach the host in time (spec §8): its round, if it is the current
+     * one, is skipped rather than shown without a photo or left waiting.
+     */
+    data class MediaUnavailable(val mediaId: String) : GameEvent()
 }
 
 /** The most photos one player can bring: the top of the host's minimum range (decision D1). */
@@ -74,13 +85,16 @@ class GameEngine(
     }
 
     /** True when [GameEvent.StartSession] would actually start the game, for UI enablement. */
-    fun canStart(state: Session): Boolean {
-        if (state.pickPool.isEmpty()) return false
-        return when (val constraint = state.mode.importConstraint) {
-            NoConstraint -> true
-            is MinimumPhotosConstraint ->
-                state.players.all { (state.manifestSizes[it.id] ?: 0) >= constraint.minCount }
-        }
+    fun canStart(state: Session): Boolean = state.pickPool.isNotEmpty() && playersShortOfPhotos(state).isEmpty()
+
+    /**
+     * The players who must import more before the game can start (spec §4 and §8), in lobby order:
+     * those under the mode's minimum, or everyone while nobody has imported a photo.
+     */
+    fun playersShortOfPhotos(state: Session): List<Player> = when (val constraint = state.mode.importConstraint) {
+        NoConstraint -> if (state.pickPool.isEmpty()) state.players else emptyList()
+        is MinimumPhotosConstraint ->
+            state.players.filter { (state.manifestSizes[it.id] ?: 0) < constraint.minCount }
     }
 
     private fun handleLobbyEvent(state: Session, event: GameEvent): Session = when (event) {
@@ -115,11 +129,23 @@ class GameEngine(
             )
         }
 
-        is GameEvent.ModeChanged -> state.copy(mode = event.mode)
+        is GameEvent.ModeChanged -> state.copy(mode = keepingTheHostsMinimum(state.mode, event.mode))
+
+        is GameEvent.MinimumPhotosChanged -> state.copy(
+            mode = state.mode.copy(
+                importConstraint = MinimumPhotosConstraint(event.minCount.coerceIn(MIN_PHOTOS_RANGE))
+            )
+        )
 
         GameEvent.StartSession -> if (canStart(state)) startNewRound(state) else state
 
         else -> state
+    }
+
+    /** A minimum the host chose survives a change of mode; a mode without one stays without. */
+    private fun keepingTheHostsMinimum(current: GameMode, next: GameMode): GameMode {
+        val chosen = current.importConstraint as? MinimumPhotosConstraint ?: return next
+        return if (next.importConstraint is MinimumPhotosConstraint) next.copy(importConstraint = chosen) else next
     }
 
     private fun handleInRoundEvent(state: Session, event: GameEvent): Session = when (event) {
@@ -147,6 +173,13 @@ class GameEngine(
 
         GameEvent.TimeExpired -> transitionToReveal(state)
 
+        is GameEvent.MediaUnavailable ->
+            if (state.currentRound?.mediaItemId == event.mediaId) {
+                skipRound(state, SkipReason.PHOTO_NEVER_ARRIVED)
+            } else {
+                state
+            }
+
         else -> state
     }
 
@@ -165,18 +198,37 @@ class GameEngine(
         if (state.players.none { it.id == playerId }) return state
 
         val remaining = state.players.filter { it.id != playerId }
+        // Their photos that were never shown leave the draw (audit B4, spec §3): nobody could send
+        // them any more. Played ones keep their owner, for the reveal on screen.
+        val unplayed = state.mediaOwners
+            .filter { (mediaId, ownerId) -> ownerId == playerId && mediaId !in state.playedItemIds }
+            .keys
         val withoutPlayer = state.copy(
             players = remaining,
+            pickPool = state.pickPool - unplayed,
+            mediaOwners = state.mediaOwners - unplayed,
+            manifestSizes = state.manifestSizes - playerId,
             // Their vote leaves with them so the remaining-vote count stays consistent.
             currentRound = state.currentRound?.let { it.copy(votes = it.votes - playerId) }
         )
+        if (withoutPlayer.state != SessionState.IN_ROUND) return withoutPlayer
+
+        // Their photo was on screen: it may never arrive, and the round would only end on its
+        // timer. The round is skipped instead, and the next photo takes its number.
+        val roundOwner = withoutPlayer.currentRound?.let { withoutPlayer.mediaOwners[it.mediaItemId] }
+        if (roundOwner == playerId) return skipRound(withoutPlayer, SkipReason.OWNER_LEFT)
 
         // Losing the last voter must not leave the round hanging forever.
-        return if (withoutPlayer.state == SessionState.IN_ROUND && allVotesIn(withoutPlayer)) {
-            transitionToReveal(withoutPlayer)
-        } else {
-            withoutPlayer
-        }
+        return if (allVotesIn(withoutPlayer)) transitionToReveal(withoutPlayer) else withoutPlayer
+    }
+
+    /**
+     * Gives up the current round before its vote and draws the next photo, which takes the skipped
+     * round's number. The skipped photo stays played, and the diagnostics say so (spec §8).
+     */
+    private fun skipRound(state: Session, reason: SkipReason): Session {
+        diagnostics.record { at -> DiagnosticEvent.RoundSkipped(at, roundNumber = state.roundNumber, reason = reason) }
+        return startNewRound(state.copy(roundNumber = state.roundNumber - 1))
     }
 
     /** Every player has voted, the photo's owner included. */

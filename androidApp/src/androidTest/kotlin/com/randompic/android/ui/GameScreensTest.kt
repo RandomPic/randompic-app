@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -16,6 +17,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.randompic.android.ui.theme.RandomPicTheme
 import com.randompic.game.GameModePresets
 import com.randompic.model.GameMode
+import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.Player
 import com.randompic.transport.DiscoveredEndpoint
 import com.randompic.transport.PendingConnection
@@ -38,10 +40,15 @@ class GameScreensTest {
 
     private fun show(content: @Composable () -> Unit) = compose.setContent { RandomPicTheme(content) }
 
-    private fun start(discovering: Boolean = false, connecting: Boolean = false, endpoints: List<DiscoveredEndpoint> = emptyList()) =
+    private fun start(
+        discovering: Boolean = false,
+        connecting: Boolean = false,
+        endpoints: List<DiscoveredEndpoint> = emptyList(),
+        displayName: String = "Alice"
+    ) =
         show {
             StartScreen(
-                displayName = "Alice",
+                displayName = displayName,
                 discovering = discovering,
                 connecting = connecting,
                 endpoints = endpoints,
@@ -60,6 +67,16 @@ class GameScreensTest {
         compose.onNodeWithText("HOST GAME").performClick()
         compose.onNodeWithText("JOIN GAME").performClick()
         assertEquals(listOf("name Bob", "host", "join"), taps)
+    }
+
+    @Test
+    fun withoutANameTheStartScreenAsksForOneBeforeAnyGame() {
+        start(displayName = "")
+        compose.onNodeWithText("Choose the name the other players will see").assertIsDisplayed()
+        compose.onNodeWithText("HOST GAME").assertIsNotEnabled()
+        compose.onNodeWithText("JOIN GAME").assertIsNotEnabled()
+        compose.onNodeWithText("HOST GAME").performClick()
+        assertEquals(emptyList(), taps)
     }
 
     @Test
@@ -87,6 +104,15 @@ class GameScreensTest {
         assertEquals(listOf("accept"), taps)
     }
 
+    @Test
+    fun theGalleryIsExplainedBeforeAnyRequestAndThePickerStaysAnOption() {
+        show { GalleryExplanationDialog(onAllow = { taps += "allow" }, onPickInstead = { taps += "pick" }, onDismiss = {}) }
+        compose.onNodeWithText("Bring your photos").assertIsDisplayed()
+        compose.onNodeWithText("Pick photos myself").performClick()
+        compose.onNodeWithText("Allow access").performClick()
+        assertEquals(listOf("pick", "allow"), taps)
+    }
+
     private fun lobby(isHost: Boolean, canStart: Boolean, mode: GameMode = GameModePresets.Competitive) = show {
         LobbyScreen(
             players = listOf(alice, bob),
@@ -98,8 +124,35 @@ class GameScreensTest {
             onImportClicked = { taps += "import" },
             onStartGameClicked = { taps += "start" },
             onModeChanged = { taps += "mode ${it.name}" },
-            onBackClicked = { taps += "leave" }
+            onBackClicked = { taps += "leave" },
+            onMinimumPhotosChanged = { taps += "minimum $it" }
         )
+    }
+
+    private fun withMinimum(minCount: Int) =
+        GameModePresets.Competitive.copy(importConstraint = MinimumPhotosConstraint(minCount))
+
+    @Test
+    fun theHostMovesTheMinimumByTensWithinTwentyAndAHundred() {
+        lobby(isHost = true, canStart = false, mode = withMinimum(50))
+        compose.onNodeWithText("At least 50 photos each").assertIsDisplayed()
+        compose.onNodeWithTag(TestTags.MORE_PHOTOS).performClick()
+        compose.onNodeWithTag(TestTags.FEWER_PHOTOS).performClick()
+        assertEquals(listOf("minimum 60", "minimum 40"), taps)
+    }
+
+    @Test
+    fun theMinimumStopsAtItsBounds() {
+        lobby(isHost = true, canStart = false, mode = withMinimum(100))
+        compose.onNodeWithTag(TestTags.MORE_PHOTOS).assertIsNotEnabled()
+        compose.onNodeWithTag(TestTags.FEWER_PHOTOS).assertIsEnabled()
+    }
+
+    @Test
+    fun aGuestSeesTheMinimumButCannotChangeIt() {
+        lobby(isHost = false, canStart = false, mode = withMinimum(30))
+        compose.onNodeWithText("At least 30 photos each").assertIsDisplayed()
+        assertEquals(0, compose.onAllNodesWithTag(TestTags.MORE_PHOTOS).fetchSemanticsNodes().size)
     }
 
     @Test

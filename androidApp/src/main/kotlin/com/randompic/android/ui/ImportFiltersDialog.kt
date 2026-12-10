@@ -1,0 +1,156 @@
+package com.randompic.android.ui
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import com.randompic.android.R
+import com.randompic.media.AlbumChoice
+import com.randompic.media.AlbumSummary
+import com.randompic.media.ImportFilters
+import com.randompic.media.ImportPeriod
+
+/**
+ * The player's free filters, set in the lobby before the game (decision D1, issue #35). Each change
+ * applies at once; the folders come from this phone's gallery and are shown only here.
+ */
+@Composable
+fun ImportFiltersDialog(
+    filters: ImportFilters,
+    albums: List<AlbumSummary>,
+    onFiltersChanged: (ImportFilters) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Dialog(onDismissRequest = onDismiss) {
+        Card(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)
+        ) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(stringResource(R.string.filters_title), style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+                Text(stringResource(R.string.filters_explanation), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+
+                Choice(
+                    label = stringResource(R.string.filters_screenshots),
+                    onClick = { onFiltersChanged(filters.copy(excludeScreenshots = !filters.excludeScreenshots)) },
+                    modifier = Modifier.testTag(TestTags.SCREENSHOTS_SWITCH)
+                ) {
+                    Switch(checked = filters.excludeScreenshots, onCheckedChange = null)
+                }
+
+                Heading(R.string.filters_period)
+                ImportPeriod.entries.forEach { period ->
+                    Choice(stringResource(periodLabel(period)), onClick = { onFiltersChanged(filters.copy(period = period)) }) {
+                        RadioButton(selected = filters.period == period, onClick = null)
+                    }
+                }
+
+                Heading(R.string.filters_folders)
+                AlbumChoice.entries.forEach { choice ->
+                    Choice(stringResource(albumChoiceLabel(choice)), onClick = { onFiltersChanged(filters.copy(albumChoice = choice)) }) {
+                        RadioButton(selected = filters.albumChoice == choice, onClick = null)
+                    }
+                }
+                if (filters.albumChoice != AlbumChoice.ALL) {
+                    AlbumList(filters, albums, onFiltersChanged)
+                }
+
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                    Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = colors.primary)) {
+                        Text(stringResource(R.string.done))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlbumList(filters: ImportFilters, albums: List<AlbumSummary>, onFiltersChanged: (ImportFilters) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    if (albums.isEmpty()) {
+        Text(stringResource(R.string.filters_no_folders), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        return
+    }
+    if (filters.albumChoice == AlbumChoice.ONLY && filters.chosenAlbums.none { chosen -> albums.any { it.name == chosen } }) {
+        Text(stringResource(R.string.filters_choose_a_folder), style = MaterialTheme.typography.bodyMedium, color = colors.error)
+    }
+    albums.forEach { album ->
+        Choice("${album.name} (${album.photoCount})", onClick = { onFiltersChanged(filters.togglingAlbum(album.name)) }) {
+            Checkbox(checked = album.name in filters.chosenAlbums, onCheckedChange = null)
+        }
+    }
+}
+
+/** [name] chosen if it was not, left out if it was. */
+internal fun ImportFilters.togglingAlbum(name: String): ImportFilters =
+    copy(chosenAlbums = if (name in chosenAlbums) chosenAlbums - name else chosenAlbums + name)
+
+@StringRes
+internal fun periodLabel(period: ImportPeriod): Int = when (period) {
+    ImportPeriod.ANY_TIME -> R.string.period_any_time
+    ImportPeriod.LAST_MONTH -> R.string.period_last_month
+    ImportPeriod.LAST_YEAR -> R.string.period_last_year
+    ImportPeriod.LAST_3_YEARS -> R.string.period_last_3_years
+}
+
+@StringRes
+internal fun albumChoiceLabel(choice: AlbumChoice): Int = when (choice) {
+    AlbumChoice.ALL -> R.string.folders_all
+    AlbumChoice.ONLY -> R.string.folders_only
+    AlbumChoice.EXCEPT -> R.string.folders_except
+}
+
+@Composable
+private fun Heading(@StringRes text: Int) {
+    Text(
+        text = stringResource(text),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(top = 8.dp)
+    )
+}
+
+/** A whole row that toggles: the control in front only shows the state. */
+@Composable
+private fun Choice(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, control: @Composable () -> Unit) {
+    Row(
+        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        control()
+        Spacer(Modifier.width(12.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+    }
+}

@@ -1,5 +1,7 @@
 package com.randompic.android.transport
 
+import com.randompic.game.GameModePresets
+import com.randompic.model.NoConstraint
 import com.randompic.model.SessionState
 import com.randompic.session.ClientPhase
 import com.randompic.session.ClientSessionController
@@ -48,7 +50,14 @@ class NearbyPartySimulationTest {
     @Test
     fun aHostAndAGuestPlayEveryRoundOverNearby() = runTest(UnconfinedTestDispatcher()) {
         val clock = { testScheduler.currentTime }
-        val host = HostSessionController(transport("host", backgroundScope), backgroundScope, LocalPlayer("alice", "Alice"), clock)
+        // No minimum of photos (decision D1 asks 50 per player): one photo each is enough here.
+        val host = HostSessionController(
+            transport("host", backgroundScope),
+            backgroundScope,
+            LocalPlayer("alice", "Alice"),
+            clock,
+            mode = GameModePresets.Competitive.copy(importConstraint = NoConstraint)
+        )
         val guest = ClientSessionController(transport("guest", backgroundScope), backgroundScope, LocalPlayer("bob", "Bob"), clock)
         val photos = mapOf("h1" to ByteArray(30_000) { 1 }, "g1" to ByteArray(20_000) { 2 })
 

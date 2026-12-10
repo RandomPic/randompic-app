@@ -3,6 +3,7 @@
 package com.randompic.session
 
 import com.randompic.game.GameModePresets
+import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.Session
 import com.randompic.model.SessionState
 import com.randompic.protocol.NetMessage
@@ -51,6 +52,18 @@ class ClientSessionControllerTest {
 
         party.hostTransport.stopAdvertising()
         assertEquals(emptyList(), bob.state.discoveredEndpoints)
+    }
+
+    @Test
+    fun aHostileHostNameIsCleanedBeforeTheListShowsIt() = runTest {
+        val party = party()
+        val bob = party.newGuest("p-bob")
+        party.hostTransport.stopAdvertising()
+        party.network.newDevice().startAdvertising("\u202EMallory\u0007" + "!".repeat(1_000))
+
+        bob.controller.startDiscovery()
+
+        assertEquals(listOf("Mallory" + "!".repeat(17)), bob.state.discoveredEndpoints.map { it.endpointName })
     }
 
     @Test
@@ -212,6 +225,18 @@ class ClientSessionControllerTest {
         advanceUntilIdle()
 
         assertEquals(GameModePresets.Casual, bob.state.session?.mode)
+    }
+
+    @Test
+    fun theHostsMinimumOfPhotosReachesTheGuestInTheLobby() = runTest {
+        val party = party()
+        val bob = party.joinedGuest("p-bob")
+        party.host.changeMode(GameModePresets.Champion)
+
+        party.host.changeMinimumPhotos(35)
+        advanceUntilIdle()
+
+        assertEquals(MinimumPhotosConstraint(35), bob.state.session?.mode?.importConstraint)
     }
 
     @Test
@@ -516,7 +541,7 @@ class ClientSessionControllerTest {
     }
 
     @Test
-    fun ownerLostDuringTheirPhotoTransferLeavesTheRoundToTheTimer() = runTest {
+    fun ownerLostDuringTheirPhotoTransferSkipsTheRound() = runTest {
         val party = party()
         val bob = party.joinedGuest("p-bob")
         val carol = party.joinedGuest("p-carol")
@@ -529,10 +554,9 @@ class ClientSessionControllerTest {
         assertEquals(ClientPhase.ENDED, bob.state.phase)
         assertEquals(ClientError.HostLost, bob.state.error)
         assertNull(carol.state.currentRoundUri, "the photo never arrived")
-
-        advanceTimeBy(photoTimeoutMs + 1)
-        advanceUntilIdle()
-        assertEquals(SessionState.REVEAL, carol.state.session?.state)
+        // Bob's photo was the only one: the round is skipped and the game is over, at once.
+        assertEquals(SessionState.ENDED, carol.state.session?.state)
+        assertEquals(0, carol.state.session?.roundNumber)
     }
 
     /**

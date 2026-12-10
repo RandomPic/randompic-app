@@ -5,6 +5,7 @@
     <!-- Start -->
     <string name="app_tagline">Discover who took that photo!</string>
     <string name="your_name">Your name</string>
+    <string name="choose_name_first">Choose the name the other players will see</string>
     <string name="host_game">HOST GAME</string>
     <string name="join_game">JOIN GAME</string>
     <string name="looking_for_games">Looking for nearby games…</string>
@@ -15,6 +16,7 @@
     <string name="permissions_denied">Permissions were denied. RandomPic needs Bluetooth and Wi-Fi access to find nearby players — enable them in system settings to play.</string>
     <string name="error_not_enough_players">Need at least 2 players to start a game.</string>
     <string name="error_not_enough_photos">Not enough photos imported to start this mode.</string>
+    <string name="error_players_short_of_photos">Not enough photos to start: %1$s must import more.</string>
     <string name="error_connection_declined">Connection was declined.</string>
     <string name="error_host_lost">Lost connection to the host.</string>
     <string name="error_host_ended">The host ended the session.</string>
@@ -23,6 +25,7 @@
     <string name="error_connection">The connection failed. Try again.</string>
     <string name="error_send">A message could not be sent.</string>
     <string name="error_photo_transfer">A photo could not be transferred.</string>
+    <string name="error_gallery_short">Not enough photos found in your gallery. Share more, or pick the rest yourself.</string>
     <string name="error_session_lost">The game stopped while the app was in the background. Host or join a game again.</string>
 
     <!-- Connection confirmation -->
@@ -37,6 +40,26 @@
     <string name="import_photos">IMPORT PHOTOS</string>
     <string name="start_game">START GAME</string>
     <string name="host_configuring">Host is configuring the game…</string>
+    <string name="gallery_title">Bring your photos</string>
+    <string name="gallery_explanation">RandomPic draws photos from your gallery at random, so nobody, not even you, knows which ones will come up. They are only sent to the phones in this game. You can share all your photos, or only some.</string>
+    <string name="gallery_allow">Allow access</string>
+    <string name="gallery_pick_instead">Pick photos myself</string>
+    <string name="filters_button">Photo filters</string>
+    <string name="filters_title">Photo filters</string>
+    <string name="filters_explanation">Your photos are drawn at random among those these filters keep. Your folders stay on this phone.</string>
+    <string name="filters_screenshots">Leave out screenshots</string>
+    <string name="filters_period">Taken</string>
+    <string name="period_any_time">At any time</string>
+    <string name="period_last_month">In the last month</string>
+    <string name="period_last_year">In the last year</string>
+    <string name="period_last_3_years">In the last 3 years</string>
+    <string name="filters_folders">Folders</string>
+    <string name="folders_all">All folders</string>
+    <string name="folders_only">Only these folders</string>
+    <string name="folders_except">All folders but these</string>
+    <string name="filters_no_folders">Allow access to your gallery to choose folders.</string>
+    <string name="filters_choose_a_folder">Choose at least one folder.</string>
+    <string name="minimum_photos">At least %1$d photos each</string>
     <string name="game_mode">Game Mode</string>
     <string name="mode_button">Mode: %1$s</string>
     <string name="done">Done</string>

@@ -1,5 +1,8 @@
 package com.randompic.game
 
+import com.randompic.model.DEFAULT_MIN_PHOTOS
+import com.randompic.model.MIN_PHOTOS_RANGE
+import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.TimeWeightedScoring
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,6 +26,16 @@ class GameModePresetsTest {
         assertFalse(GameModePresets.Speed in GameModePresets.beta)
         assertTrue(GameModePresets.Speed in GameModePresets.all)
         assertIs<TimeWeightedScoring>(GameModePresets.Speed.scoringStrategy)
+    }
+
+    @Test
+    fun everyPresetAsksForFiftyPhotosPerPlayer() {
+        // Decision D1: 50 photos per player by default, in every mode; the host can change it.
+        GameModePresets.all.forEach {
+            assertEquals(MinimumPhotosConstraint(DEFAULT_MIN_PHOTOS), it.importConstraint, it.name)
+        }
+        assertEquals(50, DEFAULT_MIN_PHOTOS)
+        assertEquals(20..100, MIN_PHOTOS_RANGE)
     }
 
     @Test

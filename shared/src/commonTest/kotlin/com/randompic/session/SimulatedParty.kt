@@ -3,6 +3,7 @@
 package com.randompic.session
 
 import com.randompic.game.GameModePresets
+import com.randompic.game.withoutMinimum
 import com.randompic.model.GameMode
 import com.randompic.transport.fake.FakeNetwork
 import com.randompic.transport.fake.FakeTransport
@@ -32,7 +33,7 @@ class SimulatedParty(
     private val scope: TestScope,
     seed: Long = 5,
     val hostPlayer: LocalPlayer = LocalPlayer("host-alice", "Alice"),
-    mode: GameMode = GameModePresets.Competitive,
+    mode: GameMode = GameModePresets.Competitive.withoutMinimum(),
     linkConditions: LinkConditions = LinkConditions()
 ) {
     private val seeds = Random(seed)

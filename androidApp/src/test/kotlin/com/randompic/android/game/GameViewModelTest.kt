@@ -71,6 +71,26 @@ class GameViewModelTest {
     }
 
     @Test
+    fun noGameIsHostedOrSearchedBeforeThePlayerHasAName() {
+        val factory = viewModelFactory { initializer { GameViewModel(InMemoryPlayerStore(name = ""), sessions, preparer) } }
+        val firstLaunch = ViewModelProvider.create(ViewModelStore(), factory)[GameViewModel::class]
+
+        firstLaunch.hostGame()
+        firstLaunch.findGames()
+
+        assertEquals("", firstLaunch.uiState.value.displayName)
+        assertTrue(sessions.hosts.isEmpty() && sessions.guests.isEmpty())
+        assertEquals(Role.NONE, firstLaunch.uiState.value.role)
+    }
+
+    @Test
+    fun aTypedNameIsCleanedBeforeItIsStored() {
+        viewModel.setDisplayName("\u202EAl\u0000ice" + "e".repeat(100))
+
+        assertEquals("Alice" + "e".repeat(19), ui.displayName)
+    }
+
+    @Test
     fun hostingStartsAHostSessionUnderThePlayersName() {
         viewModel.setDisplayName("Alice")
         viewModel.hostGame()
@@ -99,13 +119,14 @@ class GameViewModelTest {
     fun theHostsActionsGoToTheHostSession() {
         viewModel.hostGame()
         viewModel.changeMode(GameModePresets.Champion)
+        viewModel.changeMinimumPhotos(30)
         viewModel.startGame()
         viewModel.submitVote("bob")
         viewModel.nextRound()
         viewModel.returnToLobby()
 
         assertEquals(
-            listOf("start", "mode Champion", "startGame", "vote bob", "nextRound", "returnToLobby"),
+            listOf("start", "mode Champion", "minimum 30", "startGame", "vote bob", "nextRound", "returnToLobby"),
             host().calls
         )
     }
@@ -283,7 +304,7 @@ class GameViewModelTest {
         assertEquals(Role.NONE, ui.role)
         assertNull(ui.session)
         // The closed session no longer drives the screens.
-        host().state.update { it.copy(error = HostError.NotEnoughPhotos) }
+        host().state.update { it.copy(error = HostError.NotEnoughPhotos(listOf("Bob"))) }
         assertNull(ui.error)
     }
 

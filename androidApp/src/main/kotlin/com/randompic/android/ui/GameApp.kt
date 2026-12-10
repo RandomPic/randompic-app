@@ -20,10 +20,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.randompic.android.R
 import com.randompic.android.game.GameViewModel
+import com.randompic.android.media.GalleryPermissions
 import com.randompic.game.voteOptions
 import com.randompic.model.NoScoring
 import com.randompic.model.SessionState
@@ -39,14 +41,22 @@ fun GameApp(viewModel: GameViewModel) {
     var permissionsDenied by remember { mutableStateOf(false) }
     val withNearbyPermissions = rememberNearbyPermissionGate(onDenied = { permissionsDenied = true })
 
-    // Provisional M0 import: the system photo picker (decision D1 brings the real import in M1).
+    // The system picker: the fallback of decision D1 when the gallery is not shared.
     val pickPhotos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
         viewModel.importPhotos(uris.map { it.toString() })
     }
+    val importPhotos = rememberGalleryImport(
+        onGallery = viewModel::importFromGallery,
+        onPicker = { pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    )
+    // The filters sort the gallery's photos: a build without gallery access has nothing to filter.
+    val context = LocalContext.current
+    val galleryDeclared = remember(context) { GalleryPermissions.declared(context) }
+    var showFilters by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.error) {
         state.error?.let {
-            snackbar.showSnackbar(resources.getString(errorMessage(it)))
+            snackbar.showSnackbar(errorText(it) { id, args -> resources.getString(id, *args) })
             viewModel.dismissError()
         }
     }
@@ -69,6 +79,14 @@ fun GameApp(viewModel: GameViewModel) {
         // Screens draw edge to edge and keep clear of the system bars themselves.
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
+        if (showFilters) {
+            ImportFiltersDialog(
+                filters = state.importFilters,
+                albums = state.galleryAlbums,
+                onFiltersChanged = viewModel::changeImportFilters,
+                onDismiss = { showFilters = false }
+            )
+        }
         state.pendingConnection?.let { pending ->
             ConnectionConfirmDialog(pending, viewModel::acceptConnection, viewModel::rejectConnection)
         }
@@ -88,7 +106,9 @@ fun GameApp(viewModel: GameViewModel) {
                 onEndpointSelected = viewModel::joinGame,
                 modifier = modifier,
                 // Debug builds only; empty in release. Needs no radio, so no permission.
-                extraActions = { SimulatedGameEntry(onStart = viewModel::hostSimulatedGame) }
+                extraActions = {
+                    SimulatedGameEntry(enabled = state.displayName.isNotEmpty(), onStart = viewModel::hostSimulatedGame)
+                }
             )
 
             SessionState.LOBBY -> LobbyScreen(
@@ -98,13 +118,20 @@ fun GameApp(viewModel: GameViewModel) {
                 currentMode = session.mode,
                 modes = viewModel.availableModes,
                 canStart = state.canStart,
-                onImportClicked = {
-                    pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                },
+                onImportClicked = importPhotos,
                 onStartGameClicked = viewModel::startGame,
                 onModeChanged = viewModel::changeMode,
                 onBackClicked = viewModel::leaveSession,
-                modifier = modifier
+                modifier = modifier,
+                onMinimumPhotosChanged = viewModel::changeMinimumPhotos,
+                onFiltersClicked = if (galleryDeclared) {
+                    {
+                        gallerySource(context)?.let(viewModel::loadGalleryAlbums)
+                        showFilters = true
+                    }
+                } else {
+                    null
+                }
             )
 
             SessionState.IN_ROUND -> RoundScreen(

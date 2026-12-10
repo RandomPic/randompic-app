@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.randompic.game.GameModePresets
+import com.randompic.model.NoConstraint
 import com.randompic.model.SessionState
 import com.randompic.session.ClientSession
 import com.randompic.session.ClientSessionController
@@ -44,10 +46,13 @@ class GameViewModelPartyTest {
         Dispatchers.resetMain()
     }
 
-    /** The app's sessions on one fake phone. */
+    /**
+     * The app's sessions on one fake phone. The game asks for no minimum of photos (decision D1
+     * asks 50 per player): one photo each is enough to play it through the screens.
+     */
     private class FakeNetworkSessions(private val device: FakeTransport, private val clock: () -> Long) : SessionFactory {
         override fun host(player: LocalPlayer, scope: CoroutineScope): HostSession =
-            HostSessionController(device, scope, player, clock)
+            HostSessionController(device, scope, player, clock, mode = GameModePresets.Competitive.copy(importConstraint = NoConstraint))
 
         override fun guest(player: LocalPlayer, scope: CoroutineScope): ClientSession =
             ClientSessionController(device, scope, player, clock)

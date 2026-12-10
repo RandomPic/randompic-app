@@ -1,5 +1,7 @@
 package com.randompic.android.simulation
 
+import com.randompic.game.GameModePresets
+import com.randompic.model.NoConstraint
 import com.randompic.model.SessionState
 import com.randompic.session.DEFAULT_REVEAL_HOLD_MS
 import com.randompic.session.HostSession
@@ -168,6 +170,19 @@ class FakeNetworkGamesTest {
         host.close()
         settle()
         assertTrue(files.stored.keys.none { it.startsWith("file:///cache/") }, "received photos deleted")
+    }
+
+    @Test
+    fun aSimulatedGameAsksForNoMinimumOfPhotosInAnyMode() = runTest {
+        val host = hostWithAllJoined(2)
+        host.changeMode(GameModePresets.Champion)
+        host.changeMinimumPhotos(100)
+        settle(100)
+
+        val mode = host.state.value.session.mode
+        assertEquals("Champion", mode.name)
+        assertEquals(NoConstraint, mode.importConstraint)
+        assertTrue(host.canStart(), "the simulated players' photos are enough")
     }
 
     @Test
