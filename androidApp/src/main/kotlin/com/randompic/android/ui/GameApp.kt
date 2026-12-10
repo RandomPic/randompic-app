@@ -85,7 +85,9 @@ fun GameApp(viewModel: GameViewModel) {
                 onJoinClicked = { withNearbyPermissions(viewModel::findGames) },
                 onCancelJoinClicked = viewModel::cancelDiscovery,
                 onEndpointSelected = viewModel::joinGame,
-                modifier = modifier
+                modifier = modifier,
+                // Debug builds only; empty in release. Needs no radio, so no permission.
+                extraActions = { SimulatedGameEntry(onStart = viewModel::hostSimulatedGame) }
             )
 
             SessionState.LOBBY -> LobbyScreen(
