@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.randompic.game.GameModePresets
 import com.randompic.media.AlbumSummary
+import com.randompic.media.FailOpenClassifier
 import com.randompic.media.ImportFilters
 import com.randompic.media.AnalysisCache
 import com.randompic.media.AnalysisProgress
@@ -59,6 +60,9 @@ sealed interface GameError {
      * too few, or has too few. They can share more, or pick some in the system picker.
      */
     data class GalleryShort(val found: Int, val wanted: Int) : GameError
+
+    /** The phone could not sort the photos (issue #36): documents and screens may come up. Said once. */
+    data object SortingUnavailable : GameError
 }
 
 /** Everything the game screens render. */
@@ -140,6 +144,12 @@ class GameViewModel(
 
     /** A failure of this phone's own, not of the session: shown before the session's until dismissed. */
     private var localError: GameError? = null
+
+    /** A failing classifier keeps every photo and says so once (decision D1). */
+    private val sorting = FailOpenClassifier(classifier) {
+        localError = GameError.SortingUnavailable
+        _uiState.update { state -> state.copy(error = localError) }
+    }
 
     init {
         // Copies left by a session whose process was killed go now (audit S6, PRIVACY.md).
@@ -240,7 +250,7 @@ class GameViewModel(
                 override fun accepts(photo: PhotoInfo, analysis: PhotoAnalysis?) = photo.uri !in picked
             }
             val chain = listOf(notYetPicked) + players.importFilters.chain(clock())
-            val selection = PhotoSelection(source, chain, classifier, analysisCache)
+            val selection = PhotoSelection(source, chain, sorting, analysisCache)
             val found = selection.select(wanted).photos
             if (picked !== pickedPhotos) return@launch
             if (found.size < wanted) {
@@ -257,15 +267,17 @@ class GameViewModel(
      * Analyzes the gallery in the background while the player waits in the lobby (decision D1,
      * issue #37): only the photos without a current analysis, those the player's filters keep
      * first. Stops when the game starts or the player leaves. Nothing to do without a classifier,
-     * or when the player leaves out no category.
+     * when the player leaves out no category, or once the classifier has failed.
      */
     fun startGalleryAnalysis(source: MediaSource) {
         if (classifier.categories.isEmpty() || players.importFilters.excludedCategories.isEmpty()) return
+        // A model that failed once in this process is not tried again in the background.
+        if (sorting.failed) return
         if (analysisJob?.isActive == true) return
         if (_uiState.value.session?.state != SessionState.LOBBY) return
         val priority = players.importFilters.chain(clock())
         analysisJob = viewModelScope.launch {
-            GalleryAnalyzer(source, classifier, analysisCache).analyze(priority) { progress ->
+            GalleryAnalyzer(source, sorting, analysisCache).analyze(priority) { progress ->
                 analysisProgress = progress
                 _uiState.update { it.copy(galleryAnalysis = progress) }
             }

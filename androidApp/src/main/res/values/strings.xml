@@ -48,6 +48,7 @@
     <string name="filters_title">Photo filters</string>
     <string name="filters_explanation">Your photos are drawn at random among those these filters keep. Your folders stay on this phone.</string>
     <string name="filters_screenshots">Leave out screenshots</string>
+    <string name="error_sorting_unavailable">Your photos could not be sorted on this phone: documents and screens may come up.</string>
     <string name="filters_documents">Leave out documents and papers</string>
     <string name="filters_screens">Leave out photos of screens</string>
     <string name="filters_receipts">Leave out receipts</string>

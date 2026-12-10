@@ -117,6 +117,32 @@ class GameViewModelAnalysisTest {
     }
 
     @Test
+    fun aFailingModelStoresNothingAndIsNotTriedAgainInTheBackground() {
+        val broken = object : PhotoClassifier {
+            var calls = 0
+            override val categories = setOf(PhotoCategory.DOCUMENT)
+            override val version = "test-model-1"
+            override suspend fun classify(photo: PhotoInfo): PhotoAnalysis {
+                calls++
+                error("no model")
+            }
+        }
+        val (viewModel, sessions) = launch(broken)
+        viewModel.inLobby(sessions).startGalleryAnalysis(gallery)
+
+        assertEquals(1, broken.calls, "stops at the first failure")
+        assertEquals(true, viewModel.uiState.value.galleryAnalysis?.classifierFailed)
+        assertEquals(GameError.SortingUnavailable, viewModel.uiState.value.error)
+        viewModel.startGalleryAnalysis(gallery)
+        assertEquals(1, broken.calls, "not tried again in this process")
+
+        val working = Classifier()
+        val (relaunched, newSessions) = launch(working)
+        relaunched.inLobby(newSessions).startGalleryAnalysis(gallery)
+        assertEquals(60, working.classified.size, "the failure was not stored as an analysis")
+    }
+
+    @Test
     fun onlyTheNewPhotosAreAnalyzedAtTheNextLaunch() {
         val (viewModel, sessions) = launch(Classifier())
         viewModel.inLobby(sessions).startGalleryAnalysis(gallery)

@@ -102,4 +102,35 @@ class GameViewModelCategoriesTest {
     fun theSettingsOfferWhatTheClassifierCanFind() {
         assertEquals(setOf(PhotoCategory.DOCUMENT, PhotoCategory.SCREEN), viewModel.uiState.value.availableCategories)
     }
+
+    @Test
+    fun aClassifierThatFailsKeepsEveryPhotoAndSaysSoOnce() {
+        val store = ViewModelStore()
+        val sessions = FakeSessionFactory()
+        val broken = object : PhotoClassifier {
+            var calls = 0
+            override val categories = setOf(PhotoCategory.DOCUMENT)
+            override suspend fun classify(photo: PhotoInfo): PhotoAnalysis {
+                calls++
+                error("no model")
+            }
+        }
+        val factory = viewModelFactory { initializer { GameViewModel(InMemoryPlayerStore(), sessions, FakeMediaPreparer(), classifier = broken) } }
+        val failing = ViewModelProvider.create(store, factory)[GameViewModel::class]
+        failing.hostGame()
+        sessions.hosts.single().state.update { state ->
+            state.copy(session = state.session.copy(mode = state.session.mode.copy(importConstraint = MinimumPhotosConstraint(20))))
+        }
+
+        failing.importFromGallery(gallery)
+
+        val drawn = sessions.hosts.single().calls.filter { it.startsWith("media") }.flatMap { Regex("prepared://g\\d+").findAll(it).toList() }
+        assertEquals(20, drawn.size, "every photo kept")
+        assertEquals(20, broken.calls, "each photo tried once")
+        assertEquals(GameError.SortingUnavailable, failing.uiState.value.error)
+        failing.dismissError()
+        failing.importFromGallery(gallery)
+        assertEquals(null, failing.uiState.value.error, "said once")
+        store.clear()
+    }
 }

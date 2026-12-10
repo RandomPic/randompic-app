@@ -22,6 +22,7 @@ class GameAppTest {
             errorMessage(GameError.Guest(ClientError.Transport(TransportOperation.RECEIVE_MEDIA)))
         )
         assertEquals(R.string.error_session_lost, errorMessage(GameError.SessionLost))
+        assertEquals(R.string.error_sorting_unavailable, errorMessage(GameError.SortingUnavailable))
     }
 
     @Test
