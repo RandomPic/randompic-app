@@ -669,4 +669,77 @@ class GameEngineTest {
         assertEquals(listOf(host.id, host.id, host.id, p2.id).sorted(), owners.sorted())
         assertEquals(SessionState.ENDED, s.state)
     }
+
+    // --- Vote choices (spec §1) ---------------------------------------------------------------
+
+    private val eightPlayers = listOf(host) + (2..8).map { Player("p$it", "Player $it", "e$it", isHost = false) }
+
+    /** A game of [players], one photo each, started on its first round. */
+    private fun startedWith(players: List<Player>, mode: GameMode = competitive, engine: GameEngine = this.engine): Session {
+        val owners = players.associate { "m-${it.id}" to it.id }
+        return engine.reduce(session(mode = mode, players = players, pool = owners.keys.toList(), owners = owners), GameEvent.StartSession)
+    }
+
+    @Test
+    fun withEightPlayersTheVoteOffersFourNamesTheOwnerAlwaysAmongThem() {
+        var s = startedWith(eightPlayers)
+        repeat(8) {
+            val round = assertNotNull(s.currentRound)
+            val owner = s.mediaOwners.getValue(round.mediaItemId)
+            assertEquals(4, round.choices.size)
+            assertEquals(4, round.choices.toSet().size, "no name twice")
+            assertTrue(owner in round.choices, "the owner is offered")
+            assertTrue(round.choices.all { id -> eightPlayers.any { it.id == id } })
+            s = engine.reduce(engine.reduce(s, GameEvent.TimeExpired), GameEvent.NextRound)
+        }
+    }
+
+    @Test
+    fun theOwnersPlaceAmongTheChoicesVaries() {
+        val places = (1..40).map { seed ->
+            val s = startedWith(eightPlayers, engine = GameEngine(random = Random(seed), now = { clock }))
+            val round = assertNotNull(s.currentRound)
+            round.choices.indexOf(s.mediaOwners.getValue(round.mediaItemId))
+        }.toSet()
+        assertEquals(setOf(0, 1, 2, 3), places)
+    }
+
+    @Test
+    fun withFourPlayersOrFewerEveryoneIsOfferedInTheLobbysOrder() {
+        val four = eightPlayers.take(4)
+        assertEquals(four.map { it.id }, assertNotNull(startedWith(four).currentRound).choices)
+        assertEquals(listOf(host.id, p2.id), assertNotNull(startedWith(listOf(host, p2)).currentRound).choices)
+    }
+
+    @Test
+    fun theNumberOfNamesIsARuleOfTheMode() {
+        val three = assertNotNull(startedWith(eightPlayers, competitive.copy(voteChoices = 3)).currentRound)
+        assertEquals(3, three.choices.size)
+        val tooFew = assertNotNull(startedWith(eightPlayers, competitive.copy(voteChoices = 0)).currentRound)
+        assertEquals(2, tooFew.choices.size, "the owner and at least one other")
+    }
+
+    @Test
+    fun aVoteForANameThatWasNotOfferedIsIgnored() {
+        val s = startedWith(eightPlayers)
+        val round = assertNotNull(s.currentRound)
+        val notOffered = eightPlayers.first { it.id !in round.choices }.id
+
+        val after = engine.reduce(s, GameEvent.VoteSubmitted(host.id, notOffered, 1_000))
+
+        assertEquals(emptyMap(), assertNotNull(after.currentRound).votes)
+        val offered = engine.reduce(s, GameEvent.VoteSubmitted(host.id, round.choices.first(), 1_000))
+        assertEquals(setOf(host.id), assertNotNull(offered.currentRound).votes.keys)
+    }
+
+    @Test
+    fun theVoteShowsTheOfferedPlayersInTheRoundsOrder() {
+        val s = startedWith(eightPlayers)
+        val round = assertNotNull(s.currentRound)
+
+        assertEquals(round.choices, s.voteOptions().map { it.id })
+        val withoutOne = s.copy(players = s.players.filter { it.id != round.choices.last() })
+        assertEquals(round.choices.dropLast(1), withoutOne.voteOptions().map { it.id }, "a player who left is not offered")
+        assertEquals(s.players, s.copy(currentRound = round.copy(choices = emptyList())).voteOptions())
+    }
 }

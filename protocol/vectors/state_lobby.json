@@ -19,7 +19,8 @@
         "revealPolicy": {
           "t": "reveal.timed",
           "durationMs": 45000
-        }
+        },
+        "voteChoices": 4
       },
       "players": [
         {
@@ -39,6 +40,6 @@
       "state": "LOBBY"
     }
   },
-  "wire": "{\"protocolVersion\":3,\"message\":{\"t\":\"state\",\"session\":{\"id\":\"s1\",\"hostId\":\"p1\",\"mode\":{\"name\":\"Casual\",\"scoringStrategy\":{\"t\":\"scoring.none\"},\"importConstraint\":{\"t\":\"import.none\"},\"sessionStructure\":{\"t\":\"structure.single\"},\"revealPolicy\":{\"t\":\"reveal.timed\",\"durationMs\":45000}},\"players\":[{\"id\":\"p1\",\"displayName\":\"Alice\",\"deviceEndpointId\":\"local\",\"isHost\":true}],\"pickPool\":[],\"mediaOwners\":{},\"manifestSizes\":{},\"playedItemIds\":[],\"currentRound\":null,\"roundNumber\":0,\"scores\":{},\"state\":\"LOBBY\"}}}",
-  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjMsIm1lc3NhZ2UiOnsidCI6InN0YXRlIiwic2Vzc2lvbiI6eyJpZCI6InMxIiwiaG9zdElkIjoicDEiLCJtb2RlIjp7Im5hbWUiOiJDYXN1YWwiLCJzY29yaW5nU3RyYXRlZ3kiOnsidCI6InNjb3Jpbmcubm9uZSJ9LCJpbXBvcnRDb25zdHJhaW50Ijp7InQiOiJpbXBvcnQubm9uZSJ9LCJzZXNzaW9uU3RydWN0dXJlIjp7InQiOiJzdHJ1Y3R1cmUuc2luZ2xlIn0sInJldmVhbFBvbGljeSI6eyJ0IjoicmV2ZWFsLnRpbWVkIiwiZHVyYXRpb25NcyI6NDUwMDB9fSwicGxheWVycyI6W3siaWQiOiJwMSIsImRpc3BsYXlOYW1lIjoiQWxpY2UiLCJkZXZpY2VFbmRwb2ludElkIjoibG9jYWwiLCJpc0hvc3QiOnRydWV9XSwicGlja1Bvb2wiOltdLCJtZWRpYU93bmVycyI6e30sIm1hbmlmZXN0U2l6ZXMiOnt9LCJwbGF5ZWRJdGVtSWRzIjpbXSwiY3VycmVudFJvdW5kIjpudWxsLCJyb3VuZE51bWJlciI6MCwic2NvcmVzIjp7fSwic3RhdGUiOiJMT0JCWSJ9fX0="
+  "wire": "{\"protocolVersion\":4,\"message\":{\"t\":\"state\",\"session\":{\"id\":\"s1\",\"hostId\":\"p1\",\"mode\":{\"name\":\"Casual\",\"scoringStrategy\":{\"t\":\"scoring.none\"},\"importConstraint\":{\"t\":\"import.none\"},\"sessionStructure\":{\"t\":\"structure.single\"},\"revealPolicy\":{\"t\":\"reveal.timed\",\"durationMs\":45000},\"voteChoices\":4},\"players\":[{\"id\":\"p1\",\"displayName\":\"Alice\",\"deviceEndpointId\":\"local\",\"isHost\":true}],\"pickPool\":[],\"mediaOwners\":{},\"manifestSizes\":{},\"playedItemIds\":[],\"currentRound\":null,\"roundNumber\":0,\"scores\":{},\"state\":\"LOBBY\"}}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjQsIm1lc3NhZ2UiOnsidCI6InN0YXRlIiwic2Vzc2lvbiI6eyJpZCI6InMxIiwiaG9zdElkIjoicDEiLCJtb2RlIjp7Im5hbWUiOiJDYXN1YWwiLCJzY29yaW5nU3RyYXRlZ3kiOnsidCI6InNjb3Jpbmcubm9uZSJ9LCJpbXBvcnRDb25zdHJhaW50Ijp7InQiOiJpbXBvcnQubm9uZSJ9LCJzZXNzaW9uU3RydWN0dXJlIjp7InQiOiJzdHJ1Y3R1cmUuc2luZ2xlIn0sInJldmVhbFBvbGljeSI6eyJ0IjoicmV2ZWFsLnRpbWVkIiwiZHVyYXRpb25NcyI6NDUwMDB9LCJ2b3RlQ2hvaWNlcyI6NH0sInBsYXllcnMiOlt7ImlkIjoicDEiLCJkaXNwbGF5TmFtZSI6IkFsaWNlIiwiZGV2aWNlRW5kcG9pbnRJZCI6ImxvY2FsIiwiaXNIb3N0Ijp0cnVlfV0sInBpY2tQb29sIjpbXSwibWVkaWFPd25lcnMiOnt9LCJtYW5pZmVzdFNpemVzIjp7fSwicGxheWVkSXRlbUlkcyI6W10sImN1cnJlbnRSb3VuZCI6bnVsbCwicm91bmROdW1iZXIiOjAsInNjb3JlcyI6e30sInN0YXRlIjoiTE9CQlkifX19"
 }

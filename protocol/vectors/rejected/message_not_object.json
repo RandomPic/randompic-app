@@ -1,5 +1,5 @@
 {
   "description": "The message is a string instead of an object.",
-  "wire": "{\"protocolVersion\":3,\"message\":\"hello\"}",
-  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjMsIm1lc3NhZ2UiOiJoZWxsbyJ9"
+  "wire": "{\"protocolVersion\":4,\"message\":\"hello\"}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjQsIm1lc3NhZ2UiOiJoZWxsbyJ9"
 }

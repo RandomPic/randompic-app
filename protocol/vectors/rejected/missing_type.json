@@ -1,5 +1,5 @@
 {
   "description": "A message without its \"t\" discriminator.",
-  "wire": "{\"protocolVersion\":3,\"message\":{\"playerId\":\"p1\",\"displayName\":\"Alice\",\"isHost\":true}}",
-  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjMsIm1lc3NhZ2UiOnsicGxheWVySWQiOiJwMSIsImRpc3BsYXlOYW1lIjoiQWxpY2UiLCJpc0hvc3QiOnRydWV9fQ=="
+  "wire": "{\"protocolVersion\":4,\"message\":{\"playerId\":\"p1\",\"displayName\":\"Alice\",\"isHost\":true}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjQsIm1lc3NhZ2UiOnsicGxheWVySWQiOiJwMSIsImRpc3BsYXlOYW1lIjoiQWxpY2UiLCJpc0hvc3QiOnRydWV9fQ=="
 }

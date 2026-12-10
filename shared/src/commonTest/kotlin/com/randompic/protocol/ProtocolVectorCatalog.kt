@@ -101,7 +101,8 @@ object ProtocolVectorCatalog {
                         ),
                         revealedOwnerId = "p1",
                         startedAt = 1_765_000_000_000,
-                        deadlineAtMs = 1_765_000_030_000
+                        deadlineAtMs = 1_765_000_030_000,
+                        choices = listOf("p2", "p1", "p3")
                     ),
                     roundNumber = 2,
                     scores = mapOf("p1" to 0, "p2" to 2, "p3" to 1),

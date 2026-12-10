@@ -8,6 +8,6 @@
       "m5"
     ]
   },
-  "wire": "{\"protocolVersion\":3,\"message\":{\"t\":\"manifest\",\"mediaIds\":[\"m3\",\"m4\",\"m5\"]}}",
-  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjMsIm1lc3NhZ2UiOnsidCI6Im1hbmlmZXN0IiwibWVkaWFJZHMiOlsibTMiLCJtNCIsIm01Il19fQ=="
+  "wire": "{\"protocolVersion\":4,\"message\":{\"t\":\"manifest\",\"mediaIds\":[\"m3\",\"m4\",\"m5\"]}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjQsIm1lc3NhZ2UiOnsidCI6Im1hbmlmZXN0IiwibWVkaWFJZHMiOlsibTMiLCJtNCIsIm01Il19fQ=="
 }
