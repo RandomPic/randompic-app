@@ -4,10 +4,12 @@ import com.randompic.model.Session
 import com.randompic.model.SessionState
 import com.randompic.protocol.NetMessage
 import com.randompic.transport.DiscoveredEndpoint
+import com.randompic.transport.IncomingMediaFilter
 import com.randompic.transport.PendingConnection
 import com.randompic.transport.SessionTransport
 import com.randompic.transport.TransportEvent
 import com.randompic.transport.TransportOperation
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,13 +64,6 @@ data class ClientSessionState(
     val currentRoundUri: String? = null,
     val error: ClientError? = null
 ) {
-    /** True when the local player owns the current round's photo and so must not vote. */
-    val isRoundOwner: Boolean
-        get() {
-            val mediaId = session?.currentRound?.mediaItemId ?: return false
-            return session.mediaOwners[mediaId] == localPlayerId
-        }
-
     /** True once the host has counted this player's vote for the current round. */
     val hasVoted: Boolean
         get() = session?.currentRound?.votes?.containsKey(localPlayerId) == true
@@ -108,6 +103,7 @@ class ClientSessionController(
 
     /** The endpoint asked to connect, then the host once connected. */
     private var targetEndpointId: String? = null
+    @Volatile
     private var hostEndpointId: String? = null
 
     private var eventsJob: Job? = null
@@ -117,7 +113,15 @@ class ClientSessionController(
     override fun start() {
         check(eventsJob == null && !ended) { "start() is called once, before leave()" }
         eventsJob = scope.launch { transport.events.collect(::handleTransportEvent) }
+        transport.setMediaFilter(IncomingMediaFilter(::acceptsMedia))
     }
+
+    /**
+     * Audit S4: a guest takes only the current round's photo, and only from its host, who relays
+     * every photo. Reads only volatile state, so any thread may call it.
+     */
+    private fun acceptsMedia(endpointId: String, mediaId: String): Boolean =
+        endpointId == hostEndpointId && _state.value.session?.currentRound?.mediaItemId == mediaId
 
     /** Leaves the session: the host sees this player go, and every received photo is deleted. */
     override fun leave() = end(error = null)
@@ -180,13 +184,13 @@ class ClientSessionController(
         refreshCurrentRoundUri()
     }
 
-    /** Sends this player's guess. The owner of the round's photo cannot vote. */
+    /** Sends this player's guess. Everyone votes, the owner of the round's photo included. */
     override fun submitVote(guessedOwnerId: String) {
         val state = _state.value
         val session = state.session ?: return
         val round = session.currentRound ?: return
         val host = hostEndpointId ?: return
-        if (session.state != SessionState.IN_ROUND || state.isRoundOwner) return
+        if (session.state != SessionState.IN_ROUND) return
         // Audit S3: elapsed time against this phone's clock, as in the prototype.
         transport.send(host, NetMessage.VoteCast(guessedOwnerId, clock() - round.startedAt))
     }

@@ -40,4 +40,19 @@ class MainActivityTest {
         compose.onNodeWithText("Leave").performClick()
         compose.onNodeWithText("JOIN GAME").assertIsDisplayed()
     }
+
+    @Test
+    fun theLobbySurvivesTheActivityBeingRecreated() {
+        // Audit B3: rotating, or Android rebuilding the activity on the way back from the photo
+        // picker, must not lose the session.
+        compose.onNodeWithText("HOST GAME").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Session Lobby")).fetchSemanticsNodes().isNotEmpty() }
+
+        compose.activityRule.scenario.recreate()
+
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Session Lobby")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Mode: Competitive").assertIsDisplayed()
+        compose.onNodeWithText("Leave").performClick()
+        compose.onNodeWithText("JOIN GAME").assertIsDisplayed()
+    }
 }

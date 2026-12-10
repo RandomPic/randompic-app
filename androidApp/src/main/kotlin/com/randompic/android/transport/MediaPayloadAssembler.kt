@@ -29,10 +29,15 @@ sealed interface Assembled {
  *
  * Thread-safe: headers arrive on the main thread, completed files on a background thread.
  *
+ * A received file that [isImage] does not recognize is deleted and reported as
+ * [Assembled.Failed] (issue #22): peers may only send photos.
+ *
+ * @param isImage whether a stored file decodes as an image (`isDecodableImage` on Android).
  * @param uriOf the URI the app can read a stored file at (`Uri.fromFile` on Android).
  */
 class MediaPayloadAssembler(
     private val directory: File,
+    private val isImage: (File) -> Boolean = { true },
     private val uriOf: (File) -> String
 ) {
     private val lock = Any()
@@ -68,6 +73,10 @@ class MediaPayloadAssembler(
             staging.delete()
             return Assembled.Failed(copied.exceptionOrNull()?.message ?: "copy failed")
         }
+        if (!runCatching { isImage(staging) }.getOrDefault(false)) {
+            staging.delete()
+            return Assembled.Failed("not an image")
+        }
         return synchronized(lock) {
             val mediaId = pendingMediaIds.remove(payloadId)
             if (mediaId != null) {
@@ -84,6 +93,11 @@ class MediaPayloadAssembler(
         pendingMediaIds.remove(payloadId)
         orphanedFiles.remove(payloadId)?.delete()
         Unit
+    }
+
+    /** Deletes a bound photo that turned out to be unwanted, given the URI it was bound under. */
+    fun discard(localUri: String) {
+        directory.listFiles()?.filter { uriOf(it) == localUri }?.forEach { it.delete() }
     }
 
     /** Deletes every received photo. Personal media must not outlive the session. */

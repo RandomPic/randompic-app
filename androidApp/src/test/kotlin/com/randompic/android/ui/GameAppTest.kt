@@ -21,6 +21,7 @@ class GameAppTest {
             R.string.error_photo_transfer,
             errorMessage(GameError.Guest(ClientError.Transport(TransportOperation.RECEIVE_MEDIA)))
         )
+        assertEquals(R.string.error_session_lost, errorMessage(GameError.SessionLost))
     }
 
     @Test

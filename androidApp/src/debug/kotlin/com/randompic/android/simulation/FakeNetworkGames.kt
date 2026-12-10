@@ -2,6 +2,7 @@ package com.randompic.android.simulation
 
 import com.randompic.android.game.SimulatedGames
 import com.randompic.session.ClientSessionController
+import com.randompic.session.DEFAULT_REVEAL_HOLD_MS
 import com.randompic.session.HostSession
 import com.randompic.session.HostSessionController
 import com.randompic.session.LocalPlayer
@@ -36,7 +37,14 @@ class FakeNetworkGames(
         val room = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
         val network = FakeNetwork(room, Random(random.nextLong()))
         val hostDevice = LocalDeviceTransport(network.newDevice(), files)
-        val host = HostSessionController(hostDevice, scope, player, clock, Random(random.nextLong()))
+        val host = HostSessionController(
+            hostDevice,
+            scope,
+            player,
+            clock,
+            Random(random.nextLong()),
+            revealHoldMs = DEFAULT_REVEAL_HOLD_MS
+        )
 
         repeat(simulatedPlayers) { index ->
             val simulated = LocalPlayer(id = "simulated-${index + 1}", displayName = NAMES[index % NAMES.size])

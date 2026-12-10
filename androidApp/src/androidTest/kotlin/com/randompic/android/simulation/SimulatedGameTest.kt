@@ -53,12 +53,11 @@ class SimulatedGameTest {
             compose.onNodeWithText("Ana (sim)").performClick()
             compose.onNodeWithText("SUBMIT VOTE").performClick()
 
-            // The simulated players vote within seconds, well before the 30-second timer.
-            compose.waitFor(hasText("NEXT ROUND"), timeoutMs = 20_000)
-            compose.onNodeWithText("It was…").assertIsDisplayed()
-            compose.onNodeWithText("NEXT ROUND").performClick()
+            // The simulated players vote within seconds, well before the 30-second timer. The
+            // result shows, then the next photo comes on its own: nobody taps "Next round".
+            compose.waitFor(hasText("It was…"), timeoutMs = 20_000)
             rounds++
-            compose.waitUntil(10_000) { compose.has(hasTestTag(TestTags.PHOTO_LOADING)) || compose.has(hasTestTag(TestTags.ROUND_PHOTO)) || compose.has(hasText("Final Scores")) }
+            compose.waitUntil(15_000) { !compose.has(hasText("It was…")) }
         }
 
         assertTrue(rounds == 6, "one round per photo, got $rounds")
