@@ -10,6 +10,7 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
+import kotlin.random.Random
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -38,7 +39,9 @@ class AndroidMediaPreparerTest {
 
     @Test
     fun aCameraPhotoComesOutSmallerUprightAndWithoutMetadata() = runBlocking {
-        // 3200 x 2400, left half red and right half blue, stored sideways (EXIF: rotate 90).
+        // 3200 x 2400, left half red and right half blue, stored sideways (EXIF: rotate 90). The
+        // noise of the bottom right corner lands on the left edge once upright, away from the
+        // pixels checked below.
         val source = cameraPhoto(3_200, 2_400, ExifInterface.ORIENTATION_ROTATE_90)
 
         val prepared = preparer.prepare(Uri.fromFile(source).toString()).preparedFile()
@@ -83,7 +86,7 @@ class AndroidMediaPreparerTest {
 
     @Test
     fun clearDeletesEveryPreparedCopy() = runBlocking {
-        val prepared = preparer.prepare(Uri.fromFile(cameraPhoto(100, 100, 1)).toString()).preparedFile()
+        val prepared = preparer.prepare(Uri.fromFile(cameraPhoto(400, 300, ExifInterface.ORIENTATION_NORMAL)).toString()).preparedFile()
         assertTrue(prepared.exists())
 
         preparer.clear()
@@ -98,6 +101,14 @@ class AndroidMediaPreparerTest {
             drawColor(Color.BLUE)
             drawRect(0f, 0f, width / 2f, height.toFloat(), Paint().apply { color = Color.RED })
         }
+        // Noise in the bottom quarter of the blue half, as a real photo has: two flat colors
+        // compress to a few hundred bytes, and Android 8's ExifInterface cannot read or write a
+        // file under 5,000 bytes.
+        val noise = Random(width * 31 + height)
+        val noiseWidth = width / 2
+        val noiseHeight = height / 4
+        val pixels = IntArray(noiseWidth * noiseHeight) { noise.nextInt() or 0xFF000000.toInt() }
+        bitmap.setPixels(pixels, 0, noiseWidth, width - noiseWidth, height - noiseHeight, noiseWidth, noiseHeight)
         val file = File.createTempFile("camera", ".jpg", app.cacheDir).also { sources += it }
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
         ExifInterface(file.path).apply {
