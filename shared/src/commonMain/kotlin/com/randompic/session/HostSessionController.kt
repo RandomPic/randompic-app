@@ -35,8 +35,11 @@ sealed interface HostError {
     /** [HostSessionController.startGame] needs the host and at least one guest. */
     data object NotEnoughPlayers : HostError
 
-    /** The mode's import constraint is not met, or nobody has imported a photo. */
-    data object NotEnoughPhotos : HostError
+    /**
+     * The mode's import constraint is not met, or nobody has imported a photo. [playerNames] are
+     * the players who must import more, in lobby order, so the message can name them (spec §4).
+     */
+    data class NotEnoughPhotos(val playerNames: List<String>) : HostError
 
     data class Transport(val operation: TransportOperation) : HostError
 }
@@ -56,6 +59,13 @@ data class HostSessionState(
  * the room to react (spec §1). To be tuned after the first real games (issues #107, #108).
  */
 const val DEFAULT_REVEAL_HOLD_MS: Long = 5_000
+
+/**
+ * How long the host waits for a round's photo from its owner's phone before skipping the round
+ * (spec §8). A prepared photo is a few hundred kilobytes; half the shortest beta round leaves
+ * room for a slow link without keeping the room on a blank screen.
+ */
+const val DEFAULT_PHOTO_ARRIVAL_TIMEOUT_MS: Long = 15_000
 
 /**
  * The host's side of a session: the only device that runs the [GameEngine]. It advertises, lets
@@ -81,6 +91,10 @@ const val DEFAULT_REVEAL_HOLD_MS: Long = 5_000
  * its own (spec §1, issue #108); [nextRound] still moves on sooner. Null turns the automatic
  * move off: the game then waits for [nextRound].
  *
+ * [photoArrivalTimeoutMs] is how long the host waits for a guest's photo once its round has
+ * started. A photo still missing then, or whose transfer from its owner failed, has its round
+ * skipped and logged (spec §8), instead of a round played on a blank screen.
+ *
  * Not thread-safe: call it from the thread of [scope]'s dispatcher (the main thread in the apps).
  */
 class HostSessionController(
@@ -91,10 +105,12 @@ class HostSessionController(
     random: Random = Random.Default,
     diagnostics: DiagnosticLog = DiagnosticLog.NoOp,
     mode: GameMode = GameModePresets.Competitive,
-    private val revealHoldMs: Long? = null
+    private val revealHoldMs: Long? = null,
+    private val photoArrivalTimeoutMs: Long = DEFAULT_PHOTO_ARRIVAL_TIMEOUT_MS
 ) : HostSession {
     init {
         require(revealHoldMs == null || revealHoldMs >= 0) { "revealHoldMs must not be negative: $revealHoldMs" }
+        require(photoArrivalTimeoutMs > 0) { "photoArrivalTimeoutMs must be positive: $photoArrivalTimeoutMs" }
     }
 
     private val engine = GameEngine(random, clock, diagnostics)
@@ -127,6 +143,7 @@ class HostSessionController(
     private var eventsJob: Job? = null
     private var roundTimerJob: Job? = null
     private var revealTimerJob: Job? = null
+    private var photoTimerJob: Job? = null
     private var closed = false
 
     /** Starts advertising under the host's name and handling the transport's events. Call once. */
@@ -143,6 +160,7 @@ class HostSessionController(
         closed = true
         roundTimerJob?.cancel()
         revealTimerJob?.cancel()
+        photoTimerJob?.cancel()
         eventsJob?.cancel()
         transport.stopAdvertising()
         transport.disconnect()
@@ -190,7 +208,8 @@ class HostSessionController(
         val session = _state.value.session
         val error = when {
             session.players.size < MIN_PLAYERS -> HostError.NotEnoughPlayers
-            !engine.canStart(session) -> HostError.NotEnoughPhotos
+            !engine.canStart(session) ->
+                HostError.NotEnoughPhotos(engine.playersShortOfPhotos(session).map { it.displayName })
             else -> null
         }
         if (error != null) return _state.update { it.copy(error = error) }
@@ -228,6 +247,7 @@ class HostSessionController(
         val newMediaId = next.currentRound?.mediaItemId
         if (newMediaId != null && newMediaId != current.currentRound?.mediaItemId) {
             distributeRoundMedia(next, newMediaId)
+            schedulePhotoTimer(newMediaId)
         }
         scheduleRoundTimer(next)
         scheduleRevealTimer(next)
@@ -270,6 +290,16 @@ class HostSessionController(
             if (_state.value.session.currentRound?.mediaItemId == round.mediaItemId) {
                 applyEvent(GameEvent.TimeExpired)
             }
+        }
+    }
+
+    /** Skips the round on [mediaId] if the host still lacks its photo after [photoArrivalTimeoutMs]. */
+    private fun schedulePhotoTimer(mediaId: String) {
+        photoTimerJob?.cancel()
+        if (mediaUris[mediaId] != null) return
+        photoTimerJob = scope.launch {
+            delay(photoArrivalTimeoutMs)
+            if (mediaUris[mediaId] == null) applyEvent(GameEvent.MediaUnavailable(mediaId))
         }
     }
 
@@ -319,6 +349,7 @@ class HostSessionController(
                 // A guest who gave up or walked away mid-handshake no longer waits for an answer.
                 if (event.operation == TransportOperation.CONNECT) event.endpointId?.let(::removePending)
                 _state.update { it.copy(error = HostError.Transport(event.operation)) }
+                if (event.operation == TransportOperation.RECEIVE_MEDIA) onPhotoLost(event.endpointId, event.mediaId)
             }
 
             // Discovery is the client's business.
@@ -390,6 +421,29 @@ class HostSessionController(
     }
 
     /**
+     * The round's photo failed on its way from its owner's phone, refused or broken off: it will
+     * not come, so the round is skipped now rather than at [photoArrivalTimeoutMs]. A failure on a
+     * file sent by anyone else changes nothing, or a guest could skip others' photos at will.
+     *
+     * Decided [PHOTO_LOST_GRACE_MS] later: a transfer broken by a lost connection comes with that
+     * disconnection, which skips the round as its owner leaves. Skipping first would send the new
+     * round to a connection already gone.
+     */
+    private fun onPhotoLost(endpointId: String?, mediaId: String?) {
+        if (endpointId == null || mediaId == null) return
+        scope.launch {
+            delay(PHOTO_LOST_GRACE_MS)
+            if (mediaUris[mediaId] != null) return@launch
+            val session = _state.value.session
+            if (session.currentRound?.mediaItemId != mediaId) return@launch
+            val ownerId = session.mediaOwners[mediaId] ?: return@launch
+            if (playerToEndpoint[ownerId] != endpointId) return@launch
+            if (endpointId !in transport.connectedEndpoints.value) return@launch
+            applyEvent(GameEvent.MediaUnavailable(mediaId))
+        }
+    }
+
+    /**
      * Audit S4: the host takes a file only if it is the current round's photo and comes from the
      * device of the player who owns it. Reads only [state], so any thread may call it.
      */
@@ -415,6 +469,9 @@ class HostSessionController(
         /** The host's own [Player.deviceEndpointId]: it is not reached through the transport. */
         const val LOCAL_ENDPOINT = "local"
         const val MIN_PLAYERS = 2
+
+        /** How long a failed photo transfer waits for the disconnection that may come with it. */
+        const val PHOTO_LOST_GRACE_MS = 1_000L
 
         /** Sent to a guest whose Hello claims the host's id or a player already connected elsewhere. */
         const val INVALID_PLAYER_ID = "Invalid player ID"

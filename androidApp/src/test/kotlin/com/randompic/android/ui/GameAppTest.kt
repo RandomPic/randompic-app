@@ -13,7 +13,7 @@ class GameAppTest {
     @Test
     fun eachErrorHasItsMessage() {
         assertEquals(R.string.error_not_enough_players, errorMessage(GameError.Host(HostError.NotEnoughPlayers)))
-        assertEquals(R.string.error_not_enough_photos, errorMessage(GameError.Host(HostError.NotEnoughPhotos)))
+        assertEquals(R.string.error_not_enough_photos, errorMessage(GameError.Host(HostError.NotEnoughPhotos(emptyList()))))
         assertEquals(R.string.error_host_lost, errorMessage(GameError.Guest(ClientError.HostLost)))
         assertEquals(R.string.error_connection_declined, errorMessage(GameError.Guest(ClientError.ConnectionDeclined)))
         assertEquals(R.string.error_radio, errorMessage(GameError.Host(HostError.Transport(TransportOperation.START_ADVERTISING))))
@@ -22,6 +22,22 @@ class GameAppTest {
             errorMessage(GameError.Guest(ClientError.Transport(TransportOperation.RECEIVE_MEDIA)))
         )
         assertEquals(R.string.error_session_lost, errorMessage(GameError.SessionLost))
+    }
+
+    @Test
+    fun aPhotoShortageNamesThePlayersWhoMustImportMore() {
+        val text = errorText(GameError.Host(HostError.NotEnoughPhotos(listOf("Bob", "Carol")))) { id, args ->
+            "$id:${args.joinToString("|")}"
+        }
+
+        assertEquals("${R.string.error_players_short_of_photos}:Bob, Carol", text)
+    }
+
+    @Test
+    fun anErrorWithoutNamesKeepsItsPlainMessage() {
+        val text = errorText(GameError.Host(HostError.NotEnoughPlayers)) { id, args -> "$id:${args.size}" }
+
+        assertEquals("${R.string.error_not_enough_players}:0", text)
     }
 
     @Test

@@ -414,7 +414,7 @@ class HostSessionControllerTest {
     }
 
     @Test
-    fun aPhotoOverTheSizeLimitIsRefusedAndTheTimerEndsTheRound() = runTest {
+    fun aPhotoOverTheSizeLimitIsRefusedAndItsRoundSkipped() = runTest {
         val room = room()
         val bob = join(room, "p-bob", "Bob")
         bob.importPhoto("b1", ByteArray((MAX_MEDIA_BYTES + 1).toInt()))
@@ -425,9 +425,11 @@ class HostSessionControllerTest {
 
         assertNull(room.host.state.value.currentRoundUri)
         assertEquals(HostError.Transport(TransportOperation.RECEIVE_MEDIA), room.host.state.value.error)
-        advanceTimeBy(photoTimeoutMs)
-        runCurrent()
-        assertEquals(SessionState.REVEAL, room.host.state.value.session.state, "the timer ended the round")
+        // Spec §8: the photo will never come, so its round is skipped at once. It was the only one.
+        val session = room.host.state.value.session
+        assertEquals(SessionState.ENDED, session.state)
+        assertEquals(listOf(alice.id, "p-bob"), session.players.map { it.id }, "Bob stays in the game")
+        assertEquals(session.viewFor("p-bob"), bob.session)
     }
 
     // --- Lobby ---------------------------------------------------------------------------------
@@ -465,7 +467,7 @@ class HostSessionControllerTest {
         join(room, "p-bob", "Bob")
         room.host.changeMode(GameModePresets.Champion)
         room.host.startGame()
-        assertEquals(HostError.NotEnoughPhotos, room.host.state.value.error)
+        assertEquals(HostError.NotEnoughPhotos(listOf("Alice", "Bob")), room.host.state.value.error)
         assertEquals(SessionState.LOBBY, room.host.state.value.session.state)
 
         room.host.changeMode(GameModePresets.Competitive.withoutMinimum())
@@ -780,8 +782,83 @@ class HostSessionControllerTest {
 
     // --- Faults --------------------------------------------------------------------------------
 
+    /** One of Bob's two photos on screen, over a link too slow to bring either in time. */
+    private fun TestScope.roundOnASlowPhoto(): Triple<Room, ScriptedGuest, ScriptedGuest> {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        val carol = join(room, "p-carol", "Carol")
+        bob.importPhoto("b1", photo(2))
+        bob.importPhoto("b2", photo(3))
+        bob.sendManifest()
+        advanceUntilIdle()
+        room.network.setConditions(bob.transport, room.hostTransport, LinkConditions(bytesPerSecond = 1))
+        room.host.startGame()
+        runCurrent()
+        return Triple(room, bob, carol)
+    }
+
     @Test
-    fun ownerLostDuringTheirPhotoTransferLeavesTheRoundToTheTimer() = runTest {
+    fun aPhotoThatNeverArrivesHasItsRoundSkipped() = runTest {
+        val (room, bob, carol) = roundOnASlowPhoto()
+        val first = room.host.state.value.session.currentRound!!.mediaItemId
+        val second = (setOf("b1", "b2") - first).single()
+
+        advanceTimeBy(DEFAULT_PHOTO_ARRIVAL_TIMEOUT_MS - 1)
+        runCurrent()
+        assertEquals(first, room.host.state.value.session.currentRound!!.mediaItemId, "still waiting")
+
+        advanceTimeBy(1)
+        runCurrent()
+        val session = room.host.state.value.session
+        assertEquals(SessionState.IN_ROUND, session.state)
+        assertEquals(second, session.currentRound!!.mediaItemId, "the next photo comes up instead")
+        assertEquals(1, session.roundNumber, "the skipped round does not count")
+        assertEquals(listOf(alice.id, "p-bob", "p-carol"), session.players.map { it.id }, "Bob stays")
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(session, room.host.state.value.session)
+        assertEquals(session.viewFor("p-carol"), carol.session)
+        assertEquals(session.viewFor("p-bob"), bob.session)
+    }
+
+    @Test
+    fun aPhotoThatArrivesInTimeKeepsItsRound() = runTest {
+        val (room, _, carol) = roundOnBobsPhoto()
+        advanceTimeBy(DEFAULT_PHOTO_ARRIVAL_TIMEOUT_MS + 1)
+        runCurrent()
+
+        val session = room.host.state.value.session
+        assertEquals(SessionState.IN_ROUND, session.state)
+        assertEquals("b1", session.currentRound!!.mediaItemId)
+        assertNotNull(carol.receivedMedia["b1"])
+    }
+
+    @Test
+    fun aFileRefusedFromAnotherPlayerDoesNotSkipTheRound() = runTest {
+        val (room, _, carol) = roundOnASlowPhoto()
+        val awaited = room.host.state.value.session.currentRound!!.mediaItemId
+
+        carol.pushFile(awaited, ByteArray((MAX_MEDIA_BYTES + 1).toInt()))
+        advanceTimeBy(1_000)
+        runCurrent()
+
+        assertEquals(HostError.Transport(TransportOperation.RECEIVE_MEDIA), room.host.state.value.error)
+        assertEquals(awaited, room.host.state.value.session.currentRound!!.mediaItemId, "Bob's photo is still awaited")
+    }
+
+    @Test
+    fun aGameWhereNobodyImportedNamesEveryone() = runTest {
+        val room = room()
+        join(room, "p-bob", "Bob")
+
+        room.host.startGame()
+
+        assertEquals(HostError.NotEnoughPhotos(listOf("Alice", "Bob")), room.host.state.value.error)
+        assertEquals(SessionState.LOBBY, room.host.state.value.session.state)
+    }
+
+    @Test
+    fun ownerLostDuringTheirPhotoTransferSkipsTheRound() = runTest {
         val room = room()
         val bob = join(room, "p-bob", "Bob")
         val carol = join(room, "p-carol", "Carol")
@@ -793,17 +870,38 @@ class HostSessionControllerTest {
         room.host.startGame()
         advanceUntilIdle()
 
-        // As in the prototype (audit B4): nobody can show the photo, and the timer ends the round.
+        // Audit B4: the photo can no longer arrive, so the round is skipped instead of waiting for
+        // its timer. Bob's photo was the only one: the game is over.
         val session = room.host.state.value.session
         assertEquals(listOf(alice.id, "p-carol"), session.players.map { it.id })
-        assertEquals(SessionState.IN_ROUND, session.state)
+        assertEquals(SessionState.ENDED, session.state)
         assertNull(room.host.state.value.currentRoundUri)
         assertNull(carol.receivedMedia["b1"])
         assertEquals(HostError.Transport(TransportOperation.RECEIVE_MEDIA), room.host.state.value.error)
+        assertEquals(session.viewFor("p-carol"), carol.session)
+    }
 
-        advanceTimeBy(session.currentRound!!.deadlineAtMs!! - testScheduler.currentTime)
-        runCurrent()
-        assertEquals(SessionState.REVEAL, room.host.state.value.session.state)
+    @Test
+    fun aGuestWhoLeavesTakesTheirUnplayedPhotosAlong() = runTest {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        join(room, "p-carol", "Carol")
+        bob.importPhoto("b1", photo(2))
+        bob.importPhoto("b2", photo(3))
+        bob.sendManifest()
+        room.hostTransport.addLocalMedia("content://alice/a1", photo(1))
+        room.host.addLocalMedia(mapOf("a1" to "content://alice/a1"))
+        advanceUntilIdle()
+        assertEquals(setOf("a1", "b1", "b2"), room.host.state.value.session.pickPool.toSet())
+
+        room.network.cut(room.hostTransport, bob.transport)
+        advanceUntilIdle()
+
+        val session = room.host.state.value.session
+        assertEquals(listOf("a1"), session.pickPool)
+        assertEquals(mapOf("a1" to alice.id), session.mediaOwners)
+        room.host.startGame()
+        assertEquals("a1", room.host.state.value.session.currentRound!!.mediaItemId)
     }
 
     @Test
