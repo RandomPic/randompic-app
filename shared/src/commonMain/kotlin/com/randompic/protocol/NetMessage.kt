@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
  *
  * Changing it means updating `protocol/vectors/` in the same change (see its README).
  */
-const val PROTOCOL_VERSION: Int = 3
+const val PROTOCOL_VERSION: Int = 4
 
 /**
  * Wire messages. The previous `"PREFIX:comma,separated"` format could not represent nested

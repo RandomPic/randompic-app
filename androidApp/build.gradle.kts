@@ -34,6 +34,12 @@ android {
     // cannot see: compile its folder as a unit test source here, for NearbyContractTest.
     sourceSets.getByName("test").kotlin.directories += "../shared/src/commonTest/kotlin/com/randompic/transport/contract"
 
+    // Decision D1: `-PpickerOnly` builds the app without any gallery permission, in case Google
+    // Play refuses READ_MEDIA_IMAGES; the import then uses the system picker alone.
+    if (providers.gradleProperty("pickerOnly").isPresent) {
+        listOf("debug", "release").forEach { sourceSets.getByName(it).manifest.srcFile("src/pickerOnly/AndroidManifest.xml") }
+    }
+
     testOptions {
         // Robolectric renders the screens with the app's real resources (issue #75).
         unitTests.isIncludeAndroidResources = true

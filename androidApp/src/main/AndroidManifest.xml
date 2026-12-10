@@ -37,6 +37,16 @@
         tools:targetApi="tiramisu" />
 
     <!--
+      The gallery (decision D1, issue #34), asked for only from the lobby's import button after an
+      explanation: every photo, or on Android 14+ only those the player chooses to share. A build
+      made with `-PpickerOnly` removes all three (src/pickerOnly) and imports with the picker.
+    -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+    <!--
       LiteRT declares these to download models through Google Play (AI packs). The app embeds its
       model and never downloads one (issue #36): they are removed from the merged manifest.
     -->

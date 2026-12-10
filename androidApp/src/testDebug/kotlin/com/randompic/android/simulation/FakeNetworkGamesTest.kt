@@ -122,6 +122,25 @@ class FakeNetworkGamesTest {
     }
 
     @Test
+    fun withSixPlayersTheSimulatedOnesVoteAmongTheFourNamesOffered() = runTest {
+        files.stored["content://me/1"] = ByteArray(300) { 7 }
+        val host = hostWithAllJoined(5)
+        host.addLocalMedia(mapOf("my-photo" to "content://me/1"))
+        settle()
+        assertTrue(host.canStart())
+        host.startGame()
+        settle()
+
+        val session = host.state.value.session
+        val round = assertNotNull(session.currentRound)
+        assertEquals(6, session.players.size)
+        assertEquals(4, round.choices.size, "four names at most (spec §1)")
+        assertTrue(session.mediaOwners.getValue(round.mediaItemId) in round.choices, "the owner is offered")
+        assertEquals(session.players.map { it.id }.filter { it != "me" }.toSet(), round.votes.keys)
+        round.votes.forEach { (voter, vote) -> assertTrue(vote.guessedOwnerId in round.choices, "$voter votes for a name offered") }
+    }
+
+    @Test
     fun theNextPhotoComesOnItsOwnAfterEachResult() = runTest {
         val host = hostWithAllJoined(2)
         host.startGame()

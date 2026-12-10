@@ -119,13 +119,25 @@ data object ImmediateReveal : RevealPolicy
 @SerialName("reveal.timed")
 data class TimedReveal(val durationMs: Long) : RevealPolicy
 
+/** How many names the vote prompt offers by default (spec §1). */
+const val DEFAULT_VOTE_CHOICES: Int = 4
+
+/** The fewest names a vote can offer: the owner and one other. */
+const val MIN_VOTE_CHOICES: Int = 2
+
 @Serializable
 data class GameMode(
     val name: String,
     val scoringStrategy: ScoringStrategy,
     val importConstraint: ImportConstraint,
     val sessionStructure: SessionStructure,
-    val revealPolicy: RevealPolicy
+    val revealPolicy: RevealPolicy,
+    /**
+     * The most names the vote prompt offers, the owner's included (spec §1): fewer names leave
+     * more of the screen to the photo and keep rounds quick. A rule like the others, so that it
+     * can be tuned after playtests.
+     */
+    val voteChoices: Int = DEFAULT_VOTE_CHOICES
 )
 
 @Serializable
@@ -158,7 +170,12 @@ data class Round(
     val revealedOwnerId: String? = null,
     val startedAt: Long,
     /** Wall-clock deadline for [TimedReveal] modes, else null. */
-    val deadlineAtMs: Long? = null
+    val deadlineAtMs: Long? = null,
+    /**
+     * The player ids the vote prompt offers, the owner's always among them, the same on every
+     * phone (spec §1). Empty means every player.
+     */
+    val choices: List<String> = emptyList()
 )
 
 @Serializable
