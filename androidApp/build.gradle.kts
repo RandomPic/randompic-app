@@ -50,7 +50,17 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // The release build, signed with the debug key so that the CI emulators can install it
+        // and start it (issue #82, scripts/smoke-test-minified.sh). Never published.
+        create("minified") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
     }
+
+    // Same code as release: the release twins of the debug-only files.
+    sourceSets.getByName("minified").kotlin.directories += "src/release/kotlin"
 }
 
 kotlin {
