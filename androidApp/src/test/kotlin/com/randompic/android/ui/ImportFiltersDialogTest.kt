@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.randompic.android.ui.theme.RandomPicTheme
 import com.randompic.media.AlbumChoice
 import com.randompic.media.AlbumSummary
+import com.randompic.media.AnalysisProgress
 import com.randompic.media.ImportFilters
 import com.randompic.media.ImportPeriod
 import com.randompic.media.PhotoCategory
@@ -108,5 +109,53 @@ class ImportFiltersDialogTest {
         show(ImportFilters())
 
         compose.onNodeWithTag(TestTags.category(PhotoCategory.DOCUMENT)).assertDoesNotExist()
+    }
+
+    /** The settings with the analysis section of issue #37, recording the taps on its buttons. */
+    private fun showAnalysis(analysis: AnalysisProgress?, taps: MutableList<String>) {
+        compose.setContent {
+            RandomPicTheme {
+                ImportFiltersDialog(
+                    ImportFilters(), albums, onFiltersChanged = {}, onDismiss = {},
+                    availableCategories = setOf(PhotoCategory.DOCUMENT),
+                    analysis = analysis,
+                    onAnalyzeAgain = { taps += "again" },
+                    onClearAnalysis = { taps += "clear" }
+                )
+            }
+        }
+    }
+
+    @Test
+    fun theAnalysisCanBeRunAgainOrForgotten() {
+        val taps = mutableListOf<String>()
+        showAnalysis(AnalysisProgress(analyzed = 12, toAnalyze = 40), taps)
+
+        compose.onNodeWithText("Sorting your photos: 12 of 40").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(TestTags.ANALYZE_AGAIN).performScrollTo().performClick()
+        compose.onNodeWithTag(TestTags.CLEAR_ANALYSIS).performScrollTo().performClick()
+
+        assertEquals(listOf("again", "clear"), taps)
+    }
+
+    @Test
+    fun theAnalysisSaysWhenItIsDoneOrCouldNotRun() {
+        showAnalysis(AnalysisProgress(analyzed = 40, toAnalyze = 40), mutableListOf())
+        compose.onNodeWithTag(TestTags.ANALYSIS_STATUS).performScrollTo()
+        compose.onNodeWithText("Your photos are sorted. Only new photos will be sorted next time.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aClassifierThatFailedIsReported() {
+        showAnalysis(AnalysisProgress(analyzed = 3, toAnalyze = 40, classifierFailed = true), mutableListOf())
+        compose.onNodeWithTag(TestTags.ANALYSIS_STATUS).performScrollTo()
+        compose.onNodeWithText("Photos could not be sorted on this phone. They are all kept.").assertIsDisplayed()
+    }
+
+    @Test
+    fun withoutCategoriesThereIsNoAnalysisToShow() {
+        show(ImportFilters())
+
+        compose.onNodeWithTag(TestTags.ANALYSIS_STATUS).assertDoesNotExist()
     }
 }

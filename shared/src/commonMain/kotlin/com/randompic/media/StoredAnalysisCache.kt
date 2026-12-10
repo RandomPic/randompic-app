@@ -17,7 +17,7 @@ interface AnalysisStore {
  * An [AnalysisCache] kept on the device between launches (decision D1, issue #37), so that an
  * import only analyzes the photos added or modified since the last one.
  *
- * It reads [store] once, works in memory, and writes the whole cache back on [save]. The text
+ * It reads [store] once, on first use, works in memory, and writes the whole cache back on [save]. The text
  * starts with a header and the classifier's [version]: text written by another version, or text
  * it cannot read, counts as an empty cache. It is not thread-safe: use it from one thread.
  */
@@ -28,7 +28,8 @@ class StoredAnalysisCache(
 
     private class Entry(val modifiedAtMs: Long, val analysis: PhotoAnalysis)
 
-    private val entries: MutableMap<String, Entry> = load()
+    /** Read on first use, not when the app builds the cache at launch. */
+    private val entries: MutableMap<String, Entry> by lazy { load() }
     private var changed = false
 
     val size: Int get() = entries.size
