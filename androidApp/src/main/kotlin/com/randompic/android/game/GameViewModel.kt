@@ -97,6 +97,12 @@ class GameViewModel(
     private val clock: () -> Long = System::currentTimeMillis
 ) : ViewModel() {
 
+    /**
+     * Read from the gallery when the player opens the filter settings; kept for this process.
+     * Declared before [_uiState], whose first value reads it.
+     */
+    private var galleryAlbums: List<AlbumSummary> = emptyList()
+
     private val _uiState = MutableStateFlow(idleState())
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
 
@@ -110,9 +116,6 @@ class GameViewModel(
 
     /** A failure of this phone's own, not of the session: shown before the session's until dismissed. */
     private var localError: GameError? = null
-
-    /** Read from the gallery when the player opens the filter settings; kept for this process. */
-    private var galleryAlbums: List<AlbumSummary> = emptyList()
 
     init {
         // Copies left by a session whose process was killed go now (audit S6, PRIVACY.md).
