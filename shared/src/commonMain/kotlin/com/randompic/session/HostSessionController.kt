@@ -59,9 +59,12 @@ data class HostSessionState(
  * Each guest's identity is the player its connection was bound to by its first Hello (audit S1):
  * nothing else a guest sends names its sender, and a connection that has not said Hello is ignored.
  *
+ * Each guest receives only its own view of the session ([viewFor], audit S2): nobody learns whose
+ * photo is on screen, or how the others voted, before the reveal.
+ *
  * Ported from the prototype's `MainViewModel` with the same behavior, flaws included: audit
- * findings S2 (the full session goes to every client), S3 (vote time measured against the host's
- * clock) and S4 (any received file is kept and relayed) are fixed in their own M1 issues.
+ * findings S3 (vote time measured against the host's clock) and S4 (any received file is kept and
+ * relayed) are fixed in their own M1 issues.
  *
  * [clock] gives wall-clock milliseconds: it stamps each round's start and deadline, which clients
  * compare with their own clock, and arms the round timer. Under test it must be the virtual time
@@ -200,7 +203,7 @@ class HostSessionController(
         if (next == current) return
 
         _state.update { it.copy(session = next) }
-        transport.broadcast(NetMessage.StateSnapshot(next))
+        sendViews(next)
 
         val newMediaId = next.currentRound?.mediaItemId
         if (newMediaId != null && newMediaId != current.currentRound?.mediaItemId) {
@@ -208,6 +211,17 @@ class HostSessionController(
         }
         scheduleRoundTimer(next)
         refreshCurrentRoundUri()
+    }
+
+    /**
+     * Sends each guest its own view of [session] (audit S2). A connection that has not said Hello
+     * is nobody and gets nothing.
+     */
+    private fun sendViews(session: Session) {
+        for (endpointId in transport.connectedEndpoints.value) {
+            val playerId = endpointToPlayer[endpointId] ?: continue
+            transport.send(endpointId, NetMessage.StateSnapshot(session.viewFor(playerId)))
+        }
     }
 
     /** Makes sure every device gets the round's photo: sent if the host has it, else pulled from its owner. */

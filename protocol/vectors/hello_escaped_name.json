@@ -6,6 +6,6 @@
     "displayName": "Zoé \"Z\" \\ 🎉\n",
     "isHost": false
   },
-  "wire": "{\"protocolVersion\":2,\"message\":{\"t\":\"hello\",\"playerId\":\"p2\",\"displayName\":\"Zoé \\\"Z\\\" \\\\ 🎉\\n\",\"isHost\":false}}",
-  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjIsIm1lc3NhZ2UiOnsidCI6ImhlbGxvIiwicGxheWVySWQiOiJwMiIsImRpc3BsYXlOYW1lIjoiWm/DqSBcIlpcIiBcXCDwn46JXG4iLCJpc0hvc3QiOmZhbHNlfX0="
+  "wire": "{\"protocolVersion\":3,\"message\":{\"t\":\"hello\",\"playerId\":\"p2\",\"displayName\":\"Zoé \\\"Z\\\" \\\\ 🎉\\n\",\"isHost\":false}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjMsIm1lc3NhZ2UiOnsidCI6ImhlbGxvIiwicGxheWVySWQiOiJwMiIsImRpc3BsYXlOYW1lIjoiWm/DqSBcIlpcIiBcXCDwn46JXG4iLCJpc0hvc3QiOmZhbHNlfX0="
 }
