@@ -24,6 +24,7 @@ fun errorMessage(error: GameError): Int = when (error) {
     }
     GameError.SessionLost -> R.string.error_session_lost
     is GameError.GalleryShort -> R.string.error_gallery_short
+    GameError.SortingUnavailable -> R.string.error_sorting_unavailable
 }
 
 /**

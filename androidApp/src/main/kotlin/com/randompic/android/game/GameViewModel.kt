@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.randompic.game.GameModePresets
 import com.randompic.media.AlbumSummary
+import com.randompic.media.FailOpenClassifier
 import com.randompic.media.ImportFilters
 import com.randompic.media.InMemoryAnalysisCache
 import com.randompic.media.MediaFilter
@@ -53,6 +54,9 @@ sealed interface GameError {
      * too few, or has too few. They can share more, or pick some in the system picker.
      */
     data class GalleryShort(val found: Int, val wanted: Int) : GameError
+
+    /** The phone could not sort the photos (issue #36): documents and screens may come up. Said once. */
+    data object SortingUnavailable : GameError
 }
 
 /** Everything the game screens render. */
@@ -122,6 +126,12 @@ class GameViewModel(
 
     /** A failure of this phone's own, not of the session: shown before the session's until dismissed. */
     private var localError: GameError? = null
+
+    /** A failing classifier keeps every photo and says so once (decision D1). */
+    private val sorting = FailOpenClassifier(classifier) {
+        localError = GameError.SortingUnavailable
+        _uiState.update { state -> state.copy(error = localError) }
+    }
 
     init {
         // Copies left by a session whose process was killed go now (audit S6, PRIVACY.md).
@@ -223,7 +233,7 @@ class GameViewModel(
             }
             // The classifier's categories join this chain with issue #36.
             val chain = listOf(notYetPicked) + players.importFilters.chain(clock())
-            val selection = PhotoSelection(source, chain, classifier, InMemoryAnalysisCache())
+            val selection = PhotoSelection(source, chain, sorting, InMemoryAnalysisCache())
             val found = selection.select(wanted).photos
             if (picked !== pickedPhotos) return@launch
             if (found.size < wanted) {

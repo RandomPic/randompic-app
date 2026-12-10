@@ -62,6 +62,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     // Nearby Connections, the Android radio transport (issue #17). Talks only to nearby phones.
     implementation(libs.play.services.nearby)
+    // Runs the embedded photo classifier on the phone, without any network use (issue #36).
+    implementation(libs.litert)
     debugImplementation(libs.androidx.compose.ui.tooling)
     // Hosts the activity that the Compose UI tests render screens in (debug builds only).
     debugImplementation(libs.androidx.compose.ui.test.manifest)
