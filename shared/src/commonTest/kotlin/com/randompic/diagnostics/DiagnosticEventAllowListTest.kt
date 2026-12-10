@@ -52,7 +52,9 @@ class DiagnosticEventAllowListTest {
             "session_started", "session_ended", "peer_connected", "peer_disconnected",
             "manifest_received", "media_transfer_started", "media_transfer_completed",
             "media_transfer_failed", "media_filter_run", "mlkit_unavailable", "round_advanced",
-            "vote_submitted", "permission_result"
+            "vote_submitted", "permission_result",
+            // Added in the port: a round given up before its vote (spec §8, issue #30).
+            "round_skipped"
         )
         assertTrue(names == expected, "event types: $names")
     }
