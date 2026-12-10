@@ -23,6 +23,7 @@
     <string name="error_connection">The connection failed. Try again.</string>
     <string name="error_send">A message could not be sent.</string>
     <string name="error_photo_transfer">A photo could not be transferred.</string>
+    <string name="error_session_lost">The game stopped while the app was in the background. Host or join a game again.</string>
 
     <!-- Connection confirmation -->
     <string name="confirm_connection_title">Connect to %1$s?</string>
