@@ -50,6 +50,7 @@ class MainActivityTest {
     fun theLobbySurvivesTheActivityBeingRecreated() {
         // Audit B3: rotating, or Android rebuilding the activity on the way back from the photo
         // picker, must not lose the session.
+        compose.onNodeWithTag(TestTags.NAME_FIELD).performTextReplacement("Alice")
         compose.onNodeWithText("HOST GAME").performClick()
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Session Lobby")).fetchSemanticsNodes().isNotEmpty() }
 

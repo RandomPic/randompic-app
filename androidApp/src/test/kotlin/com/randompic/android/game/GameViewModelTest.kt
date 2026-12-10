@@ -72,7 +72,7 @@ class GameViewModelTest {
 
     @Test
     fun noGameIsHostedOrSearchedBeforeThePlayerHasAName() {
-        val factory = viewModelFactory { initializer { GameViewModel(InMemoryPlayerStore(name = ""), sessions) } }
+        val factory = viewModelFactory { initializer { GameViewModel(InMemoryPlayerStore(name = ""), sessions, preparer) } }
         val firstLaunch = ViewModelProvider.create(ViewModelStore(), factory)[GameViewModel::class]
 
         firstLaunch.hostGame()
