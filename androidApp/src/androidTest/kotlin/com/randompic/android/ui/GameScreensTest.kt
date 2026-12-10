@@ -102,6 +102,15 @@ class GameScreensTest {
         assertEquals(listOf("accept"), taps)
     }
 
+    @Test
+    fun theGalleryIsExplainedBeforeAnyRequestAndThePickerStaysAnOption() {
+        show { GalleryExplanationDialog(onAllow = { taps += "allow" }, onPickInstead = { taps += "pick" }, onDismiss = {}) }
+        compose.onNodeWithText("Bring your photos").assertIsDisplayed()
+        compose.onNodeWithText("Pick photos myself").performClick()
+        compose.onNodeWithText("Allow access").performClick()
+        assertEquals(listOf("pick", "allow"), taps)
+    }
+
     private fun lobby(isHost: Boolean, canStart: Boolean, mode: GameMode = GameModePresets.Competitive) = show {
         LobbyScreen(
             players = listOf(alice, bob),

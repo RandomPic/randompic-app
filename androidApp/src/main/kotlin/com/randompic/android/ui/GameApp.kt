@@ -38,10 +38,14 @@ fun GameApp(viewModel: GameViewModel) {
     var permissionsDenied by remember { mutableStateOf(false) }
     val withNearbyPermissions = rememberNearbyPermissionGate(onDenied = { permissionsDenied = true })
 
-    // Provisional M0 import: the system photo picker (decision D1 brings the real import in M1).
+    // The system picker: the fallback of decision D1 when the gallery is not shared.
     val pickPhotos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
         viewModel.importPhotos(uris.map { it.toString() })
     }
+    val importPhotos = rememberGalleryImport(
+        onGallery = viewModel::importFromGallery,
+        onPicker = { pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    )
 
     LaunchedEffect(state.error) {
         state.error?.let {
@@ -99,9 +103,7 @@ fun GameApp(viewModel: GameViewModel) {
                 currentMode = session.mode,
                 modes = viewModel.availableModes,
                 canStart = state.canStart,
-                onImportClicked = {
-                    pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                },
+                onImportClicked = importPhotos,
                 onStartGameClicked = viewModel::startGame,
                 onModeChanged = viewModel::changeMode,
                 onBackClicked = viewModel::leaveSession,

@@ -3,8 +3,17 @@ package com.randompic.android.game
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.randompic.game.GameModePresets
+import com.randompic.media.InMemoryAnalysisCache
+import com.randompic.media.MediaFilter
 import com.randompic.media.MediaPreparer
+import com.randompic.media.MediaSource
+import com.randompic.media.PhotoAnalysis
+import com.randompic.media.PhotoClassifier
+import com.randompic.media.PhotoInfo
+import com.randompic.media.PhotoSelection
+import com.randompic.model.DEFAULT_MIN_PHOTOS
 import com.randompic.model.GameMode
+import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.Session
 import com.randompic.session.ClientError
 import com.randompic.session.ClientPhase
@@ -33,6 +42,12 @@ sealed interface GameError {
 
     /** Android stopped the app in the background mid-game: the session is gone (audit B3). */
     data object SessionLost : GameError
+
+    /**
+     * The gallery had [found] photos to bring instead of [wanted] (decision D1): the player shared
+     * too few, or has too few. They can share more, or pick some in the system picker.
+     */
+    data class GalleryShort(val found: Int, val wanted: Int) : GameError
 }
 
 /** Everything the game screens render. */
@@ -83,6 +98,9 @@ class GameViewModel(
     private var guest: ClientSession? = null
     private var watchJob: Job? = null
     private var pickedPhotos = PickedPhotos()
+
+    /** A failure of this phone's own, not of the session: shown before the session's until dismissed. */
+    private var localError: GameError? = null
 
     init {
         // Copies left by a session whose process was killed go now (audit S6, PRIVACY.md).
@@ -165,6 +183,35 @@ class GameViewModel(
      * prepared (audit S5): only the prepared copy is offered, and a photo that cannot be prepared
      * is left out. Photos prepared after the player left the session are not offered.
      */
+    /**
+     * Brings photos from the gallery at random (decision D1), as many as the player still needs to
+     * reach the session's minimum, or [DEFAULT_MIN_PHOTOS] when the mode has none. Photos already
+     * brought are not drawn again. Coming short is reported, not hidden: the player then shares more
+     * or picks the rest.
+     */
+    fun importFromGallery(source: MediaSource) {
+        val session = _uiState.value.session ?: return
+        val imported = session.manifestSizes[players.playerId] ?: 0
+        val target = (session.mode.importConstraint as? MinimumPhotosConstraint)?.minCount ?: DEFAULT_MIN_PHOTOS
+        val wanted = target - imported
+        if (wanted <= 0) return
+        val picked = pickedPhotos
+        viewModelScope.launch {
+            val notYetPicked = object : MediaFilter {
+                override fun accepts(photo: PhotoInfo, analysis: PhotoAnalysis?) = photo.uri !in picked
+            }
+            // The automatic filters of D1 join this chain with issues #35 and #36.
+            val selection = PhotoSelection(source, listOf(notYetPicked), NO_CLASSIFIER, InMemoryAnalysisCache())
+            val found = selection.select(wanted).photos
+            if (picked !== pickedPhotos) return@launch
+            if (found.size < wanted) {
+                localError = GameError.GalleryShort(found.size, wanted)
+                _uiState.update { it.copy(error = localError) }
+            }
+            importPhotos(found.map { it.uri })
+        }
+    }
+
     fun importPhotos(uris: List<String>) {
         val picked = pickedPhotos.add(uris)
         if (picked.isEmpty()) return
@@ -201,6 +248,11 @@ class GameViewModel(
     }
 
     fun dismissError() {
+        if (localError != null) {
+            localError = null
+            _uiState.update { it.copy(error = null) }
+            return
+        }
         when {
             host != null -> host?.dismissError()
             guest != null -> guest?.dismissError()
@@ -236,7 +288,7 @@ class GameViewModel(
             session = state.session,
             currentRoundUri = state.currentRoundUri,
             canStart = session.canStart(),
-            error = state.error?.let(GameError::Host)
+            error = localError ?: state.error?.let(GameError::Host)
         )
     }
 
@@ -257,7 +309,7 @@ class GameViewModel(
             pendingConnection = state.pendingConnection,
             session = state.session,
             currentRoundUri = state.currentRoundUri,
-            error = state.error?.let(GameError::Guest)
+            error = localError ?: state.error?.let(GameError::Guest)
         )
     }
 
@@ -269,6 +321,7 @@ class GameViewModel(
         host = null
         guest = null
         pickedPhotos = PickedPhotos()
+        localError = null
         // The copies sent during the session go with it (PRIVACY.md).
         preparer.clear()
     }
@@ -277,6 +330,11 @@ class GameViewModel(
     private fun hasName() = players.displayName.isNotEmpty()
 
     private fun localPlayer() = LocalPlayer(players.playerId, players.displayName)
+
+    private companion object {
+        /** Never asked while the chain has no filter that needs an analysis. */
+        val NO_CLASSIFIER = PhotoClassifier { PhotoAnalysis(emptySet()) }
+    }
 
     private fun idleState() = GameUiState(
         localPlayerId = players.playerId,

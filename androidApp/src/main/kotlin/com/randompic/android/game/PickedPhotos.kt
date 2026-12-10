@@ -11,6 +11,9 @@ class PickedPhotos(private val newId: () -> String = { UUID.randomUUID().toStrin
 
     private val idsByUri = mutableMapOf<String, String>()
 
+    /** True if the photo at [uri] was picked before. */
+    operator fun contains(uri: String): Boolean = uri in idsByUri
+
     /** Returns media id -> URI for the photos of [uris] not picked before. */
     fun add(uris: List<String>): Map<String, String> =
         uris.distinct()
