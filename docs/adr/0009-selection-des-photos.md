@@ -25,8 +25,13 @@ Tout est dans `shared/`, package `com.randompic.media` :
   des modèles de chaque plateforme (D1) et s'allonge sans toucher aux filtres.
 - **`PhotoClassifier`** : classe une photo sur l'appareil (ML Kit sur Android, #36).
 - **`AnalysisCache`** : une analyse par id de photo, valable pour sa date de modification. Une photo
-  modifiée est réanalysée. `InMemoryAnalysisCache` sert aux tests ; le cache sur disque d'Android
-  est #37.
+  modifiée est réanalysée. `InMemoryAnalysisCache` sert aux tests. `StoredAnalysisCache` (#37)
+  garde le cache entre deux lancements dans un `AnalysisStore` (un fichier privé par plateforme) :
+  un texte d'une ligne par photo, précédé de la version du classifieur, qui l'invalide quand le
+  modèle change. Une analyse non fiable (classifieur en échec) n'est jamais mémorisée.
+- **`GalleryAnalyzer`** (#37) : analyse dans le salon les photos sans analyse à jour, celles que les
+  filtres gratuits du joueur gardent d'abord, les plus récentes d'abord ; enregistre toutes les
+  25 photos et à l'arrêt ; s'arrête au premier échec du classifieur.
 - **`PhotoSelection.select(count)`** : mélange la liste, applique d'abord les filtres gratuits, puis,
   seulement pour les photos qu'ils gardent, l'analyse (depuis le cache ou le classifieur), et
   s'arrête au nombre demandé.
