@@ -58,7 +58,7 @@ class GameViewModelPartyTest {
     private fun TestScope.phone(id: String, name: String, device: FakeTransport): GameViewModel {
         val store = ViewModelStore().also { stores += it }
         val sessions = FakeNetworkSessions(device) { testScheduler.currentTime }
-        val factory = viewModelFactory { initializer { GameViewModel(InMemoryPlayerStore(id, name), sessions) } }
+        val factory = viewModelFactory { initializer { GameViewModel(InMemoryPlayerStore(id, name), sessions, FakeMediaPreparer(passThrough = true)) } }
         return ViewModelProvider.create(store, factory)[GameViewModel::class]
     }
 
@@ -109,9 +109,12 @@ class GameViewModelPartyTest {
             assertEquals(aliceUi.session?.currentRound?.mediaItemId, bobUi.session?.currentRound?.mediaItemId)
             assertNotNull(aliceUi.currentRoundUri)
             assertNotNull(bobUi.currentRoundUri)
-            assertTrue(aliceUi.isRoundOwner != bobUi.isRoundOwner)
+            val mediaId = assertNotNull(aliceUi.session?.currentRound?.mediaItemId)
+            val owner = assertNotNull(aliceUi.session?.mediaOwners?.get(mediaId))
 
-            if (aliceUi.isRoundOwner) bob.submitVote("alice") else alice.submitVote("bob")
+            // Both vote, the photo's owner included (spec §1).
+            alice.submitVote(owner)
+            bob.submitVote(owner)
             settle()
             assertEquals(SessionState.REVEAL, bob.uiState.value.session?.state)
             alice.nextRound()
@@ -119,7 +122,7 @@ class GameViewModelPartyTest {
         }
 
         assertEquals(SessionState.ENDED, bob.uiState.value.session?.state)
-        assertEquals(mapOf("alice" to 1, "bob" to 1), alice.uiState.value.session?.scores)
+        assertEquals(mapOf("alice" to 2, "bob" to 2), alice.uiState.value.session?.scores)
 
         alice.leaveSession()
         settle()

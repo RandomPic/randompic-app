@@ -102,11 +102,12 @@ class FakeNetworkGamesTest {
                 assertEquals(ownerIndex.toByte(), assertNotNull(files.read(shown)).first(), "the owner's photo")
             }
 
-            // Every simulated player but the owner has voted, for someone other than itself.
-            assertEquals(state.session.players.map { it.id }.filter { it != ownerId && it != "me" }.toSet(), round.votes.keys)
-            round.votes.forEach { (voter, vote) -> assertTrue(vote.guessedOwnerId != voter, "$voter votes for someone else") }
+            // Every simulated player has voted, the photo's owner included (spec §1), for a player.
+            val playerIds = state.session.players.map { it.id }
+            assertEquals(playerIds.filter { it != "me" }.toSet(), round.votes.keys)
+            round.votes.forEach { (voter, vote) -> assertTrue(vote.guessedOwnerId in playerIds, "$voter votes for a player") }
 
-            if (ownerId != "me") host.submitVote(ownerId)
+            host.submitVote(ownerId)
             settle(100)
             assertEquals(SessionState.REVEAL, host.state.value.session.state, "everyone voted: reveal")
             host.nextRound()

@@ -64,13 +64,6 @@ data class ClientSessionState(
     val currentRoundUri: String? = null,
     val error: ClientError? = null
 ) {
-    /** True when the local player owns the current round's photo and so must not vote. */
-    val isRoundOwner: Boolean
-        get() {
-            val mediaId = session?.currentRound?.mediaItemId ?: return false
-            return session.mediaOwners[mediaId] == localPlayerId
-        }
-
     /** True once the host has counted this player's vote for the current round. */
     val hasVoted: Boolean
         get() = session?.currentRound?.votes?.containsKey(localPlayerId) == true
@@ -191,13 +184,13 @@ class ClientSessionController(
         refreshCurrentRoundUri()
     }
 
-    /** Sends this player's guess. The owner of the round's photo cannot vote. */
+    /** Sends this player's guess. Everyone votes, the owner of the round's photo included. */
     override fun submitVote(guessedOwnerId: String) {
         val state = _state.value
         val session = state.session ?: return
         val round = session.currentRound ?: return
         val host = hostEndpointId ?: return
-        if (session.state != SessionState.IN_ROUND || state.isRoundOwner) return
+        if (session.state != SessionState.IN_ROUND) return
         // Audit S3: elapsed time against this phone's clock, as in the prototype.
         transport.send(host, NetMessage.VoteCast(guessedOwnerId, clock() - round.startedAt))
     }

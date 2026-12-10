@@ -47,7 +47,7 @@ class SimulatedGameViewModelTest {
 
     private fun viewModel(games: SimulatedGames?): GameViewModel {
         val store = ViewModelStore().also { stores += it }
-        val factory = viewModelFactory { initializer { GameViewModel(InMemoryPlayerStore(), sessions, games) } }
+        val factory = viewModelFactory { initializer { GameViewModel(InMemoryPlayerStore(), sessions, FakeMediaPreparer(), games) } }
         return ViewModelProvider.create(store, factory)[GameViewModel::class]
     }
 

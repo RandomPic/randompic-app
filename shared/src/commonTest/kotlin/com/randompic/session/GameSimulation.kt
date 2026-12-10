@@ -149,7 +149,8 @@ class GameSimulation(
 
         val deadline = assertNotNull(round.deadlineAtMs, "$context: beta modes have a timer")
         val timeoutMs = (mode.revealPolicy as TimedReveal).durationMs
-        val plan = session.players.map { it.id }.filter { it != ownerId }
+        // Everyone votes, the photo's owner included (spec §1).
+        val plan = session.players.map { it.id }
             .map { voter -> voter to planVote(voter, ownerId, session) }
             .sortedBy { (_, vote) -> vote?.atMs ?: Long.MAX_VALUE }
         val cast = mutableMapOf<String, String>()
@@ -201,7 +202,6 @@ class GameSimulation(
         assertBytes(expected, party.hostShownBytes(photos), "$context: the host shows $mediaId")
         for (guest in connectedGuests) {
             assertEquals(session.viewFor(guest.id), guest.state.session, "$context: ${guest.id} renders the host's session")
-            assertEquals(guest.id == ownerId, guest.state.isRoundOwner, context)
             assertBytes(expected, party.shownBytes(guest, photos), "$context: ${guest.id} shows $mediaId")
         }
         return ownerPresent
@@ -209,7 +209,10 @@ class GameSimulation(
 
     private class PlannedVote(val guess: String, val atMs: Long)
 
-    /** Half the players find the owner, a third guess someone else, the rest stay silent. */
+    /**
+     * Half the players find the owner, a third guess someone else, the rest stay silent. The owner
+     * plays too: they recognize their photo, or take it for someone else's.
+     */
     private fun planVote(voterId: String, ownerId: String, session: Session): PlannedVote? {
         val timeoutMs = (mode.revealPolicy as TimedReveal).durationMs
         val roll = random.nextInt(100)
@@ -238,7 +241,8 @@ class GameSimulation(
         when (mode.scoringStrategy) {
             NoScoring -> Unit
             FixedPointScoring -> {
-                val fooled = votes.count { it.value != ownerId }
+                // The owner's own wrong guess fools no one; their right guess scores like anyone's.
+                val fooled = votes.count { it.key != ownerId && it.value != ownerId }
                 votes.filterValues { it == ownerId }.keys.forEach { expectedScores[it] = (expectedScores[it] ?: 0) + 1 }
                 if (fooled > 0) expectedScores[ownerId] = (expectedScores[ownerId] ?: 0) + fooled
             }

@@ -22,6 +22,7 @@ fun errorMessage(error: GameError): Int = when (error) {
         ClientError.PlayerIdRejected -> R.string.error_player_rejected
         is ClientError.Transport -> transportMessage(e.operation)
     }
+    GameError.SessionLost -> R.string.error_session_lost
 }
 
 @StringRes
