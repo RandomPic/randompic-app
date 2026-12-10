@@ -34,6 +34,11 @@ pas minifié. Deux conséquences :
 - Le code de release est désormais obfusqué. Un plantage remonté par un bug report donnera des noms
   de classes raccourcis : il faudra garder `mapping.txt` de chaque version publiée (à prévoir avec la
   release, M5).
-- R8 peut casser à l'exécution ce que la compilation ne voit pas (réflexion, sérialisation). Le test
-  instrumenté du build minifié (démarrage de l'appli, vecteurs du protocole) est la deuxième partie
-  de #82.
+- R8 peut casser à l'exécution ce que la compilation ne voit pas (réflexion, sérialisation). Le type
+  de build `minified` est le build release (même code, mêmes règles R8) signé avec la clé de debug,
+  pour que les émulateurs de la CI puissent l'installer. Chaque nuit, après les tests instrumentés,
+  `scripts/smoke-test-minified.sh` l'installe, le lance et échoue si l'appli plante, s'arrête ou
+  n'est pas au premier plan au bout de 10 s. Il n'est jamais publié.
+- Les tests instrumentés eux-mêmes restent sur le build debug : ils utilisent le code des parties
+  simulées, absent du release. Les vecteurs du protocole ne sont donc pas rejoués sur le code
+  minifié ; seul le démarrage l'est.
