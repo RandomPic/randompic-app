@@ -50,6 +50,7 @@ Prérequis : JDK 21 ou plus récent (Robolectric l'exige pour le SDK 36 des capt
 | Build debug | `./gradlew :androidApp:assembleDebug` |
 | Build release (R8) | `./gradlew :androidApp:assembleRelease` |
 | Tout ce qui précède | `./gradlew :shared:jvmTest :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :androidApp:assembleDebug` |
+| Tests du relais des bug reports (Node 20+) | `cd tools/report-worker && node --test` |
 | Scan de secrets des commits de la branche | `gitleaks git --redact --ignore-gitleaks-allow --log-opts="origin/dev..HEAD"` |
 
 **Captures d'écran** : les tests de `androidApp/src/test/.../screenshots/` dessinent les écrans sur la

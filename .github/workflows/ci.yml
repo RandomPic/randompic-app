@@ -2,7 +2,8 @@
 #
 # Budget: 2,000 Actions minutes a month with no paid overage (decision D6). Every job is
 # billed rounded up to the whole minute, so:
-#   - a pull request that only touches docs/ or Markdown runs two tiny jobs (`changes` and
+#   - a pull request that only touches docs/, Markdown or the bug report relay
+#     (tools/report-worker/, tested by its own workflow) runs two tiny jobs (`changes` and
 #     `ci-ok`) and no build;
 #   - pull requests never start the emulators (about 20 of the 25 minutes of a full run):
 #     they run the JVM tests, lint and the builds only;
@@ -97,9 +98,9 @@ jobs:
           echo "Changed files:"
           cat files.txt
 
-          # Build unless every file is documentation.
+          # Build unless every file is documentation or the relay, which the app does not build.
           build=false
-          if grep -v -E '^docs/|\.md$' files.txt > /dev/null; then
+          if grep -v -E '^docs/|\.md$|^tools/report-worker/' files.txt > /dev/null; then
             build=true
           fi
 

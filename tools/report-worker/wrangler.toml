@@ -1,0 +1,19 @@
+name = "randompic-report-relay"
+main = "src/index.js"
+compatibility_date = "2026-08-07"
+
+# Request logging stays off: the Worker sees every reporter's IP and must not
+# retain it. It is used for rate limiting and nothing else.
+logpush = false
+
+[vars]
+INTAKE_ENABLED = "true"
+GITHUB_REPO = "REPLACE_WITH_OWNER/randompic-triage"
+MAX_PER_IP_PER_HOUR = "5"
+MAX_PER_DAY_GLOBAL = "500"
+
+# APP_KEY and GITHUB_TOKEN are secrets, never vars. See README.md.
+
+[[kv_namespaces]]
+binding = "RATE_LIMIT"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
