@@ -19,7 +19,7 @@ import com.randompic.android.game.SimulatedGames
 
 /** Debug builds only (issue #19): hosts a game against 2 to 5 simulated players. */
 @Composable
-fun SimulatedGameEntry(onStart: (simulatedPlayers: Int) -> Unit) {
+fun SimulatedGameEntry(enabled: Boolean, onStart: (simulatedPlayers: Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 32.dp)) {
         Text(
@@ -29,8 +29,12 @@ fun SimulatedGameEntry(onStart: (simulatedPlayers: Int) -> Unit) {
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (count in SimulatedGames.PLAYER_COUNTS) {
-                TextButton(onClick = { onStart(count) }, modifier = Modifier.testTag(simulatedGameTag(count))) {
-                    Text(pluralStringResource(R.plurals.simulated_players, count, count), color = colors.primary)
+                TextButton(
+                    onClick = { onStart(count) },
+                    enabled = enabled,
+                    modifier = Modifier.testTag(simulatedGameTag(count))
+                ) {
+                    Text(pluralStringResource(R.plurals.simulated_players, count, count))
                 }
             }
         }

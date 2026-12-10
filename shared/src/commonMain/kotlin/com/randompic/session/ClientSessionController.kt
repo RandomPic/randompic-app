@@ -211,7 +211,7 @@ class ClientSessionController(
         when (event) {
             is TransportEvent.EndpointFound -> _state.update { state ->
                 if (state.discoveredEndpoints.any { it.endpointId == event.endpoint.endpointId }) state
-                else state.copy(discoveredEndpoints = state.discoveredEndpoints + event.endpoint)
+                else state.copy(discoveredEndpoints = state.discoveredEndpoints + event.endpoint.withDisplayableName())
             }
 
             is TransportEvent.EndpointLost -> _state.update { state ->
@@ -219,7 +219,7 @@ class ClientSessionController(
             }
 
             is TransportEvent.ConnectionRequested -> if (event.pending.endpointId == targetEndpointId) {
-                _state.update { it.copy(pendingConnection = event.pending) }
+                _state.update { it.copy(pendingConnection = event.pending.withDisplayableName()) }
             }
 
             is TransportEvent.Connected -> onConnected(event.endpointId)

@@ -93,6 +93,7 @@ class GameViewModel(
     // --- Starting and leaving a session --------------------------------------------------------
 
     fun hostGame() {
+        if (!hasName()) return
         endSession()
         val session = sessions.host(localPlayer(), viewModelScope)
         host = session
@@ -103,6 +104,7 @@ class GameViewModel(
     /** Debug builds only: hosts a game that [simulatedPlayers] simulated players join (issue #19). */
     fun hostSimulatedGame(simulatedPlayers: Int) {
         val games = simulatedGames ?: return
+        if (!hasName()) return
         endSession()
         val session = games.host(localPlayer(), viewModelScope, simulatedPlayers)
         host = session
@@ -112,6 +114,7 @@ class GameViewModel(
 
     /** Looks for nearby hosts. A guest whose join failed looks again with the same session. */
     fun findGames() {
+        if (!hasName()) return
         val session = guest ?: newGuest()
         session.startDiscovery()
     }
@@ -243,6 +246,9 @@ class GameViewModel(
         guest = null
         pickedPhotos = PickedPhotos()
     }
+
+    /** No game, hosted or joined, before the player has chosen a name. */
+    private fun hasName() = players.displayName.isNotEmpty()
 
     private fun localPlayer() = LocalPlayer(players.playerId, players.displayName)
 
