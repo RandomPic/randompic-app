@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.randompic.android.R
 import com.randompic.media.AlbumChoice
+import com.randompic.media.AnalysisProgress
 import com.randompic.media.AlbumSummary
 import com.randompic.media.ImportFilters
 import com.randompic.media.ImportPeriod
@@ -48,7 +50,13 @@ fun ImportFiltersDialog(
     onFiltersChanged: (ImportFilters) -> Unit,
     onDismiss: () -> Unit,
     /** What this phone's classifier can find (issue #36); nothing to offer without one. */
-    availableCategories: Set<PhotoCategory> = emptySet()
+    availableCategories: Set<PhotoCategory> = emptySet(),
+    /** Where the analysis of the gallery stands (issue #37); null before it starts. */
+    analysis: AnalysisProgress? = null,
+    /** Analyzes the gallery again from the start; null hides the analysis settings. */
+    onAnalyzeAgain: (() -> Unit)? = null,
+    /** Forgets every stored analysis; null hides the analysis settings. */
+    onClearAnalysis: (() -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     Dialog(onDismissRequest = onDismiss) {
@@ -99,6 +107,10 @@ fun ImportFiltersDialog(
                     AlbumList(filters, albums, onFiltersChanged)
                 }
 
+                if (availableCategories.isNotEmpty() && onAnalyzeAgain != null && onClearAnalysis != null) {
+                    AnalysisSettings(analysis, onAnalyzeAgain, onClearAnalysis)
+                }
+
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                     Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = colors.primary)) {
                         Text(stringResource(R.string.done))
@@ -124,6 +136,36 @@ private fun AlbumList(filters: ImportFilters, albums: List<AlbumSummary>, onFilt
             Checkbox(checked = album.name in filters.chosenAlbums, onCheckedChange = null)
         }
     }
+}
+
+/** The stored analysis of the gallery (issue #37): where it stands, start again, or forget it. */
+@Composable
+private fun AnalysisSettings(analysis: AnalysisProgress?, onAnalyzeAgain: () -> Unit, onClearAnalysis: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Heading(R.string.analysis_title)
+    Text(
+        analysisStatus(analysis),
+        style = MaterialTheme.typography.bodyMedium,
+        color = colors.onSurfaceVariant,
+        modifier = Modifier.testTag(TestTags.ANALYSIS_STATUS)
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = onAnalyzeAgain, modifier = Modifier.testTag(TestTags.ANALYZE_AGAIN)) {
+            Text(stringResource(R.string.analysis_again))
+        }
+        TextButton(onClick = onClearAnalysis, modifier = Modifier.testTag(TestTags.CLEAR_ANALYSIS)) {
+            Text(stringResource(R.string.analysis_clear))
+        }
+    }
+}
+
+/** What the player reads about where the analysis stands. */
+@Composable
+private fun analysisStatus(analysis: AnalysisProgress?): String = when {
+    analysis == null -> stringResource(R.string.analysis_not_started)
+    analysis.classifierFailed -> stringResource(R.string.analysis_failed)
+    analysis.done -> stringResource(R.string.analysis_done)
+    else -> stringResource(R.string.analysis_running, analysis.analyzed, analysis.toAnalyze)
 }
 
 /** [category] left out if it was kept, kept if it was left out. */

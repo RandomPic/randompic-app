@@ -65,6 +65,13 @@
     <string name="folders_except">All folders but these</string>
     <string name="filters_no_folders">Allow access to your gallery to choose folders.</string>
     <string name="filters_choose_a_folder">Choose at least one folder.</string>
+    <string name="analysis_title">Photo sorting</string>
+    <string name="analysis_not_started">Your photos are sorted on this phone while you wait in the lobby. The result stays on this phone.</string>
+    <string name="analysis_running">Sorting your photos: %1$d of %2$d</string>
+    <string name="analysis_done">Your photos are sorted. Only new photos will be sorted next time.</string>
+    <string name="analysis_failed">Photos could not be sorted on this phone. They are all kept.</string>
+    <string name="analysis_again">Sort again</string>
+    <string name="analysis_clear">Forget the sorting</string>
     <string name="minimum_photos">At least %1$d photos each</string>
     <string name="game_mode">Game Mode</string>
     <string name="mode_button">Mode: %1$s</string>

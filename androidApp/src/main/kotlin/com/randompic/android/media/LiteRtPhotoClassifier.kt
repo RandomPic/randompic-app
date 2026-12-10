@@ -47,6 +47,9 @@ class LiteRtPhotoClassifier(
 
     override val categories: Set<PhotoCategory> = ImageNetCategories.categories
 
+    /** The model file and the score it takes: changing either analyzes the gallery again (issue #37). */
+    override val version: String = "$MODEL_ASSET@${ImageNetCategories.DEFAULT_MIN_SCORE}"
+
     override suspend fun classify(photo: PhotoInfo): PhotoAnalysis = withContext(dispatcher) {
         mutex.withLock {
             val loaded = model ?: LoadedModel.from(appContext).also { model = it }

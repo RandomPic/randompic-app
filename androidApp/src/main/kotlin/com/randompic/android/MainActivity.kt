@@ -13,6 +13,7 @@ import com.randompic.android.game.ProcessViewModels
 import com.randompic.android.game.Role
 import com.randompic.android.game.SharedPrefsLocalPlayerStore
 import com.randompic.android.media.AndroidMediaPreparer
+import com.randompic.android.media.FileAnalysisStore
 import com.randompic.android.media.LiteRtPhotoClassifier
 import com.randompic.android.simulation.simulatedGames
 import com.randompic.android.ui.GameApp
@@ -30,7 +31,8 @@ class MainActivity : ComponentActivity() {
                     AndroidMediaPreparer(applicationContext),
                     // Null in release builds (issue #19).
                     simulatedGames(applicationContext),
-                    classifier = LiteRtPhotoClassifier(applicationContext)
+                    classifier = LiteRtPhotoClassifier(applicationContext),
+                    analysisStore = FileAnalysisStore.of(applicationContext)
                 )
             }
         }

@@ -6,6 +6,10 @@ import com.randompic.game.GameModePresets
 import com.randompic.media.AlbumSummary
 import com.randompic.media.FailOpenClassifier
 import com.randompic.media.ImportFilters
+import com.randompic.media.AnalysisCache
+import com.randompic.media.AnalysisProgress
+import com.randompic.media.AnalysisStore
+import com.randompic.media.GalleryAnalyzer
 import com.randompic.media.InMemoryAnalysisCache
 import com.randompic.media.MediaFilter
 import com.randompic.media.MediaPreparer
@@ -16,11 +20,13 @@ import com.randompic.media.PhotoCategory
 import com.randompic.media.PhotoClassifier
 import com.randompic.media.PhotoInfo
 import com.randompic.media.PhotoSelection
+import com.randompic.media.StoredAnalysisCache
 import com.randompic.media.albumsOf
 import com.randompic.model.DEFAULT_MIN_PHOTOS
 import com.randompic.model.GameMode
 import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.Session
+import com.randompic.model.SessionState
 import com.randompic.session.ClientError
 import com.randompic.session.ClientPhase
 import com.randompic.session.ClientSession
@@ -81,7 +87,9 @@ data class GameUiState(
     /** The gallery's albums, once read for the filter settings; empty before. Never leave the phone. */
     val galleryAlbums: List<AlbumSummary> = emptyList(),
     /** The categories this phone's classifier can find, to offer leaving them out (issue #36). */
-    val availableCategories: Set<PhotoCategory> = emptySet()
+    val availableCategories: Set<PhotoCategory> = emptySet(),
+    /** Where the lobby's analysis of the gallery stands (issue #37); null before it starts. */
+    val galleryAnalysis: AnalysisProgress? = null
 ) {
     val isHost: Boolean get() = role == Role.HOST
 
@@ -104,14 +112,24 @@ class GameViewModel(
     /** The period filter counts back from this time. */
     private val clock: () -> Long = System::currentTimeMillis,
     /** Finds documents and screens on the phone (issue #36); none until the app embeds its model. */
-    private val classifier: PhotoClassifier = NoClassifier
+    private val classifier: PhotoClassifier = NoClassifier,
+    /** Keeps the analyses of earlier imports and lobbies between launches (issue #37); none in tests. */
+    analysisStore: AnalysisStore? = null
 ) : ViewModel() {
+
+    /** Valid for this classifier's version only: a new model analyzes the gallery again. */
+    private val analysisCache: AnalysisCache =
+        analysisStore?.let { StoredAnalysisCache(it, classifier.version) } ?: InMemoryAnalysisCache()
 
     /**
      * Read from the gallery when the player opens the filter settings; kept for this process.
      * Declared before [_uiState], whose first value reads it.
      */
     private var galleryAlbums: List<AlbumSummary> = emptyList()
+
+    /** The lobby's analysis of the gallery (issue #37). Declared before [_uiState] too. */
+    private var analysisJob: Job? = null
+    private var analysisProgress: AnalysisProgress? = null
 
     private val _uiState = MutableStateFlow(idleState())
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
@@ -231,9 +249,8 @@ class GameViewModel(
             val notYetPicked = object : MediaFilter {
                 override fun accepts(photo: PhotoInfo, analysis: PhotoAnalysis?) = photo.uri !in picked
             }
-            // The classifier's categories join this chain with issue #36.
             val chain = listOf(notYetPicked) + players.importFilters.chain(clock())
-            val selection = PhotoSelection(source, chain, sorting, InMemoryAnalysisCache())
+            val selection = PhotoSelection(source, chain, sorting, analysisCache)
             val found = selection.select(wanted).photos
             if (picked !== pickedPhotos) return@launch
             if (found.size < wanted) {
@@ -241,7 +258,44 @@ class GameViewModel(
                 _uiState.update { it.copy(error = localError) }
             }
             importPhotos(found.map { it.uri })
+            // The rest of the gallery is analyzed while the player waits, for the next import.
+            startGalleryAnalysis(source)
         }
+    }
+
+    /**
+     * Analyzes the gallery in the background while the player waits in the lobby (decision D1,
+     * issue #37): only the photos without a current analysis, those the player's filters keep
+     * first. Stops when the game starts or the player leaves. Nothing to do without a classifier,
+     * when the player leaves out no category, or once the classifier has failed.
+     */
+    fun startGalleryAnalysis(source: MediaSource) {
+        if (classifier.categories.isEmpty() || players.importFilters.excludedCategories.isEmpty()) return
+        // A model that failed once in this process is not tried again in the background.
+        if (sorting.failed) return
+        if (analysisJob?.isActive == true) return
+        if (_uiState.value.session?.state != SessionState.LOBBY) return
+        val priority = players.importFilters.chain(clock())
+        analysisJob = viewModelScope.launch {
+            GalleryAnalyzer(source, sorting, analysisCache).analyze(priority) { progress ->
+                analysisProgress = progress
+                _uiState.update { it.copy(galleryAnalysis = progress) }
+            }
+        }
+    }
+
+    /** Forgets every stored analysis, as the player can ask in the filter settings (issue #37). */
+    fun clearGalleryAnalysis() {
+        stopGalleryAnalysis()
+        analysisCache.clear()
+        analysisProgress = null
+        _uiState.update { it.copy(galleryAnalysis = null) }
+    }
+
+    /** Forgets every stored analysis and analyzes the gallery again from the start. */
+    fun analyzeGalleryAgain(source: MediaSource) {
+        clearGalleryAnalysis()
+        startGalleryAnalysis(source)
     }
 
     /** Keeps the player's filters for this import and the next games. */
@@ -332,7 +386,18 @@ class GameViewModel(
         watchJob = viewModelScope.launch { states.collect(render) }
     }
 
+    private fun stopGalleryAnalysis() {
+        analysisJob?.cancel()
+        analysisJob = null
+    }
+
+    /** The analysis is for the wait in the lobby: once the game starts, the phone has other work. */
+    private fun stopGalleryAnalysisOutsideTheLobby(session: Session?) {
+        if (session?.state != SessionState.LOBBY) stopGalleryAnalysis()
+    }
+
     private fun renderHost(session: HostSession, state: HostSessionState) {
+        stopGalleryAnalysisOutsideTheLobby(state.session)
         _uiState.value = idleState().copy(
             role = Role.HOST,
             pendingConnection = state.pendingConnections.firstOrNull(),
@@ -344,6 +409,7 @@ class GameViewModel(
     }
 
     private fun renderGuest(state: ClientSessionState) {
+        stopGalleryAnalysisOutsideTheLobby(state.session)
         if (state.phase == ClientPhase.ENDED) {
             // A controller serves one session: drop it, and keep why it ended for the player.
             endSession()
@@ -365,6 +431,7 @@ class GameViewModel(
     }
 
     private fun endSession() {
+        stopGalleryAnalysis()
         watchJob?.cancel()
         watchJob = null
         host?.close()
@@ -387,6 +454,7 @@ class GameViewModel(
         displayName = players.displayName,
         importFilters = players.importFilters,
         galleryAlbums = galleryAlbums,
-        availableCategories = classifier.categories
+        availableCategories = classifier.categories,
+        galleryAnalysis = analysisProgress
     )
 }
