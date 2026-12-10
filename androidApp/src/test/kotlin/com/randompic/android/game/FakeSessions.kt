@@ -1,10 +1,11 @@
 package com.randompic.android.game
 
+import com.randompic.game.GameModePresets
 import com.randompic.model.GameMode
 import com.randompic.model.Player
 import com.randompic.model.Session
 import com.randompic.model.SessionState
-import com.randompic.game.GameModePresets
+import com.randompic.model.sanitizeDisplayName
 import com.randompic.session.ClientSession
 import com.randompic.session.ClientSessionState
 import com.randompic.session.HostSession
@@ -73,7 +74,7 @@ class FakeSessionFactory : SessionFactory {
 
 class InMemoryPlayerStore(override val playerId: String = "me", name: String = "Me") : LocalPlayerStore {
     override var displayName: String = name
-        set(value) { normalizeDisplayName(value)?.let { field = it } }
+        set(value) { sanitizeDisplayName(value)?.let { field = it } }
 }
 
 /**

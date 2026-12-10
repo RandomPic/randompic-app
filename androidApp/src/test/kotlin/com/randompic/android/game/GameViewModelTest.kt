@@ -71,6 +71,26 @@ class GameViewModelTest {
     }
 
     @Test
+    fun noGameIsHostedOrSearchedBeforeThePlayerHasAName() {
+        val factory = viewModelFactory { initializer { GameViewModel(InMemoryPlayerStore(name = ""), sessions, preparer) } }
+        val firstLaunch = ViewModelProvider.create(ViewModelStore(), factory)[GameViewModel::class]
+
+        firstLaunch.hostGame()
+        firstLaunch.findGames()
+
+        assertEquals("", firstLaunch.uiState.value.displayName)
+        assertTrue(sessions.hosts.isEmpty() && sessions.guests.isEmpty())
+        assertEquals(Role.NONE, firstLaunch.uiState.value.role)
+    }
+
+    @Test
+    fun aTypedNameIsCleanedBeforeItIsStored() {
+        viewModel.setDisplayName("\u202EAl\u0000ice" + "e".repeat(100))
+
+        assertEquals("Alice" + "e".repeat(19), ui.displayName)
+    }
+
+    @Test
     fun hostingStartsAHostSessionUnderThePlayersName() {
         viewModel.setDisplayName("Alice")
         viewModel.hostGame()

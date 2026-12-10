@@ -87,7 +87,9 @@ fun GameApp(viewModel: GameViewModel) {
                 onEndpointSelected = viewModel::joinGame,
                 modifier = modifier,
                 // Debug builds only; empty in release. Needs no radio, so no permission.
-                extraActions = { SimulatedGameEntry(onStart = viewModel::hostSimulatedGame) }
+                extraActions = {
+                    SimulatedGameEntry(enabled = state.displayName.isNotEmpty(), onStart = viewModel::hostSimulatedGame)
+                }
             )
 
             SessionState.LOBBY -> LobbyScreen(

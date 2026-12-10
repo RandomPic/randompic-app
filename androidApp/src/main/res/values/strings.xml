@@ -5,6 +5,7 @@
     <!-- Start -->
     <string name="app_tagline">Discover who took that photo!</string>
     <string name="your_name">Your name</string>
+    <string name="choose_name_first">Choose the name the other players will see</string>
     <string name="host_game">HOST GAME</string>
     <string name="join_game">JOIN GAME</string>
     <string name="looking_for_games">Looking for nearby games…</string>
