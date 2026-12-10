@@ -528,7 +528,7 @@ class HostSessionControllerTest {
         assertNull(room.host.state.value.currentRoundUri)
         assertNull(carol.receivedMedia["b1"])
         assertEquals(HostError.Transport(TransportOperation.RECEIVE_MEDIA), room.host.state.value.error)
-        assertEquals(session, carol.session)
+        assertEquals(session.viewFor("p-carol"), carol.session)
     }
 
     @Test

@@ -223,7 +223,7 @@ class GameSimulation(
         assertTrue(now.pickPool.none { it !in now.playedItemIds && now.mediaOwners[it] == ownerId }, "$context: their photos left the draw")
         scope.advanceUntilIdle()
         for (guest in connectedGuests) {
-            assertEquals(host.state.value.session, guest.state.session, "$context: ${guest.id} follows the skip")
+            assertEquals(host.state.value.session.viewFor(guest.id), guest.state.session, "$context: ${guest.id} follows the skip")
         }
         return true
     }
