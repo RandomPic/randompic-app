@@ -64,8 +64,7 @@ de vraies photos, rangées dans des sous-dossiers `document/`, `screen/` et `kee
 
 ## Premiers chiffres (ordinateur, 10 déc. 2026)
 
-Obtenus avec le script sur ordinateur (Linux x86_64, LiteRT pour Python), pas encore sur
-émulateur. **Le corpus est dessiné par un script** : les paysages y sont des aplats de couleur, que
+Obtenus avec le script sur ordinateur (Linux x86_64, LiteRT pour Python). **Le corpus est dessiné par un script** : les paysages y sont des aplats de couleur, que
 le modèle prend parfois pour des écrans. Sur de vraies photos, les erreurs ne seront pas les mêmes.
 
 | Seuil | Documents : précision | Documents : rappel | Écrans : précision | Écrans : rappel |
@@ -83,7 +82,24 @@ le modèle prend parfois pour des écrans. Sur de vraies photos, les erreurs ne 
   0,27, et un tableau blanc que le modèle prend pour une horloge.
 - Environ 7 ms par photo sur ce processeur.
 
-**Seuils proposés**, à confirmer par le rapport des émulateurs puis par de vraies photos :
+## Sur les émulateurs x86_64 de la CI (10 déc. 2026)
+
+Le test instrumenté passe sur les émulateurs API 26 et 35, et le modèle n'a planté sur aucun des
+deux (question B1). Sur API 26, les 2 photos HEIC ne se décodent pas et sont gardées, comme prévu.
+Les chiffres sont très proches de ceux de l'ordinateur :
+
+| Seuil | Documents : précision | Documents : rappel | Écrans : précision | Écrans : rappel |
+|---|---|---|---|---|
+| 0,2 | 90 % | 95 % | 50 à 52 % | 100 % |
+| 0,3 (actuel) | 94 % | 85 % | 58 % | 100 % |
+| 0,4 | 100 % | 60 à 65 % | 65 % | 100 % |
+| 0,5 | 100 % | 35 % | 73 % | 100 % |
+| 0,7 | 100 % | 10 % | 100 % | 100 % |
+
+Durée par photo : médiane 21 ms sur API 26, 258 ms sur API 35 (jusqu'à 5 s pour la première, qui
+charge le modèle). Reste à mesurer sur ARM64 (Mac ou Firebase Test Lab) et sur de vrais téléphones.
+
+**Seuils proposés**, à confirmer sur de vraies photos :
 
 - **Écrans : 0,7 au lieu de 0,3.** Aucune capture n'est perdue, et les fausses détections
   disparaissent du corpus. Une photo écartée à tort coûte plus cher qu'une capture gardée, qui ne
