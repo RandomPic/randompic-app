@@ -4,6 +4,9 @@ import android.content.Context
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.randompic.media.AlbumChoice
+import com.randompic.media.ImportFilters
+import com.randompic.media.ImportPeriod
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -39,5 +42,33 @@ class SharedPrefsLocalPlayerStoreTest {
     @Test
     fun theIdStaysTheSameBetweenLaunches() {
         assertEquals(SharedPrefsLocalPlayerStore(context).playerId, SharedPrefsLocalPlayerStore(context).playerId)
+    }
+
+    @Test
+    fun theImportFiltersStartAtTheirDefaultsAndAreKeptBetweenLaunches() {
+        assertEquals(ImportFilters(), SharedPrefsLocalPlayerStore(context).importFilters)
+        val chosen = ImportFilters(
+            period = ImportPeriod.LAST_3_YEARS,
+            albumChoice = AlbumChoice.EXCEPT,
+            chosenAlbums = setOf("Moi", "WhatsApp Images"),
+            excludeScreenshots = false
+        )
+
+        SharedPrefsLocalPlayerStore(context).importFilters = chosen
+
+        assertEquals(chosen, SharedPrefsLocalPlayerStore(context).importFilters)
+    }
+
+    @Test
+    fun anUnknownStoredChoiceFallsBackToTheDefault() {
+        context.getSharedPreferences("random_pic_player", Context.MODE_PRIVATE).edit()
+            .putString("import_period", "LAST_CENTURY")
+            .putString("import_album_choice", "SOME")
+            .commit()
+
+        val filters = SharedPrefsLocalPlayerStore(context).importFilters
+
+        assertEquals(ImportPeriod.ANY_TIME, filters.period)
+        assertEquals(AlbumChoice.ALL, filters.albumChoice)
     }
 }
