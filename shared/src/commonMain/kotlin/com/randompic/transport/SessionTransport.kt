@@ -36,12 +36,12 @@ const val MAX_MEDIA_BYTES: Long = 15L * 1024 * 1024
  *
  * Transports may call it on any thread: it must only read thread-safe state.
  */
-fun interface MediaFilter {
+fun interface IncomingMediaFilter {
     fun accepts(endpointId: String, mediaId: String): Boolean
 
     companion object {
         /** The default until a controller installs its own. */
-        val AcceptAll = MediaFilter { _, _ -> true }
+        val AcceptAll = IncomingMediaFilter { _, _ -> true }
     }
 }
 
@@ -144,7 +144,7 @@ interface SessionTransport {
      * and the media id reports it. The filter is asked when the file is announced and again when
      * it has arrived, since the round may have moved on in between.
      */
-    fun setMediaFilter(filter: MediaFilter)
+    fun setMediaFilter(filter: IncomingMediaFilter)
 
     /**
      * Leaves the session: stops advertising and discovery and drops every connection and pending

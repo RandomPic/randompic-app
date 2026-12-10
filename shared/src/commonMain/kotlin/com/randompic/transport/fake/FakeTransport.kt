@@ -3,7 +3,7 @@ package com.randompic.transport.fake
 import com.randompic.protocol.NetMessage
 import com.randompic.transport.DiscoveredEndpoint
 import com.randompic.transport.MAX_MEDIA_BYTES
-import com.randompic.transport.MediaFilter
+import com.randompic.transport.IncomingMediaFilter
 import com.randompic.transport.SessionTransport
 import com.randompic.transport.TransportEvent
 import com.randompic.transport.TransportOperation
@@ -38,7 +38,7 @@ class FakeTransport internal constructor(
 
     private val localMedia = mutableMapOf<String, ByteArray>()
     private val receivedMedia = mutableMapOf<String, ByteArray>()
-    private var mediaFilter: MediaFilter = MediaFilter.AcceptAll
+    private var mediaFilter: IncomingMediaFilter = IncomingMediaFilter.AcceptAll
 
     /** Makes [bytes] readable at [uri], as a photo imported on this device. */
     fun addLocalMedia(uri: String, bytes: ByteArray) {
@@ -99,7 +99,7 @@ class FakeTransport internal constructor(
         network.leave(this)
     }
 
-    override fun setMediaFilter(filter: MediaFilter) {
+    override fun setMediaFilter(filter: IncomingMediaFilter) {
         mediaFilter = filter
     }
 

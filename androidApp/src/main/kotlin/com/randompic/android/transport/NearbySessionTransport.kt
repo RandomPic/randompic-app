@@ -8,7 +8,7 @@ import com.randompic.protocol.NetMessage
 import com.randompic.protocol.ProtocolCodec
 import com.randompic.transport.DiscoveredEndpoint
 import com.randompic.transport.MAX_MEDIA_BYTES
-import com.randompic.transport.MediaFilter
+import com.randompic.transport.IncomingMediaFilter
 import com.randompic.transport.PendingConnection
 import com.randompic.transport.SessionTransport
 import com.randompic.transport.TransportEvent
@@ -48,7 +48,7 @@ val DEFAULT_NEARBY_STRATEGY = NearbyStrategy.P2P_STAR
  *
  * Photos: [sendMedia] sends a [NetMessage.MediaHeader] then the file; the receiver binds them with
  * [MediaPayloadAssembler], whatever their order of arrival. The receiver cancels a file its
- * [MediaFilter] refuses as soon as the header arrives, and one larger than [MAX_MEDIA_BYTES] as soon
+ * [IncomingMediaFilter] refuses as soon as the header arrives, and one larger than [MAX_MEDIA_BYTES] as soon
  * as Nearby gives its size; it asks the filter again once the file is bound (issue #22).
  *
  * All Nearby access goes through [NearbyClient], so this class runs on the JVM against a simulated
@@ -87,7 +87,7 @@ class NearbySessionTransport(
     private val peerIndices = ConcurrentHashMap<String, Int>()
 
     @Volatile
-    private var mediaFilter: MediaFilter = MediaFilter.AcceptAll
+    private var mediaFilter: IncomingMediaFilter = IncomingMediaFilter.AcceptAll
 
     /** Files refused from their header before Nearby announced them: cancelled when they start. */
     private val refusedPayloads = ConcurrentHashMap.newKeySet<Long>()
@@ -165,7 +165,7 @@ class NearbySessionTransport(
         peerIndices.clear()
     }
 
-    override fun setMediaFilter(filter: MediaFilter) {
+    override fun setMediaFilter(filter: IncomingMediaFilter) {
         mediaFilter = filter
     }
 
