@@ -28,6 +28,9 @@ enum class PermissionKind {
 @Serializable
 enum class SessionStateKind { LOBBY, IN_ROUND, REVEAL, ENDED }
 
+@Serializable
+enum class SkipReason { PHOTO_NEVER_ARRIVED, OWNER_LEFT }
+
 /**
  * One recorded diagnostic fact.
  *
@@ -127,6 +130,15 @@ sealed interface DiagnosticEvent {
     data class RoundAdvanced(
         override val atMs: Long,
         val roundNumber: Int
+    ) : DiagnosticEvent
+
+    /** A round given up before its vote (spec §8), so its photo is not silently lost from the count. */
+    @Serializable
+    @SerialName("round_skipped")
+    data class RoundSkipped(
+        override val atMs: Long,
+        val roundNumber: Int,
+        val reason: SkipReason
     ) : DiagnosticEvent
 
     @Serializable

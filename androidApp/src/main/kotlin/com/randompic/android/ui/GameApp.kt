@@ -45,7 +45,7 @@ fun GameApp(viewModel: GameViewModel) {
 
     LaunchedEffect(state.error) {
         state.error?.let {
-            snackbar.showSnackbar(resources.getString(errorMessage(it)))
+            snackbar.showSnackbar(errorText(it) { id, args -> resources.getString(id, *args) })
             viewModel.dismissError()
         }
     }

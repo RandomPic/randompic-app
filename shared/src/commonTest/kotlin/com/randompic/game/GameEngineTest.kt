@@ -149,6 +149,33 @@ class GameEngineTest {
         assertFalse(engine.canStart(session()))
     }
 
+    @Test
+    fun thePlayersUnderTheMinimumAreNamedInLobbyOrder() {
+        val champion = GameMode(
+            "Champion", FixedPointScoring, MinimumPhotosConstraint(2),
+            SingleSession, ImmediateReveal
+        )
+        var s = session(mode = champion, players = listOf(host, p2, p3))
+        s = engine.reduce(s, GameEvent.ManifestReceived("p2", listOf("b1", "b2")))
+        s = engine.reduce(s, GameEvent.ManifestReceived("p3", listOf("c1")))
+
+        assertEquals(listOf(host, p3), engine.playersShortOfPhotos(s))
+
+        s = engine.reduce(s, GameEvent.ManifestReceived("host1", listOf("h1", "h2")))
+        s = engine.reduce(s, GameEvent.ManifestReceived("p3", listOf("c2")))
+        assertEquals(emptyList(), engine.playersShortOfPhotos(s))
+    }
+
+    @Test
+    fun withoutAMinimumEveryoneIsShortUntilSomebodyImports() {
+        var s = session(players = listOf(host, p2))
+        assertEquals(listOf(host, p2), engine.playersShortOfPhotos(s))
+
+        s = engine.reduce(s, GameEvent.ManifestReceived("p2", listOf("b1")))
+        assertEquals(emptyList(), engine.playersShortOfPhotos(s))
+        assertTrue(engine.canStart(s))
+    }
+
     // --- Rounds --------------------------------------------------------------
 
     @Test
@@ -235,6 +262,130 @@ class GameEngineTest {
         s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", clock))
         s = engine.reduce(s, GameEvent.PlayerLeft("p2"))
         assertNull(s.currentRound!!.votes["p2"])
+    }
+
+    @Test
+    fun aDepartedPlayersUnplayedPhotosLeaveTheDraw() {
+        var s = session(
+            players = listOf(host, p2, p3),
+            pool = listOf("h1", "b1", "b2"),
+            owners = mapOf("h1" to "host1", "b1" to "p2", "b2" to "p2")
+        ).copy(manifestSizes = mapOf("host1" to 1, "p2" to 2))
+        s = engine.reduce(s, GameEvent.PlayerLeft("p2"))
+
+        assertEquals(listOf("h1"), s.pickPool)
+        assertEquals(mapOf("h1" to "host1"), s.mediaOwners)
+        assertNull(s.manifestSizes["p2"], "a rejoin counts their photos again from zero")
+
+        // Every round that follows shows the host's photo only, then the game ends.
+        s = engine.reduce(s, GameEvent.StartSession)
+        assertEquals("h1", s.currentRound!!.mediaItemId)
+        s = engine.reduce(s, GameEvent.TimeExpired)
+        s = engine.reduce(s, GameEvent.NextRound)
+        assertEquals(SessionState.ENDED, s.state)
+    }
+
+    @Test
+    fun aDepartedPlayersPhotosNeverComeUpMidGame() {
+        val pool = (1..6).map { "h$it" } + (1..6).map { "b$it" }
+        var s = session(
+            players = listOf(host, p2, p3),
+            pool = pool,
+            owners = pool.associateWith { if (it.startsWith("h")) "host1" else "p2" }
+        )
+        s = engine.reduce(s, GameEvent.StartSession)
+        // Leave while a host photo is on screen, so the round itself goes on.
+        while (s.mediaOwners[s.currentRound!!.mediaItemId] != "host1") {
+            s = engine.reduce(s, GameEvent.TimeExpired)
+            s = engine.reduce(s, GameEvent.NextRound)
+        }
+        val shownBefore = s.playedItemIds
+        s = engine.reduce(s, GameEvent.PlayerLeft("p2"))
+        assertEquals(SessionState.IN_ROUND, s.state)
+
+        val shownAfter = mutableListOf<String>()
+        while (s.state != SessionState.ENDED) {
+            s = engine.reduce(s, GameEvent.TimeExpired)
+            s = engine.reduce(s, GameEvent.NextRound)
+            s.currentRound?.let { shownAfter += it.mediaItemId }
+        }
+        assertTrue(shownAfter.none { it.startsWith("b") }, "shown after p2 left: $shownAfter")
+        assertTrue(shownBefore.filter { it.startsWith("b") }.all { s.mediaOwners[it] == "p2" }, "played photos keep their owner")
+    }
+
+    @Test
+    fun theRoundIsSkippedWhenItsPhotosOwnerLeaves() {
+        var s = startOnBobsPhoto()
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p3", "p2", clock))
+
+        s = engine.reduce(s, GameEvent.PlayerLeft("p2"))
+
+        assertEquals(SessionState.IN_ROUND, s.state, "the next photo is on screen at once")
+        assertEquals("h1", s.currentRound!!.mediaItemId)
+        assertEquals(1, s.roundNumber, "the skipped round does not count")
+        assertTrue(s.currentRound!!.votes.isEmpty(), "votes on the skipped photo are dropped")
+        assertTrue(s.scores.isEmpty(), "nobody scores on a skipped round")
+    }
+
+    @Test
+    fun theGameEndsWhenTheLeaversPhotoWasTheLastOne() {
+        var s = session(players = listOf(host, p2), pool = listOf("b1"), owners = mapOf("b1" to "p2"))
+        s = engine.reduce(s, GameEvent.StartSession)
+        s = engine.reduce(s, GameEvent.PlayerLeft("p2"))
+        assertEquals(SessionState.ENDED, s.state)
+        assertNull(s.currentRound)
+        assertEquals(0, s.roundNumber)
+    }
+
+    @Test
+    fun aRevealOfTheLeaversPhotoStaysOnScreen() {
+        var s = startOnBobsPhoto()
+        s = engine.reduce(s, GameEvent.TimeExpired)
+        val revealed = s.currentRound!!.revealedOwnerId
+        s = engine.reduce(s, GameEvent.PlayerLeft("p2"))
+        assertEquals(SessionState.REVEAL, s.state)
+        assertEquals("p2", revealed)
+        assertEquals(revealed, s.currentRound!!.revealedOwnerId)
+    }
+
+    @Test
+    fun aPhotoThatCannotArriveSkipsItsRound() {
+        var s = startOnBobsPhoto()
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p3", "p2", clock))
+
+        s = engine.reduce(s, GameEvent.MediaUnavailable("b1"))
+
+        assertEquals(SessionState.IN_ROUND, s.state, "the next photo is on screen at once")
+        assertEquals("h1", s.currentRound!!.mediaItemId)
+        assertEquals(1, s.roundNumber, "the skipped round does not count")
+        assertTrue(s.currentRound!!.votes.isEmpty(), "votes on the skipped photo are dropped")
+        assertTrue("b1" in s.playedItemIds, "the skipped photo does not come back")
+        assertEquals(listOf(host, p2, p3), s.players, "its owner stays in the game")
+    }
+
+    @Test
+    fun anotherPhotoThanTheRoundsChangesNothing() {
+        val s = startOnBobsPhoto()
+
+        assertEquals(s, engine.reduce(s, GameEvent.MediaUnavailable("h1")))
+        val revealed = engine.reduce(s, GameEvent.TimeExpired)
+        assertEquals(revealed, engine.reduce(revealed, GameEvent.MediaUnavailable("b1")), "a shown result stays")
+    }
+
+    @Test
+    fun theGameEndsWhenTheMissingPhotoWasTheLastOne() {
+        var s = session(players = listOf(host, p2), pool = listOf("b1"), owners = mapOf("b1" to "p2"))
+        s = engine.reduce(s, GameEvent.StartSession)
+        s = engine.reduce(s, GameEvent.MediaUnavailable("b1"))
+        assertEquals(SessionState.ENDED, s.state)
+        assertEquals(0, s.roundNumber)
+    }
+
+    /** Three players, p2's photo "b1" on screen first, the host's "h1" still to come. */
+    private fun startOnBobsPhoto(): Session {
+        val lobby = session(players = listOf(host, p2, p3), pool = listOf("b1", "h1"), owners = mapOf("b1" to "p2", "h1" to "host1"))
+        return generateSequence { engine.reduce(lobby, GameEvent.StartSession) }
+            .first { it.currentRound?.mediaItemId == "b1" }
     }
 
     // --- Scoring -------------------------------------------------------------
