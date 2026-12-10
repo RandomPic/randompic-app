@@ -78,7 +78,9 @@ class NearbyPartySimulationTest {
                 assertContentEquals(photos.getValue(mediaId), File(URI(uri!!)).readBytes())
             }
             val owner = session.mediaOwners.getValue(mediaId)
-            if (owner == "alice") guest.submitVote("alice") else host.submitVote("bob")
+            // Both vote, the photo's owner included (spec §1).
+            host.submitVote(owner)
+            guest.submitVote(owner)
             assertEquals(SessionState.REVEAL, host.state.value.session.state)
             host.nextRound()
         }
