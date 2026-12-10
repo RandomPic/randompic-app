@@ -88,6 +88,11 @@ class GameViewModel(
     private var watchJob: Job? = null
     private var pickedPhotos = PickedPhotos()
 
+    init {
+        // Copies left by a session whose process was killed go now (audit S6, PRIVACY.md).
+        preparer.clear()
+    }
+
     fun setDisplayName(name: String) {
         players.displayName = name
         _uiState.update { it.copy(displayName = players.displayName) }
