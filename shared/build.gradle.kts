@@ -43,3 +43,15 @@ kotlin {
         }
     }
 }
+
+// The tests read files outside this module: the protocol vectors (issue #12) and the test
+// photo corpus (issue #77). Declare them as inputs, so that a change there runs the tests
+// again instead of reusing an up-to-date or cached result.
+tasks.withType<Test>().configureEach {
+    inputs.dir(rootProject.layout.projectDirectory.dir("protocol/vectors"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("protocolVectors")
+    inputs.files(rootProject.layout.projectDirectory.files("testdata").asFileTree)
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("testData")
+}
