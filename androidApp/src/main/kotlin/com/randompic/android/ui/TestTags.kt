@@ -9,6 +9,9 @@ object TestTags {
     const val MORE_PHOTOS = "more_photos"
     const val FILTERS_BUTTON = "filters_button"
     const val SCREENSHOTS_SWITCH = "screenshots_switch"
+    const val ANALYSIS_STATUS = "analysis_status"
+    const val ANALYZE_AGAIN = "analyze_again"
+    const val CLEAR_ANALYSIS = "clear_analysis"
 
     fun category(category: com.randompic.media.PhotoCategory) = "category_${category.name}"
 }

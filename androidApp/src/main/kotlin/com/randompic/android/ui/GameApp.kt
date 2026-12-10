@@ -59,6 +59,13 @@ fun GameApp(viewModel: GameViewModel) {
             viewModel.dismissError()
         }
     }
+    // The gallery is analyzed while the player waits in the lobby (decision D1, issue #37), when
+    // they already shared it: the lobby never asks for the permission by itself. A category the
+    // player starts leaving out in the filters starts it too.
+    val inLobby = state.session?.state == SessionState.LOBBY
+    LaunchedEffect(inLobby, state.importFilters.excludedCategories) {
+        if (inLobby) gallerySource(context)?.let(viewModel::startGalleryAnalysis)
+    }
     LaunchedEffect(permissionsDenied) {
         if (permissionsDenied) {
             snackbar.showSnackbar(resources.getString(R.string.permissions_denied))
@@ -84,7 +91,10 @@ fun GameApp(viewModel: GameViewModel) {
                 albums = state.galleryAlbums,
                 onFiltersChanged = viewModel::changeImportFilters,
                 onDismiss = { showFilters = false },
-                availableCategories = state.availableCategories
+                availableCategories = state.availableCategories,
+                analysis = state.galleryAnalysis,
+                onAnalyzeAgain = { gallerySource(context)?.let(viewModel::analyzeGalleryAgain) },
+                onClearAnalysis = viewModel::clearGalleryAnalysis
             )
         }
         state.pendingConnection?.let { pending ->
