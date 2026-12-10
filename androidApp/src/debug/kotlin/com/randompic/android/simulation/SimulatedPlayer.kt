@@ -54,10 +54,11 @@ class SimulatedPlayer(
     private fun maybeVote(state: ClientSessionState) {
         val session = state.session ?: return
         val round = session.currentRound ?: return
-        if (session.state != SessionState.IN_ROUND || state.isRoundOwner || state.hasVoted) return
+        if (session.state != SessionState.IN_ROUND || state.hasVoted) return
         if (votedRoundStart == round.startedAt) return
         votedRoundStart = round.startedAt
-        val candidates = session.players.map { it.id }.filter { it != state.localPlayerId }
+        // A bot guesses among everyone, itself included, like a player (spec §1).
+        val candidates = session.players.map { it.id }
         if (candidates.isEmpty()) return
         val guess = candidates[random.nextInt(candidates.size)]
         scope.launch {

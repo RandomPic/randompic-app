@@ -113,7 +113,7 @@ class GameScreensScreenshotTest {
 
     @Test
     fun roundWhileThePhotoArrives() = capture("round_loading") {
-        RoundScreen(null, "m1", listOf(alice, bob, chloe), isRoundOwner = false, hasVoted = false, secondsRemaining = 12, onVoteSubmitted = {})
+        RoundScreen(null, "m1", listOf(alice, bob, chloe), hasVoted = false, secondsRemaining = 12, onVoteSubmitted = {})
     }
 
     @Test
@@ -121,7 +121,7 @@ class GameScreensScreenshotTest {
         val uri = samplePhoto().toURI().toString()
         compose.setContent {
             RandomPicTheme {
-                RoundScreen(uri, "m1", listOf(alice, bob, chloe), isRoundOwner = false, hasVoted = false, secondsRemaining = 12, onVoteSubmitted = {})
+                RoundScreen(uri, "m1", listOf(alice, bob, chloe), hasVoted = false, secondsRemaining = 12, onVoteSubmitted = {})
             }
         }
         // The photo is decoded off the main thread: wait until it replaces the placeholder.
@@ -132,13 +132,8 @@ class GameScreensScreenshotTest {
     }
 
     @Test
-    fun roundForTheOwner() = capture("round_owner") {
-        RoundScreen(null, "m1", listOf(alice, bob), isRoundOwner = true, hasVoted = false, secondsRemaining = 12, onVoteSubmitted = {})
-    }
-
-    @Test
     fun roundAfterVoting() = capture("round_voted") {
-        RoundScreen(null, "m1", listOf(alice, bob), isRoundOwner = false, hasVoted = true, secondsRemaining = 3, onVoteSubmitted = {})
+        RoundScreen(null, "m1", listOf(alice, bob), hasVoted = true, secondsRemaining = 3, onVoteSubmitted = {})
     }
 
     @Test

@@ -70,7 +70,7 @@ class GameSimulationTest {
         val timeoutMs = 30_000L
         val timedOut = record.rounds.filter { it.revealedAfterMs > timeoutMs }
         assertTrue(timedOut.isNotEmpty(), "the seed has rounds where someone stays silent")
-        assertTrue(timedOut.all { it.votes.size < 5 }, "the timer only reveals rounds still missing a vote")
+        assertTrue(timedOut.all { it.votes.size < 6 }, "the timer only reveals rounds still missing a vote")
     }
 
     // --- Same seed, same game ------------------------------------------------------------------

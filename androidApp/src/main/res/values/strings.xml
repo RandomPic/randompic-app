@@ -43,7 +43,6 @@
 
     <!-- Round -->
     <string name="whose_photo">Whose photo is this?</string>
-    <string name="your_photo_waiting">This one is yours — waiting for the others to guess…</string>
     <string name="submit_vote">SUBMIT VOTE</string>
     <string name="vote_submitted">Vote submitted. Waiting for the others…</string>
     <string name="loading_photo">Loading photo…</string>

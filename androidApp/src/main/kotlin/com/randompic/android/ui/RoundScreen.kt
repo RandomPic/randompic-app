@@ -39,13 +39,15 @@ import com.randompic.android.ui.theme.ScreenBackground
 import com.randompic.android.ui.theme.SurfaceDisabled
 import com.randompic.model.Player
 
-/** A round: the photo, the countdown, and the vote, unless this player owns the photo or has voted. */
+/**
+ * A round: the photo, the countdown, and the vote until this player has voted. Every player sees
+ * the same screen, the photo's owner included, so it never gives the answer away (spec §1).
+ */
 @Composable
 fun RoundScreen(
     mediaUri: String?,
     mediaId: String,
     players: List<Player>,
-    isRoundOwner: Boolean,
     hasVoted: Boolean,
     secondsRemaining: Int?,
     onVoteSubmitted: (String) -> Unit,
@@ -74,7 +76,6 @@ fun RoundScreen(
             }
 
             when {
-                isRoundOwner -> WaitingText(stringResource(R.string.your_photo_waiting), Modifier.weight(0.45f))
                 hasVoted -> WaitingText(stringResource(R.string.vote_submitted), Modifier.weight(0.45f))
                 else -> {
                     Text(

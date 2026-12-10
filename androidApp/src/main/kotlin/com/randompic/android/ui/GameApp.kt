@@ -110,7 +110,6 @@ fun GameApp(viewModel: GameViewModel) {
                 mediaUri = state.currentRoundUri,
                 mediaId = session.currentRound?.mediaItemId.orEmpty(),
                 players = session.players,
-                isRoundOwner = state.isRoundOwner,
                 hasVoted = state.hasVoted,
                 secondsRemaining = rememberSecondsRemaining(session.currentRound?.deadlineAtMs),
                 onVoteSubmitted = viewModel::submitVote,

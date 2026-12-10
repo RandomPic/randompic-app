@@ -175,12 +175,11 @@ class HostSessionController(
 
     // --- Game ----------------------------------------------------------------------------------
 
-    /** The host's own vote. The owner of the round's photo cannot vote. */
+    /** The host's own vote. Everyone votes, the owner of the round's photo included. */
     override fun submitVote(guessedOwnerId: String) {
         val session = _state.value.session
         val round = session.currentRound ?: return
         if (session.state != SessionState.IN_ROUND) return
-        if (session.mediaOwners[round.mediaItemId] == localPlayer.id) return
         applyEvent(GameEvent.VoteSubmitted(localPlayer.id, guessedOwnerId, clock() - round.startedAt))
     }
 

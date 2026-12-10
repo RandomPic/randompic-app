@@ -143,12 +143,11 @@ class GameScreensTest {
         assertEquals(0, compose.onAllNodesWithText("START GAME").fetchSemanticsNodes().size)
     }
 
-    private fun round(uri: String? = null, isRoundOwner: Boolean = false, hasVoted: Boolean = false) = show {
+    private fun round(uri: String? = null, hasVoted: Boolean = false) = show {
         RoundScreen(
             mediaUri = uri,
             mediaId = "m1",
             players = listOf(alice, bob),
-            isRoundOwner = isRoundOwner,
             hasVoted = hasVoted,
             secondsRemaining = 12,
             onVoteSubmitted = { taps += "vote $it" }
@@ -166,10 +165,12 @@ class GameScreensTest {
     }
 
     @Test
-    fun theOwnerOfThePhotoDoesNotVote() {
-        round(isRoundOwner = true)
-        compose.onNodeWithText("This one is yours — waiting for the others to guess…").assertIsDisplayed()
-        assertEquals(0, compose.onAllNodesWithText("SUBMIT VOTE").fetchSemanticsNodes().size)
+    fun aPlayerCanNameThemselvesAsTheOwner() {
+        // Everyone sees the same vote, the photo's owner included, and anyone can be named (spec §1).
+        round()
+        compose.onNodeWithText("Alice").performClick()
+        compose.onNodeWithText("SUBMIT VOTE").assertIsEnabled().performClick()
+        assertEquals(listOf("vote alice"), taps)
     }
 
     @Test

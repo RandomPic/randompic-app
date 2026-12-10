@@ -267,14 +267,13 @@ class ClientSessionControllerTest {
 
             for (guest in guests) {
                 assertEquals(session, guest.state.session, "${guest.id} renders the host's session")
-                assertEquals(guest.id == owner, guest.state.isRoundOwner)
                 assertContentEquals(photos.getValue(mediaId), party.shownBytes(guest, photos), "${guest.id} shows $mediaId")
             }
 
-            if (owner != alice.id) party.host.submitVote(owner)
-            guests.filter { it.id != owner }.forEach { it.controller.submitVote(owner) }
+            party.host.submitVote(owner)
+            guests.forEach { it.controller.submitVote(owner) }
             advanceUntilIdle()
-            assertTrue(guests.filter { it.id != owner }.all { it.state.hasVoted })
+            assertTrue(guests.all { it.state.hasVoted })
             assertEquals(SessionState.REVEAL, party.host.state.value.session.state, "everyone voted")
             guests.forEach { assertEquals(owner, it.state.session?.currentRound?.revealedOwnerId) }
             party.host.nextRound()
@@ -284,7 +283,8 @@ class ClientSessionControllerTest {
         val final = party.host.state.value.session
         assertEquals(SessionState.ENDED, final.state)
         assertEquals(setOf("a1", "b1", "c1", "d1"), played.toSet())
-        assertEquals(mapOf(alice.id to 3, "p-bob" to 3, "p-carol" to 3, "p-dan" to 3), final.scores)
+        // Four rounds, four right guesses each: everyone recognizes their own photo too.
+        assertEquals(mapOf(alice.id to 4, "p-bob" to 4, "p-carol" to 4, "p-dan" to 4), final.scores)
         guests.forEach {
             assertEquals(final, it.state.session)
             assertNull(it.state.currentRoundUri)
@@ -309,7 +309,7 @@ class ClientSessionControllerTest {
     }
 
     @Test
-    fun ownerCannotVoteOnTheirOwnPhoto() = runTest {
+    fun ownerVotesOnTheirOwnPhotoLikeEveryone() = runTest {
         val party = party()
         val bob = party.joinedGuest("p-bob")
         party.importPhoto(bob, "b1", photo(1))
@@ -317,12 +317,12 @@ class ClientSessionControllerTest {
         party.host.startGame()
         advanceUntilIdle()
 
-        assertTrue(bob.state.isRoundOwner)
         assertEquals("content://p-bob/b1", bob.state.currentRoundUri, "the owner shows their own file")
         bob.controller.submitVote(alice.id)
         advanceUntilIdle()
 
-        assertEquals(emptyMap(), party.host.state.value.session.currentRound!!.votes)
+        assertEquals(alice.id, party.host.state.value.session.currentRound!!.votes.getValue("p-bob").guessedOwnerId)
+        assertTrue(bob.state.hasVoted)
     }
 
     @Test
@@ -378,7 +378,7 @@ class ClientSessionControllerTest {
             val owner = session.mediaOwners.getValue(session.currentRound!!.mediaItemId)
             for (guest in guests) {
                 assertContentEquals(photos.getValue(session.currentRound!!.mediaItemId), party.shownBytes(guest, photos))
-                if (guest.id != owner) guest.controller.submitVote(owner)
+                guest.controller.submitVote(owner)
             }
             party.host.submitVote(owner)
             advanceUntilIdle()
@@ -391,7 +391,7 @@ class ClientSessionControllerTest {
         assertEquals(5, rounds)
         guests.forEach {
             assertEquals(party.host.state.value.session, it.state.session)
-            assertEquals(4, it.state.session?.scores?.get(it.id))
+            assertEquals(5, it.state.session?.scores?.get(it.id), "right on every round, their own included")
         }
     }
 
@@ -412,6 +412,7 @@ class ClientSessionControllerTest {
         advanceUntilIdle()
         assertNotNull(bob.state.currentRoundUri)
 
+        party.host.submitVote(alice.id)
         bob.controller.submitVote(alice.id)
         carol.controller.submitVote(alice.id)
         advanceUntilIdle()
@@ -480,6 +481,7 @@ class ClientSessionControllerTest {
         party.host.startGame()
         advanceUntilIdle()
 
+        party.host.submitVote(alice.id)
         carol.controller.leave()
         bob.controller.submitVote(alice.id)
         advanceUntilIdle()
@@ -548,8 +550,8 @@ class ClientSessionControllerTest {
             val owner = round.mediaOwners.getValue(mediaId)
             assertNotNull(bobAgain.state.currentRoundUri, "Bob shows $mediaId")
             assertNotNull(carol.state.currentRoundUri, "Carol shows $mediaId")
-            if (owner != alice.id) party.host.submitVote(owner)
-            listOf(bobAgain, carol).filter { it.id != owner }.forEach { it.controller.submitVote(owner) }
+            party.host.submitVote(owner)
+            listOf(bobAgain, carol).forEach { it.controller.submitVote(owner) }
             advanceUntilIdle()
             assertEquals(SessionState.REVEAL, party.host.state.value.session.state)
             party.host.nextRound()
@@ -571,6 +573,7 @@ class ClientSessionControllerTest {
         party.host.startGame()
         advanceUntilIdle()
 
+        party.host.submitVote(alice.id)
         party.network.cut(party.hostTransport, bob.transport)
         carol.controller.submitVote(alice.id)
         advanceUntilIdle()
@@ -579,6 +582,7 @@ class ClientSessionControllerTest {
         assertEquals(SessionState.REVEAL, carol.state.session?.state, "Carol's vote was the last one needed")
         party.host.nextRound()
         advanceUntilIdle()
+        party.host.submitVote(alice.id)
         carol.controller.submitVote(alice.id)
         advanceUntilIdle()
         party.host.nextRound()
