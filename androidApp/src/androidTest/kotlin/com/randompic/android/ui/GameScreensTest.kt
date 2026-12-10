@@ -38,10 +38,15 @@ class GameScreensTest {
 
     private fun show(content: @Composable () -> Unit) = compose.setContent { RandomPicTheme(content) }
 
-    private fun start(discovering: Boolean = false, connecting: Boolean = false, endpoints: List<DiscoveredEndpoint> = emptyList()) =
+    private fun start(
+        discovering: Boolean = false,
+        connecting: Boolean = false,
+        endpoints: List<DiscoveredEndpoint> = emptyList(),
+        displayName: String = "Alice"
+    ) =
         show {
             StartScreen(
-                displayName = "Alice",
+                displayName = displayName,
                 discovering = discovering,
                 connecting = connecting,
                 endpoints = endpoints,
@@ -60,6 +65,16 @@ class GameScreensTest {
         compose.onNodeWithText("HOST GAME").performClick()
         compose.onNodeWithText("JOIN GAME").performClick()
         assertEquals(listOf("name Bob", "host", "join"), taps)
+    }
+
+    @Test
+    fun withoutANameTheStartScreenAsksForOneBeforeAnyGame() {
+        start(displayName = "")
+        compose.onNodeWithText("Choose the name the other players will see").assertIsDisplayed()
+        compose.onNodeWithText("HOST GAME").assertIsNotEnabled()
+        compose.onNodeWithText("JOIN GAME").assertIsNotEnabled()
+        compose.onNodeWithText("HOST GAME").performClick()
+        assertEquals(emptyList(), taps)
     }
 
     @Test

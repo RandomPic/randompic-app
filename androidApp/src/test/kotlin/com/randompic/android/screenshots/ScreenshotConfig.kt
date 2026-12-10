@@ -20,8 +20,10 @@ fun referencePath(name: String) = "src/test/screenshots/$name.png"
 /**
  * Runs the capture [block] of the screenshot [name]. When it fails, the failure message carries
  * Roborazzi's compare image (reference | difference | new capture) as base64 PNG between
- * `BEGIN-SCREENSHOT` and `END-SCREENSHOT`: agent sessions cannot download the CI's test reports,
- * but they can read its log and decode the image from it.
+ * `BEGIN-SCREENSHOT` and `END-SCREENSHOT`, then the new capture alone between
+ * `BEGIN-SCREENSHOT-ACTUAL` and `END-SCREENSHOT-ACTUAL`: agent sessions cannot download the CI's
+ * test reports, but they can read its log, decode the images from it, and, after an intended
+ * change, take the new capture as the reference.
  */
 fun reportingScreenshotFailure(name: String, block: () -> Unit) {
     try {
@@ -29,7 +31,18 @@ fun reportingScreenshotFailure(name: String, block: () -> Unit) {
     } catch (failure: AssertionError) {
         val compare = java.io.File("build/outputs/roborazzi/${name}_compare.png")
         if (!compare.isFile) throw failure
-        val image = java.util.Base64.getMimeEncoder(76, "\n".toByteArray()).encodeToString(compare.readBytes())
-        throw AssertionError("${failure.message}\nBEGIN-SCREENSHOT $name\n$image\nEND-SCREENSHOT $name", failure)
+        val actual = java.io.File("build/outputs/roborazzi/${name}_actual.png")
+        val actualBlock = if (actual.isFile) {
+            "\nBEGIN-SCREENSHOT-ACTUAL $name\n${base64(actual)}\nEND-SCREENSHOT-ACTUAL $name"
+        } else {
+            ""
+        }
+        throw AssertionError(
+            "${failure.message}\nBEGIN-SCREENSHOT $name\n${base64(compare)}\nEND-SCREENSHOT $name$actualBlock",
+            failure
+        )
     }
 }
+
+private fun base64(file: java.io.File): String =
+    java.util.Base64.getMimeEncoder(76, "\n".toByteArray()).encodeToString(file.readBytes())

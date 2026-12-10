@@ -119,6 +119,8 @@ fun StartScreen(
                 else -> {
                     // Keyed on the stored name, so a name the store refused (blank) comes back.
                     var name by remember(displayName) { mutableStateOf(displayName) }
+                    // First launch: no game before the player has chosen a name (audit S9).
+                    val hasName = displayName.isNotEmpty()
                     OutlinedTextField(
                         value = name,
                         onValueChange = {
@@ -126,6 +128,9 @@ fun StartScreen(
                             onNameChanged(it)
                         },
                         label = { Text(stringResource(R.string.your_name)) },
+                        supportingText = if (hasName) null else {
+                            { Text(stringResource(R.string.choose_name_first)) }
+                        },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(0.8f).padding(bottom = 32.dp).testTag(TestTags.NAME_FIELD),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -139,6 +144,7 @@ fun StartScreen(
                     )
                     Button(
                         onClick = onHostClicked,
+                        enabled = hasName,
                         modifier = Modifier.fillMaxWidth(0.8f).height(64.dp).clip(RoundedCornerShape(32.dp)),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
                     ) {
@@ -150,9 +156,10 @@ fun StartScreen(
                     Spacer(Modifier.height(24.dp))
                     OutlinedButton(
                         onClick = onJoinClicked,
+                        enabled = hasName,
                         modifier = Modifier.fillMaxWidth(0.8f).height(64.dp).clip(RoundedCornerShape(32.dp)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.secondary),
-                        border = BorderStroke(2.dp, colors.primary)
+                        border = BorderStroke(2.dp, if (hasName) colors.primary else colors.surfaceVariant)
                     ) {
                         Text(
                             text = stringResource(R.string.join_game),
