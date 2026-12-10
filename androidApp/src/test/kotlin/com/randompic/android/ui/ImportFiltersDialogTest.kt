@@ -12,6 +12,7 @@ import com.randompic.media.AlbumChoice
 import com.randompic.media.AlbumSummary
 import com.randompic.media.ImportFilters
 import com.randompic.media.ImportPeriod
+import com.randompic.media.PhotoCategory
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,9 +30,13 @@ class ImportFiltersDialogTest {
     private val albums = listOf(AlbumSummary("Camera", 40), AlbumSummary("Moi", 12))
     private val changes = mutableListOf<ImportFilters>()
 
-    private fun show(filters: ImportFilters, albums: List<AlbumSummary> = this.albums) {
+    private fun show(
+        filters: ImportFilters,
+        albums: List<AlbumSummary> = this.albums,
+        categories: Set<PhotoCategory> = emptySet()
+    ) {
         compose.setContent {
-            RandomPicTheme { ImportFiltersDialog(filters, albums, onFiltersChanged = { changes += it }, onDismiss = {}) }
+            RandomPicTheme { ImportFiltersDialog(filters, albums, onFiltersChanged = { changes += it }, onDismiss = {}, availableCategories = categories) }
         }
     }
 
@@ -87,5 +92,21 @@ class ImportFiltersDialogTest {
     fun everyPeriodAndFolderChoiceHasItsLabel() {
         assertEquals(ImportPeriod.entries.size, ImportPeriod.entries.map(::periodLabel).toSet().size)
         assertEquals(AlbumChoice.entries.size, AlbumChoice.entries.map(::albumChoiceLabel).toSet().size)
+    }
+
+    @Test
+    fun theClassifiersCategoriesCanBeKeptOrLeftOut() {
+        show(ImportFilters(), categories = setOf(PhotoCategory.DOCUMENT, PhotoCategory.SCREEN))
+
+        compose.onNodeWithText("Leave out documents and papers").performScrollTo().performClick()
+
+        assertEquals(setOf(PhotoCategory.SCREEN), changes.single().excludedCategories)
+    }
+
+    @Test
+    fun withoutAClassifierNoCategoryIsOffered() {
+        show(ImportFilters())
+
+        compose.onNodeWithTag(TestTags.category(PhotoCategory.DOCUMENT)).assertDoesNotExist()
     }
 }

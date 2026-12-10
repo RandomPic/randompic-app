@@ -29,7 +29,9 @@ data class ImportFilters(
     val period: ImportPeriod = ImportPeriod.ANY_TIME,
     val albumChoice: AlbumChoice = AlbumChoice.ALL,
     val chosenAlbums: Set<String> = emptySet(),
-    val excludeScreenshots: Boolean = true
+    val excludeScreenshots: Boolean = true,
+    /** Left out when the phone's classifier finds them (issue #36): documents and screens by default. */
+    val excludedCategories: Set<PhotoCategory> = setOf(PhotoCategory.DOCUMENT, PhotoCategory.SCREEN)
 ) {
     /** The filter chain these settings stand for, with the period counted back from [nowMs]. */
     fun chain(nowMs: Long): List<MediaFilter> = buildList {
@@ -40,11 +42,12 @@ data class ImportFilters(
             AlbumChoice.EXCEPT -> if (chosenAlbums.isNotEmpty()) add(ExcludedAlbumsFilter(chosenAlbums))
         }
         if (excludeScreenshots) add(ScreenshotFilter)
+        if (excludedCategories.isNotEmpty()) add(ExcludedCategoriesFilter(excludedCategories))
     }
 
     override fun toString(): String =
         "ImportFilters(period=$period, albumChoice=$albumChoice, chosenAlbums=${chosenAlbums.size}, " +
-            "excludeScreenshots=$excludeScreenshots)"
+            "excludeScreenshots=$excludeScreenshots, excludedCategories=${excludedCategories.map { it.name }})"
 
     private companion object {
         const val DAY_MS = 24L * 60 * 60 * 1_000

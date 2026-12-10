@@ -48,6 +48,11 @@
     <string name="filters_title">Photo filters</string>
     <string name="filters_explanation">Your photos are drawn at random among those these filters keep. Your folders stay on this phone.</string>
     <string name="filters_screenshots">Leave out screenshots</string>
+    <string name="filters_documents">Leave out documents and papers</string>
+    <string name="filters_screens">Leave out photos of screens</string>
+    <string name="filters_receipts">Leave out receipts</string>
+    <string name="filters_whiteboards">Leave out whiteboards</string>
+    <string name="filters_other_category">Leave out other detected photos</string>
     <string name="filters_period">Taken</string>
     <string name="period_any_time">At any time</string>
     <string name="period_last_month">In the last month</string>

@@ -9,7 +9,9 @@ import com.randompic.media.InMemoryAnalysisCache
 import com.randompic.media.MediaFilter
 import com.randompic.media.MediaPreparer
 import com.randompic.media.MediaSource
+import com.randompic.media.NoClassifier
 import com.randompic.media.PhotoAnalysis
+import com.randompic.media.PhotoCategory
 import com.randompic.media.PhotoClassifier
 import com.randompic.media.PhotoInfo
 import com.randompic.media.PhotoSelection
@@ -73,7 +75,9 @@ data class GameUiState(
     /** The player's free filters for the gallery import (issue #35). Never leave the phone. */
     val importFilters: ImportFilters = ImportFilters(),
     /** The gallery's albums, once read for the filter settings; empty before. Never leave the phone. */
-    val galleryAlbums: List<AlbumSummary> = emptyList()
+    val galleryAlbums: List<AlbumSummary> = emptyList(),
+    /** The categories this phone's classifier can find, to offer leaving them out (issue #36). */
+    val availableCategories: Set<PhotoCategory> = emptySet()
 ) {
     val isHost: Boolean get() = role == Role.HOST
 
@@ -94,7 +98,9 @@ class GameViewModel(
     /** Debug builds only; null in release (issue #19). */
     private val simulatedGames: SimulatedGames? = null,
     /** The period filter counts back from this time. */
-    private val clock: () -> Long = System::currentTimeMillis
+    private val clock: () -> Long = System::currentTimeMillis,
+    /** Finds documents and screens on the phone (issue #36); none until the app embeds its model. */
+    private val classifier: PhotoClassifier = NoClassifier
 ) : ViewModel() {
 
     /**
@@ -217,7 +223,7 @@ class GameViewModel(
             }
             // The classifier's categories join this chain with issue #36.
             val chain = listOf(notYetPicked) + players.importFilters.chain(clock())
-            val selection = PhotoSelection(source, chain, NO_CLASSIFIER, InMemoryAnalysisCache())
+            val selection = PhotoSelection(source, chain, classifier, InMemoryAnalysisCache())
             val found = selection.select(wanted).photos
             if (picked !== pickedPhotos) return@launch
             if (found.size < wanted) {
@@ -366,15 +372,11 @@ class GameViewModel(
 
     private fun localPlayer() = LocalPlayer(players.playerId, players.displayName)
 
-    private companion object {
-        /** Never asked while the chain has no filter that needs an analysis. */
-        val NO_CLASSIFIER = PhotoClassifier { PhotoAnalysis(emptySet()) }
-    }
-
     private fun idleState() = GameUiState(
         localPlayerId = players.playerId,
         displayName = players.displayName,
         importFilters = players.importFilters,
-        galleryAlbums = galleryAlbums
+        galleryAlbums = galleryAlbums,
+        availableCategories = classifier.categories
     )
 }

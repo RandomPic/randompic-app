@@ -83,7 +83,8 @@ fun GameApp(viewModel: GameViewModel) {
                 filters = state.importFilters,
                 albums = state.galleryAlbums,
                 onFiltersChanged = viewModel::changeImportFilters,
-                onDismiss = { showFilters = false }
+                onDismiss = { showFilters = false },
+                availableCategories = state.availableCategories
             )
         }
         state.pendingConnection?.let { pending ->

@@ -22,7 +22,13 @@ data class PhotoAnalysis(val categories: Set<PhotoCategory>)
 /** Classifies one photo on the device, from a thumbnail. Costly: the selection calls it last. */
 fun interface PhotoClassifier {
     suspend fun classify(photo: PhotoInfo): PhotoAnalysis
+
+    /** The categories it can find: the only ones worth offering to leave out. */
+    val categories: Set<PhotoCategory> get() = emptySet()
 }
+
+/** No classifier on this phone: it finds nothing, so no photo is left out for its category. */
+val NoClassifier: PhotoClassifier = PhotoClassifier { PhotoAnalysis(emptySet()) }
 
 /**
  * One link of the import's filter chain (decision D1). A filter says whether a photo may enter the
