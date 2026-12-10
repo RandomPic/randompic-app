@@ -1,0 +1,752 @@
+{
+  "description": "Expected facts of each test photo. Written by scripts/generate-test-corpus.py.",
+  "photos": [
+    {
+      "file": "document-01.jpg",
+      "category": "document",
+      "variant": "letter",
+      "album": "Camera",
+      "takenAt": "2026-03-26T14:56:40Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "document-02.jpg",
+      "category": "document",
+      "variant": "form",
+      "album": "Camera",
+      "takenAt": "2025-11-14T07:24:19Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "document-03.jpg",
+      "category": "document",
+      "variant": "table",
+      "album": "Camera",
+      "takenAt": "2024-06-28T16:14:23Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "document-04.jpg",
+      "category": "document",
+      "variant": "book",
+      "album": "Camera",
+      "takenAt": "2024-05-22T07:20:16Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "document-05.jpg",
+      "category": "document",
+      "variant": "handwritten",
+      "album": "Camera",
+      "takenAt": "2023-05-25T22:55:49Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "document-06.jpg",
+      "category": "document",
+      "variant": "letter",
+      "album": "Documents",
+      "takenAt": "2026-11-25T20:27:56Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "document-07.jpg",
+      "category": "document",
+      "variant": "form",
+      "album": "Documents",
+      "takenAt": "2022-07-05T17:25:38Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "document-08.jpg",
+      "category": "document",
+      "variant": "table",
+      "album": "Documents",
+      "takenAt": "2025-12-30T15:08:01Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "document-09.jpg",
+      "category": "document",
+      "variant": "letter",
+      "album": "WhatsApp Images",
+      "takenAt": "2022-11-20T00:20:36Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "document-10.jpg",
+      "category": "document",
+      "variant": "handwritten",
+      "album": "WhatsApp Images",
+      "takenAt": "2024-11-01T13:46:22Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "receipt-01.jpg",
+      "category": "receipt",
+      "variant": null,
+      "album": "Camera",
+      "takenAt": "2026-06-12T07:50:53Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "receipt-02.jpg",
+      "category": "receipt",
+      "variant": null,
+      "album": "Camera",
+      "takenAt": "2024-02-10T03:37:35Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "receipt-03.jpg",
+      "category": "receipt",
+      "variant": null,
+      "album": "Camera",
+      "takenAt": "2024-05-31T02:16:53Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "receipt-04.jpg",
+      "category": "receipt",
+      "variant": null,
+      "album": "WhatsApp Images",
+      "takenAt": "2024-05-31T00:06:03Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "whiteboard-01.jpg",
+      "category": "whiteboard",
+      "variant": null,
+      "album": "Camera",
+      "takenAt": "2024-02-10T17:27:09Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "whiteboard-02.jpg",
+      "category": "whiteboard",
+      "variant": null,
+      "album": "Camera",
+      "takenAt": "2026-10-11T17:43:46Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "whiteboard-03.jpg",
+      "category": "whiteboard",
+      "variant": null,
+      "album": "Camera",
+      "takenAt": "2025-04-13T20:54:54Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "whiteboard-04.jpg",
+      "category": "whiteboard",
+      "variant": null,
+      "album": "Camera",
+      "takenAt": "2023-06-26T02:53:49Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "whiteboard-05.jpg",
+      "category": "whiteboard",
+      "variant": null,
+      "album": "Camera",
+      "takenAt": "2025-08-03T10:56:26Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "whiteboard-06.jpg",
+      "category": "whiteboard",
+      "variant": null,
+      "album": "WhatsApp Images",
+      "takenAt": "2025-07-17T06:41:32Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "painting-01.jpg",
+      "category": "painting",
+      "variant": null,
+      "album": "Camera",
+      "takenAt": "2023-04-01T02:15:54Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "painting-02.jpg",
+      "category": "painting",
+      "variant": null,
+      "album": "Camera",
+      "takenAt": "2024-10-20T12:01:29Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "painting-03.jpg",
+      "category": "painting",
+      "variant": null,
+      "album": "Camera",
+      "takenAt": "2024-01-28T14:21:44Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "painting-04.jpg",
+      "category": "painting",
+      "variant": null,
+      "album": "Download",
+      "takenAt": "2024-06-26T16:03:07Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "screenshot-01.png",
+      "category": "screenshot",
+      "variant": "chat",
+      "album": "Screenshots",
+      "takenAt": "2024-02-03T12:08:19Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "screenshot-02.png",
+      "category": "screenshot",
+      "variant": "list",
+      "album": "Screenshots",
+      "takenAt": "2025-10-06T02:46:09Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "screenshot-03.png",
+      "category": "screenshot",
+      "variant": "web",
+      "album": "Screenshots",
+      "takenAt": "2024-06-30T16:28:16Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "screenshot-04.png",
+      "category": "screenshot",
+      "variant": "settings",
+      "album": "Screenshots",
+      "takenAt": "2025-08-15T04:37:55Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "screenshot-05.png",
+      "category": "screenshot",
+      "variant": "chat",
+      "album": "Screenshots",
+      "takenAt": "2026-01-06T14:42:13Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "screenshot-06.png",
+      "category": "screenshot",
+      "variant": "list",
+      "album": "Screenshots",
+      "takenAt": "2025-01-12T17:44:43Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "screenshot-07.png",
+      "category": "screenshot",
+      "variant": "web",
+      "album": "Screenshots",
+      "takenAt": "2025-11-08T11:34:38Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "screenshot-08.png",
+      "category": "screenshot",
+      "variant": "settings",
+      "album": "Screenshots",
+      "takenAt": "2026-01-29T22:06:42Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "screenshot-09.jpg",
+      "category": "screenshot",
+      "variant": "chat",
+      "album": "Screenshots",
+      "takenAt": "2024-05-01T13:50:28Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "screenshot-10.jpg",
+      "category": "screenshot",
+      "variant": "web",
+      "album": "Screenshots",
+      "takenAt": "2026-11-18T05:27:28Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "screenshot-11.jpg",
+      "category": "screenshot",
+      "variant": "list",
+      "album": "WhatsApp Images",
+      "takenAt": "2023-03-20T15:40:38Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "portrait-01.jpg",
+      "category": "portrait",
+      "variant": "selfie",
+      "album": "Camera",
+      "takenAt": "2024-06-26T08:11:57Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "portrait-02.jpg",
+      "category": "portrait",
+      "variant": "selfie",
+      "album": "Camera",
+      "takenAt": "2026-04-13T08:25:45Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "portrait-03.jpg",
+      "category": "portrait",
+      "variant": "selfie",
+      "album": "Camera",
+      "takenAt": "2025-01-20T10:28:26Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "portrait-04.jpg",
+      "category": "portrait",
+      "variant": "selfie",
+      "album": "Camera",
+      "takenAt": "2022-12-06T08:15:18Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "portrait-05.jpg",
+      "category": "portrait",
+      "variant": "portrait",
+      "album": "Camera",
+      "takenAt": "2024-06-03T08:51:07Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "portrait-06.jpg",
+      "category": "portrait",
+      "variant": "portrait",
+      "album": "Camera",
+      "takenAt": "2024-08-15T19:57:16Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "portrait-07.jpg",
+      "category": "portrait",
+      "variant": "portrait",
+      "album": "Camera",
+      "takenAt": "2023-08-18T13:22:18Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "portrait-08.heic",
+      "category": "portrait",
+      "variant": "selfie",
+      "album": "Camera",
+      "takenAt": "2023-02-14T00:29:07Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "portrait-09.jpg",
+      "category": "portrait",
+      "variant": "portrait",
+      "album": "WhatsApp Images",
+      "takenAt": "2023-12-22T14:04:56Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "group-01.jpg",
+      "category": "group",
+      "variant": "group",
+      "album": "Camera",
+      "takenAt": "2026-10-05T23:05:04Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "group-02.jpg",
+      "category": "group",
+      "variant": "group",
+      "album": "Camera",
+      "takenAt": "2023-04-19T05:11:42Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "group-03.jpg",
+      "category": "group",
+      "variant": "group",
+      "album": "Camera",
+      "takenAt": "2022-10-19T16:49:12Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "group-04.jpg",
+      "category": "group",
+      "variant": "group",
+      "album": "WhatsApp Images",
+      "takenAt": "2023-05-23T04:34:26Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "landscape-01.jpg",
+      "category": "landscape",
+      "variant": "mountain",
+      "album": "Camera",
+      "takenAt": "2022-06-11T03:18:02Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "landscape-02.jpg",
+      "category": "landscape",
+      "variant": "lake",
+      "album": "Camera",
+      "takenAt": "2023-04-08T22:21:51Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "landscape-03.jpg",
+      "category": "landscape",
+      "variant": "beach",
+      "album": "Camera",
+      "takenAt": "2022-01-14T20:25:30Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "landscape-04.jpg",
+      "category": "landscape",
+      "variant": "field",
+      "album": "Camera",
+      "takenAt": "2024-05-02T21:26:41Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "landscape-05.jpg",
+      "category": "landscape",
+      "variant": "sunset",
+      "album": "Camera",
+      "takenAt": "2025-11-20T20:54:13Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "landscape-06.jpg",
+      "category": "landscape",
+      "variant": "night",
+      "album": "Camera",
+      "takenAt": "2022-01-08T17:55:59Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "landscape-07.jpg",
+      "category": "landscape",
+      "variant": "mountain",
+      "album": "Camera",
+      "takenAt": "2024-02-03T23:17:25Z",
+      "exif": true,
+      "gps": true
+    },
+    {
+      "file": "landscape-08.jpg",
+      "category": "landscape",
+      "variant": "beach",
+      "album": "Camera",
+      "takenAt": "2026-07-16T17:00:19Z",
+      "exif": true,
+      "gps": true
+    },
+    {
+      "file": "landscape-09.heic",
+      "category": "landscape",
+      "variant": "lake",
+      "album": "Camera",
+      "takenAt": "2025-03-22T14:20:17Z",
+      "exif": true,
+      "gps": true
+    },
+    {
+      "file": "landscape-10.jpg",
+      "category": "landscape",
+      "variant": "field",
+      "album": "Vacances",
+      "takenAt": "2024-08-01T06:58:49Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "landscape-11.jpg",
+      "category": "landscape",
+      "variant": "sunset",
+      "album": "Vacances",
+      "takenAt": "2025-01-19T22:42:13Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "food-01.jpg",
+      "category": "food",
+      "variant": "pizza",
+      "album": "Camera",
+      "takenAt": "2026-05-25T09:28:58Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "food-02.jpg",
+      "category": "food",
+      "variant": "salad",
+      "album": "Camera",
+      "takenAt": "2025-04-03T13:16:40Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "food-03.jpg",
+      "category": "food",
+      "variant": "pasta",
+      "album": "Camera",
+      "takenAt": "2025-09-21T11:20:58Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "food-04.jpg",
+      "category": "food",
+      "variant": "cake",
+      "album": "Camera",
+      "takenAt": "2023-07-30T07:07:17Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "food-05.jpg",
+      "category": "food",
+      "variant": "pizza",
+      "album": "Camera",
+      "takenAt": "2022-06-29T05:23:46Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "food-06.jpg",
+      "category": "food",
+      "variant": "cake",
+      "album": "WhatsApp Images",
+      "takenAt": "2024-06-08T10:39:56Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "animal-01.jpg",
+      "category": "animal",
+      "variant": "cat",
+      "album": "Camera",
+      "takenAt": "2022-08-07T11:16:22Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "animal-02.jpg",
+      "category": "animal",
+      "variant": "dog",
+      "album": "Camera",
+      "takenAt": "2023-01-13T09:00:15Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "animal-03.jpg",
+      "category": "animal",
+      "variant": "bird",
+      "album": "Camera",
+      "takenAt": "2022-11-09T16:47:00Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "animal-04.jpg",
+      "category": "animal",
+      "variant": "cat",
+      "album": "Camera",
+      "takenAt": "2026-02-20T17:46:09Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "animal-05.jpg",
+      "category": "animal",
+      "variant": "dog",
+      "album": "Camera",
+      "takenAt": "2026-06-20T08:57:15Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "animal-06.jpg",
+      "category": "animal",
+      "variant": "bird",
+      "album": "Vacances",
+      "takenAt": "2024-10-13T18:58:49Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "object-01.jpg",
+      "category": "object",
+      "variant": "mug",
+      "album": "Camera",
+      "takenAt": "2025-10-12T08:20:32Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "object-02.jpg",
+      "category": "object",
+      "variant": "building",
+      "album": "Camera",
+      "takenAt": "2022-07-27T19:02:10Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "object-03.jpg",
+      "category": "object",
+      "variant": "flowers",
+      "album": "Camera",
+      "takenAt": "2025-04-27T17:00:58Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "object-04.png",
+      "category": "object",
+      "variant": "flowers",
+      "album": "Camera",
+      "takenAt": "2026-07-05T23:44:37Z",
+      "exif": false,
+      "gps": false
+    },
+    {
+      "file": "blurry-01.jpg",
+      "category": "blurry",
+      "variant": "portrait",
+      "album": "Camera",
+      "takenAt": "2025-01-08T02:39:25Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "blurry-02.jpg",
+      "category": "blurry",
+      "variant": "landscape",
+      "album": "Camera",
+      "takenAt": "2026-11-29T10:01:24Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "blurry-03.jpg",
+      "category": "blurry",
+      "variant": "portrait",
+      "album": "Camera",
+      "takenAt": "2025-12-18T02:05:38Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "blurry-04.jpg",
+      "category": "blurry",
+      "variant": "landscape",
+      "album": "Camera",
+      "takenAt": "2026-06-15T14:52:09Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "dark-01.jpg",
+      "category": "dark",
+      "variant": "food",
+      "album": "Camera",
+      "takenAt": "2022-09-22T04:35:28Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "dark-02.jpg",
+      "category": "dark",
+      "variant": "group",
+      "album": "Camera",
+      "takenAt": "2026-11-21T17:40:19Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "dark-03.jpg",
+      "category": "dark",
+      "variant": "field",
+      "album": "Camera",
+      "takenAt": "2026-06-14T13:46:39Z",
+      "exif": true,
+      "gps": false
+    },
+    {
+      "file": "dark-04.jpg",
+      "category": "dark",
+      "variant": "group",
+      "album": "Camera",
+      "takenAt": "2025-10-29T22:04:22Z",
+      "exif": true,
+      "gps": false
+    }
+  ]
+}
