@@ -23,6 +23,28 @@ data class PendingConnection(
     val authenticationDigits: String
 )
 
+/**
+ * The largest photo file a device accepts: 15 MB, well above a phone photo re-encoded for the game
+ * (issue #22). A larger incoming file is cancelled as soon as its size is known.
+ */
+const val MAX_MEDIA_BYTES: Long = 15L * 1024 * 1024
+
+/**
+ * Says which incoming files this device wants, from the sender's endpoint id and the media id the
+ * file is announced under. The session controllers install one (audit S4): only the current
+ * round's photo, from the one device allowed to send it.
+ *
+ * Transports may call it on any thread: it must only read thread-safe state.
+ */
+fun interface IncomingMediaFilter {
+    fun accepts(endpointId: String, mediaId: String): Boolean
+
+    companion object {
+        /** The default until a controller installs its own. */
+        val AcceptAll = IncomingMediaFilter { _, _ -> true }
+    }
+}
+
 /** The transport call, or the background work, that a [TransportEvent.Failure] reports on. */
 enum class TransportOperation {
     START_ADVERTISING,
@@ -113,6 +135,16 @@ interface SessionTransport {
      * arrive before it.
      */
     fun sendMedia(endpointIds: List<String>, mediaId: String, uri: String)
+
+    /**
+     * Sets which incoming files this device keeps. A file that [filter] refuses, or that is larger
+     * than [MAX_MEDIA_BYTES], never becomes a [TransportEvent.MediaReceived]: its transfer is
+     * cancelled where the radio allows it, any copy already stored is deleted, and a
+     * [TransportEvent.Failure] with [TransportOperation.RECEIVE_MEDIA], the sender's endpoint id
+     * and the media id reports it. The filter is asked when the file is announced and again when
+     * it has arrived, since the round may have moved on in between.
+     */
+    fun setMediaFilter(filter: IncomingMediaFilter)
 
     /**
      * Leaves the session: stops advertising and discovery and drops every connection and pending

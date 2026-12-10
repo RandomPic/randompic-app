@@ -3,6 +3,7 @@
 package com.randompic.transport.contract
 
 import com.randompic.protocol.NetMessage
+import com.randompic.transport.MAX_MEDIA_BYTES
 import com.randompic.transport.SessionTransport
 import com.randompic.transport.TransportEvent
 import com.randompic.transport.TransportEvent.Connected
@@ -206,6 +207,40 @@ abstract class TransportContractTest {
         settle()
 
         assertNull(host.harness.readReceived(localUri))
+    }
+
+    @Test
+    fun aFileTheReceiverRefusesFailsOnBothSidesAndIsNeverStored() = contract {
+        val (host, guest) = connectedPair()
+        host.transport.setMediaFilter { endpointId, mediaId -> endpointId == host.peerId() && mediaId == "wanted" }
+        guest.transport.sendMedia(listOf(guest.peerId()), "unwanted", guest.harness.addPhoto(photo(1)))
+        guest.transport.sendMedia(listOf(guest.peerId()), "wanted", guest.harness.addPhoto(photo(2)))
+        settle()
+
+        assertEquals(listOf("wanted"), host.ofType<MediaReceived>().map { it.mediaId })
+        assertFailed(host, TransportOperation.RECEIVE_MEDIA, host.peerId(), "unwanted")
+        assertFailed(guest, TransportOperation.SEND_MEDIA, guest.peerId(), "unwanted")
+    }
+
+    @Test
+    fun aFileOverTheSizeLimitIsCancelled() = contract {
+        val (host, guest) = connectedPair()
+        val tooLarge = ByteArray((MAX_MEDIA_BYTES + 1).toInt())
+        guest.transport.sendMedia(listOf(guest.peerId()), "huge", guest.harness.addPhoto(tooLarge))
+        settle()
+
+        assertEquals(emptyList(), host.ofType<MediaReceived>())
+        assertFailed(host, TransportOperation.RECEIVE_MEDIA, host.peerId(), "huge")
+        assertFailed(guest, TransportOperation.SEND_MEDIA, guest.peerId(), "huge")
+    }
+
+    @Test
+    fun aFileAtTheSizeLimitArrives() = contract {
+        val (host, guest) = connectedPair()
+        guest.transport.sendMedia(listOf(guest.peerId()), "big", guest.harness.addPhoto(ByteArray(MAX_MEDIA_BYTES.toInt())))
+        settle()
+
+        assertEquals(listOf("big"), host.ofType<MediaReceived>().map { it.mediaId })
     }
 
     @Test

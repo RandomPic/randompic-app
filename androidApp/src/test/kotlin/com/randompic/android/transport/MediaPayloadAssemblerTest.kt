@@ -140,4 +140,31 @@ class MediaPayloadAssemblerTest {
         val claimed = assembler.onHeader("m8", payloadId = 30L)!!
         assertContentEquals(photo, fileAt(claimed).readBytes())
     }
+
+    @Test
+    fun aFileThatIsNotAnImageIsDeletedAndFails() {
+        val strict = MediaPayloadAssembler(directory, uriOf = { it.toURI().toString() }, isImage = { false })
+        strict.onHeader("m9", payloadId = 40L)
+
+        val result = assertIs<Assembled.Failed>(strict.onFileComplete(40L, source(photo)))
+
+        assertEquals("not an image", result.reason)
+        assertEquals(emptyList(), storedFiles())
+    }
+
+    @Test
+    fun anImageCheckThatThrowsCountsAsNotAnImage() {
+        val broken = MediaPayloadAssembler(directory, uriOf = { it.toURI().toString() }, isImage = { error("decoder crashed") })
+
+        assertIs<Assembled.Failed>(broken.onFileComplete(41L, source(photo)))
+        assertEquals(emptyList(), storedFiles())
+    }
+
+    @Test
+    fun anImageIsKept() {
+        val checked = MediaPayloadAssembler(directory, uriOf = { it.toURI().toString() }, isImage = { it.length() == photo.size.toLong() })
+        checked.onHeader("m10", payloadId = 42L)
+
+        assertIs<Assembled.Bound>(checked.onFileComplete(42L, source(photo)))
+    }
 }

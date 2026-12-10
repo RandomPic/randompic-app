@@ -28,5 +28,6 @@ fun nearbySessionTransport(
 
 internal fun receivedMediaAssembler(context: Context) = MediaPayloadAssembler(
     directory = File(context.cacheDir, RECEIVED_MEDIA_DIR),
+    isImage = ::isDecodableImage,
     uriOf = { Uri.fromFile(it).toString() }
 )

@@ -206,6 +206,16 @@ class FakeNetwork(
         val link = conditionsBetween(transfer.from, transfer.to)
         val durationMs = link.latencyMs + (bytes.size * 1_000L + link.bytesPerSecond - 1) / link.bytesPerSecond
         connection.transfers += transfer
+        // The receiver learns of the file, its media id and its size like a message, in order after
+        // the messages sent before it, and may refuse it then (issue #22).
+        deliverInOrder(transfer.from, transfer.to) {
+            if (transfer in connection.transfers &&
+                !transfer.to.wantsMedia(transfer.from.endpointId, transfer.mediaId, bytes.size.toLong())
+            ) {
+                connection.transfers.remove(transfer)
+                transfer.from.fail(TransportOperation.SEND_MEDIA, "cancelled by the receiver", transfer.to.endpointId, transfer.mediaId)
+            }
+        }
         armedCuts.remove(transfer.from to transfer.to)?.let { progress ->
             scope.launch {
                 delay((durationMs * progress).toLong())

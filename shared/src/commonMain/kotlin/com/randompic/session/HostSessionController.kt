@@ -9,6 +9,7 @@ import com.randompic.model.Player
 import com.randompic.model.Session
 import com.randompic.model.SessionState
 import com.randompic.protocol.NetMessage
+import com.randompic.transport.IncomingMediaFilter
 import com.randompic.transport.PendingConnection
 import com.randompic.transport.SessionTransport
 import com.randompic.transport.TransportEvent
@@ -116,6 +117,7 @@ class HostSessionController(
     override fun start() {
         check(eventsJob == null && !closed) { "start() is called once, before close()" }
         eventsJob = scope.launch { transport.events.collect(::handleTransportEvent) }
+        transport.setMediaFilter(IncomingMediaFilter(::acceptsMedia))
         transport.startAdvertising(localPlayer.displayName)
     }
 
@@ -344,6 +346,17 @@ class HostSessionController(
         val others = transport.connectedEndpoints.value.filter { it != fromEndpointId }
         if (others.isNotEmpty()) transport.sendMedia(others, mediaId, localUri)
         refreshCurrentRoundUri()
+    }
+
+    /**
+     * Audit S4: the host takes a file only if it is the current round's photo and comes from the
+     * device of the player who owns it. Reads only [state], so any thread may call it.
+     */
+    private fun acceptsMedia(endpointId: String, mediaId: String): Boolean {
+        val session = _state.value.session
+        if (session.currentRound?.mediaItemId != mediaId) return false
+        val ownerId = session.mediaOwners[mediaId] ?: return false
+        return session.players.any { it.id == ownerId && it.deviceEndpointId == endpointId }
     }
 
     /** True if [endpointId] was waiting for the host's answer. */
