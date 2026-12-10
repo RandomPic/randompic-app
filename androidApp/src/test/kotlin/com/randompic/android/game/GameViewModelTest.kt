@@ -283,7 +283,7 @@ class GameViewModelTest {
         assertEquals(Role.NONE, ui.role)
         assertNull(ui.session)
         // The closed session no longer drives the screens.
-        host().state.update { it.copy(error = HostError.NotEnoughPhotos) }
+        host().state.update { it.copy(error = HostError.NotEnoughPhotos(listOf("Bob"))) }
         assertNull(ui.error)
     }
 
