@@ -48,6 +48,7 @@ class PhotoSelection(
             }
             chosen += photo
         }
+        if (analyzed > 0) cache.save()
         return SelectedPhotos(chosen, examined, analyzed)
     }
 }
