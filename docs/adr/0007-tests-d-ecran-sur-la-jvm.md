@@ -41,6 +41,9 @@
 
 ## Conséquences
 
+- Robolectric exige Java 21 pour dessiner avec le SDK 36 : la CI et les postes passent au JDK 21
+  (le bytecode reste en Java 17).
+
 - Les agents voient et vérifient les écrans en local, gratuitement, et la CI les vérifie dans le job
   de tests unitaires existant, sans émulateur.
 - Le rendu de Robolectric n'est pas celui d'un téléphone : il protège des régressions, il ne

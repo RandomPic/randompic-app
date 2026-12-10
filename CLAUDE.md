@@ -37,7 +37,7 @@ code, jamais à modifier.
 
 ## Commandes
 
-Prérequis : JDK 17 ou plus récent, et le SDK Android (`ANDROID_HOME`, ou `sdk.dir` dans
+Prérequis : JDK 21 ou plus récent (Robolectric l'exige pour le SDK 36 des captures d'écran), et le SDK Android (`ANDROID_HOME`, ou `sdk.dir` dans
 `local.properties`) avec la plateforme `android-37.2`.
 
 | But | Commande |
