@@ -25,6 +25,7 @@
     <string name="error_connection">The connection failed. Try again.</string>
     <string name="error_send">A message could not be sent.</string>
     <string name="error_photo_transfer">A photo could not be transferred.</string>
+    <string name="error_gallery_short">Not enough photos found in your gallery. Share more, or pick the rest yourself.</string>
     <string name="error_session_lost">The game stopped while the app was in the background. Host or join a game again.</string>
 
     <!-- Connection confirmation -->
@@ -39,6 +40,10 @@
     <string name="import_photos">IMPORT PHOTOS</string>
     <string name="start_game">START GAME</string>
     <string name="host_configuring">Host is configuring the game…</string>
+    <string name="gallery_title">Bring your photos</string>
+    <string name="gallery_explanation">RandomPic draws photos from your gallery at random, so nobody, not even you, knows which ones will come up. They are only sent to the phones in this game. You can share all your photos, or only some.</string>
+    <string name="gallery_allow">Allow access</string>
+    <string name="gallery_pick_instead">Pick photos myself</string>
     <string name="minimum_photos">At least %1$d photos each</string>
     <string name="game_mode">Game Mode</string>
     <string name="mode_button">Mode: %1$s</string>

@@ -23,6 +23,7 @@ fun errorMessage(error: GameError): Int = when (error) {
         is ClientError.Transport -> transportMessage(e.operation)
     }
     GameError.SessionLost -> R.string.error_session_lost
+    is GameError.GalleryShort -> R.string.error_gallery_short
 }
 
 /**

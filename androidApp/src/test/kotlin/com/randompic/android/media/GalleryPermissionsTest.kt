@@ -4,6 +4,8 @@ import android.Manifest
 import com.randompic.media.MediaAccess
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class GalleryPermissionsTest {
 
@@ -39,6 +41,22 @@ class GalleryPermissionsTest {
         assertEquals(MediaAccess.PICKER, access(33, Manifest.permission.READ_EXTERNAL_STORAGE))
         assertEquals(MediaAccess.PICKER, access(32, Manifest.permission.READ_MEDIA_IMAGES))
         assertEquals(MediaAccess.PICKER, access(33, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED))
+    }
+
+    @Test
+    fun aBuildWithoutTheGalleryPermissionImportsWithThePicker() {
+        val full = listOf(
+            Manifest.permission.READ_EXTERNAL_STORAGE,
+            Manifest.permission.READ_MEDIA_IMAGES,
+            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+        )
+        listOf(26, 32, 33, 34, 36).forEach { sdk -> assertTrue(GalleryPermissions.declared(full, sdk), "API $sdk") }
+
+        // Shipped without READ_MEDIA_IMAGES, in case Google Play refuses it (decision D1).
+        val pickerOnly = listOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        assertFalse(GalleryPermissions.declared(pickerOnly, 33))
+        assertFalse(GalleryPermissions.declared(pickerOnly, 36))
+        assertFalse(GalleryPermissions.declared(emptyList(), 26))
     }
 
     private fun access(sdk: Int, vararg granted: String) =
