@@ -3,6 +3,8 @@ package com.randompic.android.game
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.randompic.game.GameModePresets
+import com.randompic.media.AlbumSummary
+import com.randompic.media.ImportFilters
 import com.randompic.media.InMemoryAnalysisCache
 import com.randompic.media.MediaFilter
 import com.randompic.media.MediaPreparer
@@ -11,6 +13,7 @@ import com.randompic.media.PhotoAnalysis
 import com.randompic.media.PhotoClassifier
 import com.randompic.media.PhotoInfo
 import com.randompic.media.PhotoSelection
+import com.randompic.media.albumsOf
 import com.randompic.model.DEFAULT_MIN_PHOTOS
 import com.randompic.model.GameMode
 import com.randompic.model.MinimumPhotosConstraint
@@ -66,7 +69,11 @@ data class GameUiState(
     val currentRoundUri: String? = null,
     /** True when the host's start button would start the game. */
     val canStart: Boolean = false,
-    val error: GameError? = null
+    val error: GameError? = null,
+    /** The player's free filters for the gallery import (issue #35). Never leave the phone. */
+    val importFilters: ImportFilters = ImportFilters(),
+    /** The gallery's albums, once read for the filter settings; empty before. Never leave the phone. */
+    val galleryAlbums: List<AlbumSummary> = emptyList()
 ) {
     val isHost: Boolean get() = role == Role.HOST
 
@@ -85,8 +92,16 @@ class GameViewModel(
     /** Makes the copy of each picked photo that the game sends, without metadata (audit S5). */
     private val preparer: MediaPreparer,
     /** Debug builds only; null in release (issue #19). */
-    private val simulatedGames: SimulatedGames? = null
+    private val simulatedGames: SimulatedGames? = null,
+    /** The period filter counts back from this time. */
+    private val clock: () -> Long = System::currentTimeMillis
 ) : ViewModel() {
+
+    /**
+     * Read from the gallery when the player opens the filter settings; kept for this process.
+     * Declared before [_uiState], whose first value reads it.
+     */
+    private var galleryAlbums: List<AlbumSummary> = emptyList()
 
     private val _uiState = MutableStateFlow(idleState())
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
@@ -200,8 +215,9 @@ class GameViewModel(
             val notYetPicked = object : MediaFilter {
                 override fun accepts(photo: PhotoInfo, analysis: PhotoAnalysis?) = photo.uri !in picked
             }
-            // The automatic filters of D1 join this chain with issues #35 and #36.
-            val selection = PhotoSelection(source, listOf(notYetPicked), NO_CLASSIFIER, InMemoryAnalysisCache())
+            // The classifier's categories join this chain with issue #36.
+            val chain = listOf(notYetPicked) + players.importFilters.chain(clock())
+            val selection = PhotoSelection(source, chain, NO_CLASSIFIER, InMemoryAnalysisCache())
             val found = selection.select(wanted).photos
             if (picked !== pickedPhotos) return@launch
             if (found.size < wanted) {
@@ -209,6 +225,20 @@ class GameViewModel(
                 _uiState.update { it.copy(error = localError) }
             }
             importPhotos(found.map { it.uri })
+        }
+    }
+
+    /** Keeps the player's filters for this import and the next games. */
+    fun changeImportFilters(filters: ImportFilters) {
+        players.importFilters = filters
+        _uiState.update { it.copy(importFilters = filters) }
+    }
+
+    /** Lists the gallery's albums for the filter settings. They stay in this view model. */
+    fun loadGalleryAlbums(source: MediaSource) {
+        viewModelScope.launch {
+            galleryAlbums = albumsOf(source.listPhotos())
+            _uiState.update { it.copy(galleryAlbums = galleryAlbums) }
         }
     }
 
@@ -343,6 +373,8 @@ class GameViewModel(
 
     private fun idleState() = GameUiState(
         localPlayerId = players.playerId,
-        displayName = players.displayName
+        displayName = players.displayName,
+        importFilters = players.importFilters,
+        galleryAlbums = galleryAlbums
     )
 }

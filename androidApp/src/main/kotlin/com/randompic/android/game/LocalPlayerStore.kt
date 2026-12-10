@@ -1,6 +1,9 @@
 package com.randompic.android.game
 
 import android.content.Context
+import com.randompic.media.AlbumChoice
+import com.randompic.media.ImportFilters
+import com.randompic.media.ImportPeriod
 import com.randompic.model.sanitizeDisplayName
 import java.util.UUID
 
@@ -12,6 +15,9 @@ import java.util.UUID
 interface LocalPlayerStore {
     val playerId: String
     var displayName: String
+
+    /** The free filters of the gallery import (issue #35), kept between games. Never leave the phone. */
+    var importFilters: ImportFilters
 }
 
 /**
@@ -32,9 +38,36 @@ class SharedPrefsLocalPlayerStore(context: Context) : LocalPlayerStore {
             sanitizeDisplayName(value)?.let { prefs.edit().putString(KEY_NAME, it).apply() }
         }
 
+    override var importFilters: ImportFilters
+        get() {
+            val default = ImportFilters()
+            return ImportFilters(
+                period = enumOr(prefs.getString(KEY_PERIOD, null), default.period),
+                albumChoice = enumOr(prefs.getString(KEY_ALBUM_CHOICE, null), default.albumChoice),
+                chosenAlbums = prefs.getStringSet(KEY_CHOSEN_ALBUMS, null)?.toSet() ?: default.chosenAlbums,
+                excludeScreenshots = prefs.getBoolean(KEY_EXCLUDE_SCREENSHOTS, default.excludeScreenshots)
+            )
+        }
+        set(value) {
+            prefs.edit()
+                .putString(KEY_PERIOD, value.period.name)
+                .putString(KEY_ALBUM_CHOICE, value.albumChoice.name)
+                .putStringSet(KEY_CHOSEN_ALBUMS, value.chosenAlbums)
+                .putBoolean(KEY_EXCLUDE_SCREENSHOTS, value.excludeScreenshots)
+                .apply()
+        }
+
     private companion object {
         const val PREFS = "random_pic_player"
         const val KEY_ID = "player_id"
         const val KEY_NAME = "display_name"
+        const val KEY_PERIOD = "import_period"
+        const val KEY_ALBUM_CHOICE = "import_album_choice"
+        const val KEY_CHOSEN_ALBUMS = "import_chosen_albums"
+        const val KEY_EXCLUDE_SCREENSHOTS = "import_exclude_screenshots"
+
+        /** A value written by another version of the app falls back to the default. */
+        inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
+            enumValues<E>().firstOrNull { it.name == name } ?: default
     }
 }

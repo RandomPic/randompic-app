@@ -5,6 +5,10 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.randompic.game.GameModePresets
+import com.randompic.media.AlbumChoice
+import com.randompic.media.AlbumSummary
+import com.randompic.media.ImportFilters
+import com.randompic.media.ImportPeriod
 import com.randompic.media.MediaAccess
 import com.randompic.media.MediaSource
 import com.randompic.media.PhotoInfo
@@ -33,12 +37,14 @@ class GameViewModelGalleryTest {
     private val sessions = FakeSessionFactory()
     private val preparer = FakeMediaPreparer()
     private val store = ViewModelStore()
+    private val player = InMemoryPlayerStore()
+    private val now = 1_800_000_000_000L
     private lateinit var viewModel: GameViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        val factory = viewModelFactory { initializer { GameViewModel(InMemoryPlayerStore(), sessions, preparer) } }
+        val factory = viewModelFactory { initializer { GameViewModel(player, sessions, preparer, clock = { now }) } }
         viewModel = ViewModelProvider.create(store, factory)[GameViewModel::class]
     }
 
@@ -49,10 +55,27 @@ class GameViewModelGalleryTest {
     }
 
     /** A gallery of [count] photos, `content://g0`, `content://g1`… */
-    private class FakeGallery(count: Int, override val access: MediaAccess = MediaAccess.FULL) : MediaSource {
-        val photos = List(count) { PhotoInfo(id = "g$it", uri = "content://g$it", takenAtMs = null, modifiedAtMs = 0) }
+    private class FakeGallery(
+        count: Int,
+        override val access: MediaAccess = MediaAccess.FULL,
+        describe: (Int, PhotoInfo) -> PhotoInfo = { _, photo -> photo }
+    ) : MediaSource {
+        val photos = List(count) { describe(it, PhotoInfo(id = "g$it", uri = "content://g$it", takenAtMs = null, modifiedAtMs = 0)) }
         override suspend fun listPhotos(): List<PhotoInfo> = photos
     }
+
+    private val day = 24L * 60 * 60 * 1_000
+
+    /** Photo i is in "Camera" when even, "Private stuff" when odd; every tenth is a screenshot. */
+    private fun mixedGallery(count: Int) = FakeGallery(count) { i, photo ->
+        photo.copy(
+            album = if (i % 2 == 0) "Camera" else "Private stuff",
+            isScreenshot = i % 10 == 0,
+            takenAtMs = now - i * day
+        )
+    }
+
+    private fun offeredIndexes(): List<Int> = offeredUris().map { it.removePrefix("prepared://g").toInt() }
 
     private fun host() = sessions.hosts.single()
 
@@ -146,5 +169,61 @@ class GameViewModelGalleryTest {
 
         val offered = guest.calls.single { it.startsWith("media") }
         assertEquals(20, Regex("prepared://g\\d+").findAll(offered).count())
+    }
+
+    @Test
+    fun screenshotsAreLeftOutByDefault() {
+        hostLobby(minimum = 20)
+
+        viewModel.importFromGallery(mixedGallery(40))
+
+        assertEquals(20, offeredIndexes().size)
+        assertTrue(offeredIndexes().none { it % 10 == 0 }, "no screenshot: ${offeredIndexes()}")
+    }
+
+    @Test
+    fun thePlayersFiltersChooseWhatIsDrawn() {
+        hostLobby(minimum = 20)
+        viewModel.changeImportFilters(
+            ImportFilters(period = ImportPeriod.LAST_YEAR, albumChoice = AlbumChoice.EXCEPT, chosenAlbums = setOf("Private stuff"))
+        )
+
+        viewModel.importFromGallery(mixedGallery(1_000))
+
+        val drawn = offeredIndexes()
+        assertEquals(20, drawn.size)
+        assertTrue(drawn.all { it % 2 == 0 && it <= 365 && it % 10 != 0 }, "Camera, last year, no screenshot: $drawn")
+    }
+
+    @Test
+    fun theFiltersAreKeptForTheNextGames() {
+        val filters = ImportFilters(albumChoice = AlbumChoice.ONLY, chosenAlbums = setOf("Camera"))
+
+        viewModel.changeImportFilters(filters)
+        hostLobby(minimum = 20)
+
+        assertEquals(filters, player.importFilters)
+        assertEquals(filters, viewModel.uiState.value.importFilters, "still shown once a session renders")
+    }
+
+    @Test
+    fun theGalleryAlbumsAreListedForTheSettings() {
+        hostLobby(minimum = 20)
+
+        viewModel.loadGalleryAlbums(mixedGallery(5))
+
+        assertEquals(listOf(AlbumSummary("Camera", 3), AlbumSummary("Private stuff", 2)), viewModel.uiState.value.galleryAlbums)
+    }
+
+    @Test
+    fun albumNamesNeverReachTheSession() {
+        hostLobby(minimum = 20)
+        viewModel.changeImportFilters(ImportFilters(albumChoice = AlbumChoice.EXCEPT, chosenAlbums = setOf("Private stuff")))
+        viewModel.loadGalleryAlbums(mixedGallery(40))
+
+        viewModel.importFromGallery(mixedGallery(40))
+
+        assertTrue(host().calls.isNotEmpty())
+        assertTrue(host().calls.none { "Private stuff" in it || "Camera" in it }, host().calls.toString())
     }
 }

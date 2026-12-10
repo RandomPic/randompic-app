@@ -70,3 +70,8 @@ data class ExcludedCategoriesFilter(val categories: Set<PhotoCategory>) : MediaF
     override fun accepts(photo: PhotoInfo, analysis: PhotoAnalysis?): Boolean =
         analysis == null || analysis.categories.none { it in categories }
 }
+
+/** Keeps only the photos of the albums (folders on Android) the player chose. */
+data class IncludedAlbumsFilter(val albums: Set<String>) : MediaFilter {
+    override fun accepts(photo: PhotoInfo, analysis: PhotoAnalysis?) = photo.album in albums
+}
