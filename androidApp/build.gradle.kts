@@ -98,7 +98,8 @@ tasks.withType<Test>().configureEach {
     systemProperty("roborazzi.test.record", recordScreenshots.toString())
     systemProperty("roborazzi.test.verify", (!recordScreenshots).toString())
     // A changed reference must run the tests again, never reuse a cached result.
-    inputs.dir("src/test/screenshots").withPropertyName("screenshotReferences").optional()
+    // A file tree, not inputs.dir: the folder does not exist before the first recording.
+    inputs.files(fileTree("src/test/screenshots")).withPropertyName("screenshotReferences")
 }
 
 // The CI keeps the instrumented test reports as artifacts, which agent sessions cannot download.
