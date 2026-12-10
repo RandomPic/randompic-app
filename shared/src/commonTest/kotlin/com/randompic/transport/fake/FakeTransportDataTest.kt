@@ -17,6 +17,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -120,6 +121,23 @@ class FakeTransportDataTest {
             hostEvents.events
         )
         assertEquals(emptyList(), strangerEvents.events)
+    }
+
+    @Test
+    fun aMessageOverTheSizeLimitIsNotSent() = runTest {
+        val network = network()
+        val (host, guests) = network.lobby(1)
+        val guest = guests.single()
+        val hostEvents = EventRecorder(this, host)
+        val guestEvents = EventRecorder(this, guest)
+
+        host.send(guest.endpointId, NetMessage.Manifest((1..2_000).map { "media-$it-0000-0000-0000" }))
+        advanceUntilIdle()
+
+        val failure = hostEvents.ofType<Failure>().single()
+        assertEquals(TransportOperation.SEND, failure.operation)
+        assertTrue(failure.detail.startsWith("message too large"), failure.detail)
+        assertEquals(emptyList(), guestEvents.ofType<MessageReceived>())
     }
 
     // --- Photos --------------------------------------------------------------------------------
