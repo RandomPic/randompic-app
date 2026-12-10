@@ -12,7 +12,7 @@ import com.randompic.transport.TransportOperation
 fun errorMessage(error: GameError): Int = when (error) {
     is GameError.Host -> when (val e = error.error) {
         HostError.NotEnoughPlayers -> R.string.error_not_enough_players
-        HostError.NotEnoughPhotos -> R.string.error_not_enough_photos
+        is HostError.NotEnoughPhotos -> R.string.error_not_enough_photos
         is HostError.Transport -> transportMessage(e.operation)
     }
     is GameError.Guest -> when (val e = error.error) {
@@ -23,6 +23,19 @@ fun errorMessage(error: GameError): Int = when (error) {
         is ClientError.Transport -> transportMessage(e.operation)
     }
     GameError.SessionLost -> R.string.error_session_lost
+}
+
+/**
+ * The text of [error], from [getString] (`Resources.getString(id, *args)` in the app). A photo
+ * shortage names the players who must import more (spec §4), so nobody has to guess who.
+ */
+fun errorText(error: GameError, getString: (resId: Int, args: Array<out Any>) -> String): String {
+    val short = ((error as? GameError.Host)?.error as? HostError.NotEnoughPhotos)?.playerNames.orEmpty()
+    return if (short.isEmpty()) {
+        getString(errorMessage(error), emptyArray())
+    } else {
+        getString(R.string.error_players_short_of_photos, arrayOf(short.joinToString(", ")))
+    }
 }
 
 @StringRes

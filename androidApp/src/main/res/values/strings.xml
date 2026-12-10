@@ -16,6 +16,7 @@
     <string name="permissions_denied">Permissions were denied. RandomPic needs Bluetooth and Wi-Fi access to find nearby players — enable them in system settings to play.</string>
     <string name="error_not_enough_players">Need at least 2 players to start a game.</string>
     <string name="error_not_enough_photos">Not enough photos imported to start this mode.</string>
+    <string name="error_players_short_of_photos">Not enough photos to start: %1$s must import more.</string>
     <string name="error_connection_declined">Connection was declined.</string>
     <string name="error_host_lost">Lost connection to the host.</string>
     <string name="error_host_ended">The host ended the session.</string>
