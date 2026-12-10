@@ -4,6 +4,7 @@ import android.content.Context
 import com.randompic.android.transport.NearbySessionTransport
 import com.randompic.android.transport.nearbySessionTransport
 import com.randompic.session.ClientSession
+import com.randompic.session.DEFAULT_REVEAL_HOLD_MS
 import com.randompic.session.ClientSessionController
 import com.randompic.session.HostSession
 import com.randompic.session.HostSessionController
@@ -40,7 +41,13 @@ class NearbySessionFactory(context: Context) : SessionFactory {
     }
 
     override fun host(player: LocalPlayer, scope: CoroutineScope): HostSession =
-        HostSessionController(transport, scope, player, clock = System::currentTimeMillis)
+        HostSessionController(
+            transport,
+            scope,
+            player,
+            clock = System::currentTimeMillis,
+            revealHoldMs = DEFAULT_REVEAL_HOLD_MS
+        )
 
     override fun guest(player: LocalPlayer, scope: CoroutineScope): ClientSession =
         ClientSessionController(transport, scope, player, clock = System::currentTimeMillis)

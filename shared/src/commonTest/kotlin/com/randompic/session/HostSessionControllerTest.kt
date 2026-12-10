@@ -40,7 +40,7 @@ class HostSessionControllerTest {
         val host: HostSessionController
     )
 
-    private fun TestScope.room(): Room {
+    private fun TestScope.room(revealHoldMs: Long? = null): Room {
         val network = FakeNetwork(this, Random(3))
         val hostTransport = network.newDevice()
         // Collected eagerly, and in the background so that runTest does not wait for it to end.
@@ -50,7 +50,8 @@ class HostSessionControllerTest {
             scope = controllerScope,
             localPlayer = alice,
             clock = { testScheduler.currentTime },
-            random = Random(11)
+            random = Random(11),
+            revealHoldMs = revealHoldMs
         )
         host.start()
         return Room(network, hostTransport, host)
@@ -428,6 +429,135 @@ class HostSessionControllerTest {
         assertEquals(alice.id, room.host.state.value.session.currentRound!!.revealedOwnerId)
         advanceUntilIdle()
         assertEquals(SessionState.REVEAL, bob.session.state)
+    }
+
+    // --- After the reveal (issue #108) ---------------------------------------------------------
+
+    /** Alice and Bob, three host photos, the game started: the round number on screen. */
+    private fun TestScope.twoPlayerGame(
+        revealHoldMs: Long?,
+        moreGuests: (Room) -> Unit = {}
+    ): Pair<Room, ScriptedGuest> {
+        val room = room(revealHoldMs)
+        val bob = join(room, "p-bob", "Bob")
+        moreGuests(room)
+        val photos = (1..3).associate { "a$it" to "content://alice/a$it" }
+        photos.forEach { (_, uri) -> room.hostTransport.addLocalMedia(uri, photo(uri.length)) }
+        room.host.addLocalMedia(photos)
+        room.host.startGame()
+        advanceUntilIdle()
+        return room to bob
+    }
+
+    /** Both vote; returns once the result is on screen, to the millisecond (no idling past it). */
+    private fun TestScope.everyoneVotes(room: Room, bob: ScriptedGuest) {
+        room.host.submitVote(alice.id)
+        bob.vote(alice.id)
+        runCurrent()
+        repeat(1_000) {
+            if (room.host.state.value.session.state == SessionState.REVEAL) return
+            advanceTimeBy(1)
+            runCurrent()
+        }
+        assertEquals(SessionState.REVEAL, room.host.state.value.session.state)
+    }
+
+    @Test
+    fun theNextPhotoComesOnItsOwnOnceTheResultHasBeenShown() = runTest {
+        val (room, bob) = twoPlayerGame(revealHoldMs = 5_000)
+        everyoneVotes(room, bob)
+
+        advanceTimeBy(4_999)
+        runCurrent()
+        assertEquals(SessionState.REVEAL, room.host.state.value.session.state, "the result stays a few seconds")
+
+        advanceTimeBy(1)
+        runCurrent()
+        val session = room.host.state.value.session
+        assertEquals(SessionState.IN_ROUND, session.state)
+        assertEquals(2, session.roundNumber)
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(session.viewFor("p-bob"), bob.session, "Bob sees the next photo too")
+    }
+
+    @Test
+    fun aWholeGamePlaysWithoutTappingNextRound() = runTest {
+        val (room, bob) = twoPlayerGame(revealHoldMs = 5_000)
+        repeat(3) {
+            everyoneVotes(room, bob)
+            advanceTimeBy(5_000)
+            runCurrent()
+        }
+        assertEquals(SessionState.ENDED, room.host.state.value.session.state)
+        assertEquals(3, room.host.state.value.session.scores["p-bob"])
+    }
+
+    @Test
+    fun theHostCanMoveOnSoonerWithoutSkippingAPhoto() = runTest {
+        val (room, bob) = twoPlayerGame(revealHoldMs = 5_000)
+        everyoneVotes(room, bob)
+        advanceTimeBy(1_000)
+        room.host.nextRound()
+        val second = room.host.state.value.session.currentRound!!.mediaItemId
+
+        advanceTimeBy(10_000)
+        runCurrent()
+
+        val session = room.host.state.value.session
+        assertEquals(2, session.roundNumber, "the old timer does not fire on the new round")
+        assertEquals(second, session.currentRound!!.mediaItemId)
+        assertEquals(SessionState.IN_ROUND, session.state)
+    }
+
+    @Test
+    fun aChangeDuringTheResultDoesNotRestartTheWait() = runTest {
+        lateinit var carol: ScriptedGuest
+        val (room, bob) = twoPlayerGame(revealHoldMs = 5_000) { carol = join(it, "p-carol", "Carol") }
+        room.network.cut(room.hostTransport, carol.transport)
+        advanceTimeBy(1_000)
+        runCurrent()
+        // Carol left before voting, so the two votes end the round; then, during the result, a
+        // second change: Bob leaves too. The wait still ends 5 s after the result came up.
+        everyoneVotes(room, bob)
+        advanceTimeBy(3_000)
+        room.network.cut(room.hostTransport, bob.transport)
+        runCurrent()
+        assertEquals(SessionState.REVEAL, room.host.state.value.session.state)
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertEquals(2, room.host.state.value.session.roundNumber)
+    }
+
+    @Test
+    fun withoutAHoldTheResultWaitsForTheHost() = runTest {
+        val (room, bob) = twoPlayerGame(revealHoldMs = null)
+        everyoneVotes(room, bob)
+
+        advanceTimeBy(600_000)
+        runCurrent()
+        assertEquals(SessionState.REVEAL, room.host.state.value.session.state)
+
+        room.host.nextRound()
+        assertEquals(2, room.host.state.value.session.roundNumber)
+    }
+
+    @Test
+    fun goingBackToTheLobbyOrClosingDisarmsTheWait() = runTest {
+        val (room, bob) = twoPlayerGame(revealHoldMs = 5_000)
+        everyoneVotes(room, bob)
+        room.host.returnToLobby()
+        advanceTimeBy(10_000)
+        runCurrent()
+        assertEquals(SessionState.LOBBY, room.host.state.value.session.state)
+
+        room.host.startGame()
+        everyoneVotes(room, bob)
+        room.host.close()
+        val closed = room.host.state.value.session
+        advanceTimeBy(10_000)
+        runCurrent()
+        assertEquals(closed, room.host.state.value.session)
     }
 
     @Test

@@ -51,6 +51,12 @@ data class HostSessionState(
 )
 
 /**
+ * How long the apps leave a round's result on screen before the next photo: a few seconds for
+ * the room to react (spec §1). To be tuned after the first real games (issues #107, #108).
+ */
+const val DEFAULT_REVEAL_HOLD_MS: Long = 5_000
+
+/**
  * The host's side of a session: the only device that runs the [GameEngine]. It advertises, lets
  * the host accept guests, binds each connection to a player through [NetMessage.Hello], applies
  * guests' manifests and votes to the engine, broadcasts every new state, relays each round's photo
@@ -70,6 +76,10 @@ data class HostSessionState(
  * compare with their own clock, and arms the round timer. Under test it must be the virtual time
  * of [scope], the same time as the fake transport.
  *
+ * [revealHoldMs] is how long a round's result stays on screen before the next photo comes up on
+ * its own (spec §1, issue #108); [nextRound] still moves on sooner. Null turns the automatic
+ * move off: the game then waits for [nextRound].
+ *
  * Not thread-safe: call it from the thread of [scope]'s dispatcher (the main thread in the apps).
  */
 class HostSessionController(
@@ -79,8 +89,13 @@ class HostSessionController(
     private val clock: () -> Long,
     random: Random = Random.Default,
     diagnostics: DiagnosticLog = DiagnosticLog.NoOp,
-    mode: GameMode = GameModePresets.Competitive
+    mode: GameMode = GameModePresets.Competitive,
+    private val revealHoldMs: Long? = null
 ) : HostSession {
+    init {
+        require(revealHoldMs == null || revealHoldMs >= 0) { "revealHoldMs must not be negative: $revealHoldMs" }
+    }
+
     private val engine = GameEngine(random, clock, diagnostics)
 
     private val _state = MutableStateFlow(
@@ -110,6 +125,7 @@ class HostSessionController(
 
     private var eventsJob: Job? = null
     private var roundTimerJob: Job? = null
+    private var revealTimerJob: Job? = null
     private var closed = false
 
     /** Starts advertising under the host's name and handling the transport's events. Call once. */
@@ -124,6 +140,7 @@ class HostSessionController(
         if (closed) return
         closed = true
         roundTimerJob?.cancel()
+        revealTimerJob?.cancel()
         eventsJob?.cancel()
         transport.stopAdvertising()
         transport.disconnect()
@@ -209,6 +226,7 @@ class HostSessionController(
             distributeRoundMedia(next, newMediaId)
         }
         scheduleRoundTimer(next)
+        scheduleRevealTimer(next)
         refreshCurrentRoundUri()
     }
 
@@ -247,6 +265,22 @@ class HostSessionController(
             if (remaining > 0) delay(remaining)
             if (_state.value.session.currentRound?.mediaItemId == round.mediaItemId) {
                 applyEvent(GameEvent.TimeExpired)
+            }
+        }
+    }
+
+    /** Moves on to the next photo once the result has been on screen for [revealHoldMs]. */
+    private fun scheduleRevealTimer(session: Session) {
+        if (session.state == SessionState.REVEAL && revealTimerJob?.isActive == true) return
+        revealTimerJob?.cancel()
+        val holdMs = revealHoldMs ?: return
+        if (session.state != SessionState.REVEAL) return
+        val roundNumber = session.roundNumber
+        revealTimerJob = scope.launch {
+            delay(holdMs)
+            val now = _state.value.session
+            if (now.state == SessionState.REVEAL && now.roundNumber == roundNumber) {
+                applyEvent(GameEvent.NextRound)
             }
         }
     }
