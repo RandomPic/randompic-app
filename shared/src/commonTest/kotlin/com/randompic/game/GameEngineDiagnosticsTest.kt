@@ -3,6 +3,7 @@ package com.randompic.game
 import com.randompic.diagnostics.DiagnosticEvent
 import com.randompic.diagnostics.DiagnosticLog
 import com.randompic.diagnostics.RecordingDiagnosticLog
+import com.randompic.diagnostics.SkipReason
 import com.randompic.model.FixedPointScoring
 import com.randompic.model.GameMode
 import com.randompic.model.ImmediateReveal
@@ -69,6 +70,35 @@ class GameEngineDiagnosticsTest {
         val votes = log.snapshot().filterIsInstance<DiagnosticEvent.VoteSubmitted>()
         assertEquals(1, votes.size)
         assertEquals(inRound.roundNumber, votes.first().roundNumber)
+    }
+
+    @Test
+    fun aRoundSkippedForAMissingPhotoIsRecordedWithItsReason() {
+        val log = RecordingDiagnosticLog { 0L }
+        val e = engine(log)
+        val inRound = e.reduce(readyLobby(), GameEvent.StartSession)
+
+        e.reduce(inRound, GameEvent.MediaUnavailable(inRound.currentRound!!.mediaItemId))
+
+        assertEquals(
+            listOf(DiagnosticEvent.RoundSkipped(0L, roundNumber = 1, reason = SkipReason.PHOTO_NEVER_ARRIVED)),
+            log.snapshot().filterIsInstance<DiagnosticEvent.RoundSkipped>()
+        )
+    }
+
+    @Test
+    fun aRoundSkippedBecauseItsOwnerLeftIsRecordedWithItsReason() {
+        val log = RecordingDiagnosticLog { 0L }
+        val e = engine(log)
+        val inRound = e.reduce(readyLobby(), GameEvent.StartSession)
+        val owner = inRound.mediaOwners.getValue(inRound.currentRound!!.mediaItemId)
+
+        e.reduce(inRound, GameEvent.PlayerLeft(owner))
+
+        assertEquals(
+            listOf(DiagnosticEvent.RoundSkipped(0L, roundNumber = 1, reason = SkipReason.OWNER_LEFT)),
+            log.snapshot().filterIsInstance<DiagnosticEvent.RoundSkipped>()
+        )
     }
 
     @Test

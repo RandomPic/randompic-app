@@ -104,10 +104,13 @@ class GameSimulationTest {
         val simulation = simulation(competitive, players = 7, seed = 21)
         val leavers = mutableListOf<SimulatedGuest>()
         val lost = mutableListOf<SimulatedGuest>()
+        val incidents = mutableSetOf<Int>()
 
         val record = simulation.playToEnd(duringRound = { session ->
             val ownerId = session.mediaOwners.getValue(session.currentRound!!.mediaItemId)
             val guests = simulation.connectedGuests
+            // A skipped round's replacement keeps its number: one incident per number.
+            if (!incidents.add(session.roundNumber)) return@playToEnd
             when (session.roundNumber) {
                 // The owner of the photo on screen puts the phone away.
                 2 -> guests.firstOrNull { it.id == ownerId }?.let { it.controller.leave(); leavers += it }
@@ -131,9 +134,12 @@ class GameSimulationTest {
         val gone = (leavers + lost).map { it.id }.toSet()
         assertEquals(7 - 3, record.playerIds.size)
         assertTrue(record.playerIds.none { it in gone })
+        assertTrue(record.rounds.any { it.skipped }, "the leaver's round on screen is skipped")
+        val afterLeaving = record.rounds.dropWhile { !it.skipped }.drop(1)
+        assertTrue(afterLeaving.none { it.ownerId in leavers.take(1).map { l -> l.id } }, "a player's photos leave with them")
         assertTrue(
-            record.rounds.filter { it.roundNumber > 4 && it.ownerId in gone }.none { it.photoShown },
-            "a player's photos leave with them"
+            record.rounds.filter { it.roundNumber > 4 }.none { it.ownerId in gone },
+            "nobody's photos come up once they are gone"
         )
     }
 
@@ -171,7 +177,7 @@ class GameSimulationTest {
     }
 
     @Test
-    fun ownerCutWhileSendingTheirPhotoLeavesTheRoundToTheTimer() = runTest {
+    fun ownerCutWhileSendingTheirPhotoIsSkippedWithAllTheirPhotos() = runTest {
         val simulation = simulation(competitive, players = 6, seed = 51)
         val owner = simulation.guests[1]
         simulation.party.network.cutDuringNextTransfer(owner.transport, simulation.party.hostTransport)
@@ -179,9 +185,10 @@ class GameSimulationTest {
         val record = simulation.playToEnd()
 
         assertEquals(ClientError.HostLost, owner.state.error)
-        val ownersRounds = record.rounds.filter { it.ownerId == owner.id }
-        assertTrue(ownersRounds.isNotEmpty())
-        assertTrue(ownersRounds.none { it.photoShown }, "the photo never arrived")
-        assertTrue(record.rounds.filter { it.ownerId != owner.id }.all { it.photoShown })
+        assertTrue(owner.id !in record.playerIds)
+        // The host skips the round as soon as the owner is lost, before anyone could vote on it,
+        // and none of their other photos comes up.
+        assertTrue(record.rounds.none { it.ownerId == owner.id && !it.skipped }, "their photos never play")
+        assertTrue(record.rounds.filter { !it.skipped }.all { it.photoShown })
     }
 }
