@@ -229,7 +229,7 @@ class ClientSessionControllerTest {
         val raw = rawHost()
 
         assertEquals(NetMessage.Hello("p-bob", "Bob", isHost = false), raw.received.first())
-        assertEquals(NetMessage.Manifest("p-bob", listOf("b1")), raw.received[1])
+        assertEquals(NetMessage.Manifest(listOf("b1")), raw.received[1])
     }
 
     @Test

@@ -140,7 +140,7 @@ abstract class TransportContractTest {
     @Test
     fun messagesArriveOnceAndInOrderOnEachLink() = contract {
         val (host, guest) = connectedPair()
-        val votes = List(20) { NetMessage.VoteCast("p1", "p2", elapsedMs = it.toLong()) }
+        val votes = List(20) { NetMessage.VoteCast("p2", elapsedMs = it.toLong()) }
         votes.forEach { guest.transport.send(guest.peerId(), it) }
         host.transport.send(host.peerId(), hello)
         settle()

@@ -18,7 +18,9 @@ class ScriptedGuest(
     scope: TestScope,
     val transport: FakeTransport,
     val playerId: String,
-    val displayName: String
+    val displayName: String,
+    /** False for a guest that connects but never says Hello, as a modified client could. */
+    private val sayHello: Boolean = true
 ) {
     var hostEndpointId: String? = null
         private set
@@ -53,10 +55,10 @@ class ScriptedGuest(
         localMedia[mediaId] = uri
     }
 
-    fun sendManifest() = toHost(NetMessage.Manifest(playerId, localMedia.keys.toList()))
+    fun sendManifest() = toHost(NetMessage.Manifest(localMedia.keys.toList()))
 
     fun vote(guessedOwnerId: String, elapsedMs: Long = 1_000) =
-        toHost(NetMessage.VoteCast(playerId, guessedOwnerId, elapsedMs))
+        toHost(NetMessage.VoteCast(guessedOwnerId, elapsedMs))
 
     fun toHost(message: NetMessage) = transport.send(checkNotNull(hostEndpointId) { "not connected" }, message)
 
@@ -65,7 +67,7 @@ class ScriptedGuest(
         when (event) {
             is TransportEvent.Connected -> {
                 hostEndpointId = event.endpointId
-                transport.send(event.endpointId, NetMessage.Hello(playerId, displayName, isHost = false))
+                if (sayHello) transport.send(event.endpointId, NetMessage.Hello(playerId, displayName, isHost = false))
             }
             is TransportEvent.MessageReceived -> when (val message = event.message) {
                 is NetMessage.StateSnapshot -> snapshots += message.session

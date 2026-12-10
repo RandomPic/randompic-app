@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
  *
  * Changing it means updating `protocol/vectors/` in the same change (see its README).
  */
-const val PROTOCOL_VERSION: Int = 1
+const val PROTOCOL_VERSION: Int = 2
 
 /**
  * Wire messages. The previous `"PREFIX:comma,separated"` format could not represent nested
@@ -21,7 +21,10 @@ const val PROTOCOL_VERSION: Int = 1
 @Serializable
 sealed interface NetMessage {
 
-    /** First message on any connection. Carries the stable player id used by every other message. */
+    /**
+     * First message on any connection. The host binds [playerId] to the connection it came on, once:
+     * every later message on that connection is from this player, so no other message names its sender.
+     */
     @Serializable
     @SerialName("hello")
     data class Hello(
@@ -30,22 +33,18 @@ sealed interface NetMessage {
         val isHost: Boolean
     ) : NetMessage
 
-    /** Client -> host: the media ids this player contributes to the pick pool. */
+    /** Client -> host: the media ids the sender contributes to the pick pool. */
     @Serializable
     @SerialName("manifest")
-    data class Manifest(
-        val playerId: String,
-        val mediaIds: List<String>
-    ) : NetMessage
+    data class Manifest(val mediaIds: List<String>) : NetMessage
 
     /**
-     * Client -> host. [elapsedMs] is elapsed round time, computed by the voting device
+     * Client -> host: the sender's guess. [elapsedMs] is elapsed round time, computed by the voting device
      * so time-weighted scoring measures the player, not the link.
      */
     @Serializable
     @SerialName("vote")
     data class VoteCast(
-        val playerId: String,
         val guessedOwnerId: String,
         val elapsedMs: Long
     ) : NetMessage

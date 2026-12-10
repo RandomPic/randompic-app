@@ -2,13 +2,12 @@
   "description": "Client to host: the media ids this player contributes.",
   "expected": {
     "t": "manifest",
-    "playerId": "p2",
     "mediaIds": [
       "m3",
       "m4",
       "m5"
     ]
   },
-  "wire": "{\"protocolVersion\":1,\"message\":{\"t\":\"manifest\",\"playerId\":\"p2\",\"mediaIds\":[\"m3\",\"m4\",\"m5\"]}}",
-  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjEsIm1lc3NhZ2UiOnsidCI6Im1hbmlmZXN0IiwicGxheWVySWQiOiJwMiIsIm1lZGlhSWRzIjpbIm0zIiwibTQiLCJtNSJdfX0="
+  "wire": "{\"protocolVersion\":2,\"message\":{\"t\":\"manifest\",\"mediaIds\":[\"m3\",\"m4\",\"m5\"]}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjIsIm1lc3NhZ2UiOnsidCI6Im1hbmlmZXN0IiwibWVkaWFJZHMiOlsibTMiLCJtNCIsIm01Il19fQ=="
 }

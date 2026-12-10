@@ -40,7 +40,7 @@ class ProtocolCodecTest {
 
     @Test
     fun votePreservesTheVotersOwnTimestamp() {
-        val message = NetMessage.VoteCast("p1", "p2", elapsedMs = 123L)
+        val message = NetMessage.VoteCast("p2", elapsedMs = 123L)
         assertEquals(message, roundTrip(message))
     }
 
@@ -53,7 +53,7 @@ class ProtocolCodecTest {
     @Test
     fun anEmptyManifestStaysEmpty() {
         // The old "MANIFEST:" + join(",") format decoded an empty list back as [""].
-        val message = NetMessage.Manifest("p1", emptyList())
+        val message = NetMessage.Manifest(emptyList())
         val decoded = assertIs<NetMessage.Manifest>(roundTrip(message))
         assertTrue(decoded.mediaIds.isEmpty())
     }

@@ -56,10 +56,12 @@ data class HostSessionState(
  * guests' manifests and votes to the engine, broadcasts every new state, relays each round's photo
  * to everyone and fires the round timer.
  *
+ * Each guest's identity is the player its connection was bound to by its first Hello (audit S1):
+ * nothing else a guest sends names its sender, and a connection that has not said Hello is ignored.
+ *
  * Ported from the prototype's `MainViewModel` with the same behavior, flaws included: audit
- * findings S1 (trusted `playerId` in `Manifest` and `VoteCast`), S2 (the full session goes to
- * every client), S3 (vote time measured against the host's clock) and S4 (any received file is
- * kept and relayed) are fixed in their own M1 issues.
+ * findings S2 (the full session goes to every client), S3 (vote time measured against the host's
+ * clock) and S4 (any received file is kept and relayed) are fixed in their own M1 issues.
  *
  * [clock] gives wall-clock milliseconds: it stamps each round's start and deadline, which clients
  * compare with their own clock, and arms the round timer. Under test it must be the virtual time
@@ -281,18 +283,19 @@ class HostSessionController(
     }
 
     private fun onMessage(endpointId: String, message: NetMessage) {
+        if (message is NetMessage.Hello) return onHello(endpointId, message)
+        // Audit S1: the sender is the player bound to this connection, never a name in the message.
+        // Until its Hello is accepted, a connection is nobody and what it sends is dropped.
+        val playerId = endpointToPlayer[endpointId] ?: return
         when (message) {
-            is NetMessage.Hello -> onHello(endpointId, message)
-
-            // Audit S1: the playerId written by the guest is trusted, as in the prototype.
-            is NetMessage.Manifest -> applyEvent(GameEvent.ManifestReceived(message.playerId, message.mediaIds))
+            is NetMessage.Manifest -> applyEvent(GameEvent.ManifestReceived(playerId, message.mediaIds))
 
             is NetMessage.VoteCast ->
-                applyEvent(GameEvent.VoteSubmitted(message.playerId, message.guessedOwnerId, message.elapsedMs))
+                applyEvent(GameEvent.VoteSubmitted(playerId, message.guessedOwnerId, message.elapsedMs))
 
             is NetMessage.RequestMedia -> {
                 val session = _state.value.session
-                val fromPlayer = session.players.any { it.deviceEndpointId == endpointId }
+                val fromPlayer = session.players.any { it.id == playerId }
                 if (fromPlayer && session.currentRound?.mediaItemId == message.mediaId) {
                     mediaUris[message.mediaId]?.let { transport.sendMedia(listOf(endpointId), message.mediaId, it) }
                 }
@@ -301,11 +304,13 @@ class HostSessionController(
             is NetMessage.Bye -> onDisconnected(endpointId)
 
             // Only the host sends these; a guest's copy is ignored. Headers stay inside the transport.
-            is NetMessage.StateSnapshot, is NetMessage.ModeChanged, is NetMessage.MediaHeader -> Unit
+            is NetMessage.Hello, is NetMessage.StateSnapshot, is NetMessage.ModeChanged, is NetMessage.MediaHeader -> Unit
         }
     }
 
     private fun onHello(endpointId: String, hello: NetMessage.Hello) {
+        // A connection is bound once: a second Hello cannot turn it into another player.
+        if (endpointId in endpointToPlayer) return
         val boundEndpoint = playerToEndpoint[hello.playerId]
         if (hello.playerId == localPlayer.id || (boundEndpoint != null && boundEndpoint != endpointId)) {
             transport.send(endpointId, NetMessage.Bye(INVALID_PLAYER_ID))
