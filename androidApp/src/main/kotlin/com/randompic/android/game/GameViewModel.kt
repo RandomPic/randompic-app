@@ -29,6 +29,9 @@ enum class Role { NONE, HOST, GUEST }
 sealed interface GameError {
     data class Host(val error: HostError) : GameError
     data class Guest(val error: ClientError) : GameError
+
+    /** Android stopped the app in the background mid-game: the session is gone (audit B3). */
+    data object SessionLost : GameError
 }
 
 /** Everything the game screens render. */
@@ -130,6 +133,15 @@ class GameViewModel(
         _uiState.value = idleState()
     }
 
+    /**
+     * The app comes back after Android stopped it while a session was on: back on the start
+     * screen, saying why. Does nothing if this view model still holds a session.
+     */
+    fun reportSessionLost() {
+        if (host != null || guest != null) return
+        _uiState.update { it.copy(error = GameError.SessionLost) }
+    }
+
     // --- Lobby ---------------------------------------------------------------------------------
 
     fun acceptConnection() {
@@ -182,7 +194,7 @@ class GameViewModel(
     }
 
     override fun onCleared() {
-        endSession()
+        leaveSession()
         sessions.release()
     }
 
