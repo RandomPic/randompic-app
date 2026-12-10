@@ -5,6 +5,7 @@ import com.randompic.diagnostics.DiagnosticLog
 import com.randompic.model.FixedPointScoring
 import com.randompic.model.GameMode
 import com.randompic.model.ImmediateReveal
+import com.randompic.model.MIN_PHOTOS_RANGE
 import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.MultiRoundTournament
 import com.randompic.model.NoConstraint
@@ -23,6 +24,9 @@ sealed class GameEvent {
     data class PlayerLeft(val playerId: String) : GameEvent()
     data class ManifestReceived(val playerId: String, val mediaIds: List<String>) : GameEvent()
     data class ModeChanged(val mode: GameMode) : GameEvent()
+
+    /** The host's minimum of photos per player, brought within [MIN_PHOTOS_RANGE] (decision D1). */
+    data class MinimumPhotosChanged(val minCount: Int) : GameEvent()
     data object StartSession : GameEvent()
     data object NextRound : GameEvent()
     data object ReturnToLobby : GameEvent()
@@ -114,11 +118,23 @@ class GameEngine(
             )
         }
 
-        is GameEvent.ModeChanged -> state.copy(mode = event.mode)
+        is GameEvent.ModeChanged -> state.copy(mode = keepingTheHostsMinimum(state.mode, event.mode))
+
+        is GameEvent.MinimumPhotosChanged -> state.copy(
+            mode = state.mode.copy(
+                importConstraint = MinimumPhotosConstraint(event.minCount.coerceIn(MIN_PHOTOS_RANGE))
+            )
+        )
 
         GameEvent.StartSession -> if (canStart(state)) startNewRound(state) else state
 
         else -> state
+    }
+
+    /** A minimum the host chose survives a change of mode; a mode without one stays without. */
+    private fun keepingTheHostsMinimum(current: GameMode, next: GameMode): GameMode {
+        val chosen = current.importConstraint as? MinimumPhotosConstraint ?: return next
+        return if (next.importConstraint is MinimumPhotosConstraint) next.copy(importConstraint = chosen) else next
     }
 
     private fun handleInRoundEvent(state: Session, event: GameEvent): Session = when (event) {

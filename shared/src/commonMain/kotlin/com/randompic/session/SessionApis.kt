@@ -16,6 +16,9 @@ interface HostSession {
     fun rejectConnection(endpointId: String)
     fun addLocalMedia(media: Map<String, String>)
     fun changeMode(mode: GameMode)
+
+    /** Sets the photos each player must bring, within [com.randompic.model.MIN_PHOTOS_RANGE]. */
+    fun changeMinimumPhotos(minCount: Int)
     fun canStart(): Boolean
     fun startGame()
     fun submitVote(guessedOwnerId: String)

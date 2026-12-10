@@ -1,6 +1,8 @@
 package com.randompic.game
 
+import com.randompic.model.DEFAULT_MIN_PHOTOS
 import com.randompic.model.FixedPointScoring
+import com.randompic.model.MIN_PHOTOS_RANGE
 import com.randompic.model.GameMode
 import com.randompic.model.ImmediateReveal
 import com.randompic.model.MinimumPhotosConstraint
@@ -386,6 +388,75 @@ class GameEngineTest {
     fun modeChangeIsAppliedInTheLobby() {
         val s = engine.reduce(session(), GameEvent.ModeChanged(speed))
         assertEquals("Speed", s.mode.name)
+    }
+
+    // --- Minimum of photos (decision D1) -------------------------------------------------------
+
+    private fun withMinimum(minCount: Int) = competitive.copy(importConstraint = MinimumPhotosConstraint(minCount))
+
+    @Test
+    fun theHostSetsTheMinimumWithinTwentyAndAHundred() {
+        val lobby = session(mode = withMinimum(DEFAULT_MIN_PHOTOS))
+
+        fun minimumAfter(minCount: Int) =
+            (engine.reduce(lobby, GameEvent.MinimumPhotosChanged(minCount)).mode.importConstraint as MinimumPhotosConstraint).minCount
+
+        assertEquals(30, minimumAfter(30))
+        assertEquals(20, minimumAfter(20))
+        assertEquals(100, minimumAfter(100))
+        assertEquals(20, minimumAfter(5), "below the range")
+        assertEquals(100, minimumAfter(500), "above the range")
+    }
+
+    @Test
+    fun aGameStartsOnlyOnceEveryoneHasTheMinimum() {
+        var s = session(mode = withMinimum(50), players = listOf(host, p2))
+        s = engine.reduce(s, GameEvent.MinimumPhotosChanged(20))
+        s = engine.reduce(s, GameEvent.ManifestReceived("host1", List(20) { "h$it" }))
+        s = engine.reduce(s, GameEvent.ManifestReceived("p2", List(19) { "b$it" }))
+        assertFalse(engine.canStart(s))
+        assertEquals(SessionState.LOBBY, engine.reduce(s, GameEvent.StartSession).state)
+
+        s = engine.reduce(s, GameEvent.ManifestReceived("p2", listOf("b19")))
+        assertTrue(engine.canStart(s))
+        assertEquals(SessionState.IN_ROUND, engine.reduce(s, GameEvent.StartSession).state)
+    }
+
+    @Test
+    fun raisingTheMinimumBlocksAStartThatWasAllowed() {
+        var s = session(mode = withMinimum(20), players = listOf(host, p2))
+        s = engine.reduce(s, GameEvent.ManifestReceived("host1", List(20) { "h$it" }))
+        s = engine.reduce(s, GameEvent.ManifestReceived("p2", List(20) { "b$it" }))
+        assertTrue(engine.canStart(s))
+
+        s = engine.reduce(s, GameEvent.MinimumPhotosChanged(21))
+        assertFalse(engine.canStart(s))
+    }
+
+    @Test
+    fun theHostsMinimumSurvivesAChangeOfMode() {
+        var s = session(mode = withMinimum(DEFAULT_MIN_PHOTOS))
+        s = engine.reduce(s, GameEvent.MinimumPhotosChanged(30))
+
+        s = engine.reduce(s, GameEvent.ModeChanged(GameModePresets.Champion))
+
+        assertEquals("Champion", s.mode.name)
+        assertEquals(MinimumPhotosConstraint(30), s.mode.importConstraint)
+    }
+
+    @Test
+    fun theMinimumCannotChangeOnceTheGameHasStarted() {
+        var s = session(mode = withMinimum(20), players = listOf(host, p2))
+        s = engine.reduce(s, GameEvent.ManifestReceived("host1", List(20) { "h$it" }))
+        s = engine.reduce(s, GameEvent.ManifestReceived("p2", List(20) { "b$it" }))
+        s = engine.reduce(s, GameEvent.StartSession)
+
+        assertEquals(s, engine.reduce(s, GameEvent.MinimumPhotosChanged(100)))
+    }
+
+    @Test
+    fun aPlayerCanBringTheLargestMinimum() {
+        assertEquals(MIN_PHOTOS_RANGE.last, MAX_PHOTOS_PER_PLAYER)
     }
 
     // --- Even draw (issue #28) -----------------------------------------------------------------

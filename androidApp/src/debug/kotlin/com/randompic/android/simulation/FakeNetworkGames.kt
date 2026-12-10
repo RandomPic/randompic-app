@@ -1,6 +1,9 @@
 package com.randompic.android.simulation
 
 import com.randompic.android.game.SimulatedGames
+import com.randompic.game.GameModePresets
+import com.randompic.model.GameMode
+import com.randompic.model.NoConstraint
 import com.randompic.session.ClientSessionController
 import com.randompic.session.DEFAULT_REVEAL_HOLD_MS
 import com.randompic.session.HostSession
@@ -43,6 +46,7 @@ class FakeNetworkGames(
             player,
             clock,
             Random(random.nextLong()),
+            mode = withoutMinimum(GameModePresets.Competitive),
             revealHoldMs = DEFAULT_REVEAL_HOLD_MS
         )
 
@@ -61,8 +65,16 @@ class FakeNetworkGames(
         return SimulatedHostSession(host, room)
     }
 
-    /** The host's session; closing it also sends the simulated players away. */
+    /**
+     * The host's session; closing it also sends the simulated players away. It asks for no minimum
+     * of photos, in any mode: someone testing alone could not reach the 20 to 100 photos of
+     * decision D1 with the system picker, nor could the instrumented tests.
+     */
     private class SimulatedHostSession(private val host: HostSession, private val room: CoroutineScope) : HostSession by host {
+        override fun changeMode(mode: GameMode) = host.changeMode(withoutMinimum(mode))
+
+        override fun changeMinimumPhotos(minCount: Int) = Unit
+
         override fun close() {
             host.close()
             room.cancel()
@@ -70,6 +82,8 @@ class FakeNetworkGames(
     }
 
     private companion object {
+        fun withoutMinimum(mode: GameMode): GameMode = mode.copy(importConstraint = NoConstraint)
+
         val NAMES = listOf("Ana (sim)", "Ben (sim)", "Chloe (sim)", "Dario (sim)", "Eve (sim)")
     }
 }
