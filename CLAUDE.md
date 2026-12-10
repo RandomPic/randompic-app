@@ -56,7 +56,8 @@ Prérequis : JDK 21 ou plus récent (Robolectric l'exige pour le SDK 36 des capt
 JVM (Robolectric) et comparent chaque capture à sa référence dans `androidApp/src/test/screenshots/`
 (Roborazzi, ADR 0007). `testDebugUnitTest` échoue sur une différence ; après un changement d'écran
 voulu, enregistre les références et relis les PNG dans le diff. Tu peux ouvrir ces PNG pour voir un
-écran sans émulateur.
+écran sans émulateur. En CI, une capture qui diffère imprime dans le journal son image de comparaison
+(référence | différence | nouvelle capture) en base64, entre `BEGIN-SCREENSHOT` et `END-SCREENSHOT`.
 
 **Simulations de parties** : ce sont des tests de `shared/src/commonTest` qui jouent des parties à
 N joueurs sur le faux transport (issue #16). Elles tournent avec `./gradlew :shared:jvmTest`.

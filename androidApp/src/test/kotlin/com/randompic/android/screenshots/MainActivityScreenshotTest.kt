@@ -26,6 +26,8 @@ class MainActivityScreenshotTest {
     fun theAppOpensOnTheStartScreen() {
         compose.onNodeWithText("HOST GAME").assertIsDisplayed()
         compose.onNodeWithText("JOIN GAME").assertIsDisplayed()
-        compose.onRoot().captureRoboImage("src/test/screenshots/main_activity_start.png")
+        reportingScreenshotFailure("main_activity_start") {
+            compose.onRoot().captureRoboImage(referencePath("main_activity_start"))
+        }
     }
 }

@@ -52,7 +52,7 @@ class GameScreensScreenshotTest {
     private fun capture(name: String, content: @Composable () -> Unit) {
         compose.setContent { RandomPicTheme(content) }
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+        reportingScreenshotFailure(name) { compose.onRoot().captureRoboImage(referencePath(name)) }
     }
 
     @Test
@@ -76,7 +76,7 @@ class GameScreensScreenshotTest {
         compose.setContent { RandomPicTheme { ConnectionConfirmDialog(PendingConnection("e1", "Bob", "4821"), {}, {}) } }
         compose.waitForIdle()
         // The dialog is a window of its own: capture the whole screen, not one compose root.
-        captureScreenRoboImage("src/test/screenshots/connection_dialog.png")
+        reportingScreenshotFailure("connection_dialog") { captureScreenRoboImage(referencePath("connection_dialog")) }
     }
 
     @Test
@@ -128,7 +128,7 @@ class GameScreensScreenshotTest {
         compose.waitUntil(5_000) {
             compose.onAllNodes(androidx.compose.ui.test.hasTestTag(TestTags.ROUND_PHOTO)).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onRoot().captureRoboImage("src/test/screenshots/round_photo.png")
+        reportingScreenshotFailure("round_photo") { compose.onRoot().captureRoboImage(referencePath("round_photo")) }
     }
 
     @Test
