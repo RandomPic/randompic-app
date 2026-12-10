@@ -54,6 +54,18 @@ class ClientSessionControllerTest {
     }
 
     @Test
+    fun aHostileHostNameIsCleanedBeforeTheListShowsIt() = runTest {
+        val party = party()
+        val bob = party.newGuest("p-bob")
+        party.hostTransport.stopAdvertising()
+        party.network.newDevice().startAdvertising("\u202EMallory\u0007" + "!".repeat(1_000))
+
+        bob.controller.startDiscovery()
+
+        assertEquals(listOf("Mallory" + "!".repeat(17)), bob.state.discoveredEndpoints.map { it.endpointName })
+    }
+
+    @Test
     fun cancelDiscoveryStopsTheScan() = runTest {
         val party = party()
         val bob = party.newGuest("p-bob")

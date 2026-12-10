@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.randompic.android.MainActivity
 import com.randompic.android.ui.TestTags
@@ -31,6 +32,8 @@ class SimulatedGameTest {
 
     @Test
     fun simulatedPlayersJoinVoteAndTheGameEndsOnTheScores() {
+        // A fresh install has no name yet, and no game starts without one.
+        compose.onNodeWithTag(TestTags.NAME_FIELD).performTextReplacement("Alice")
         compose.onNodeWithTag(simulatedGameTag(2)).performClick()
 
         // Each simulated player asks to join; this phone checks the code and accepts, as with a person.

@@ -298,7 +298,7 @@ class HostSessionController(
             is TransportEvent.ConnectionRequested -> _state.update { state ->
                 state.copy(
                     pendingConnections = state.pendingConnections
-                        .filterNot { it.endpointId == event.pending.endpointId } + event.pending
+                        .filterNot { it.endpointId == event.pending.endpointId } + event.pending.withDisplayableName()
                 )
             }
 
@@ -369,7 +369,12 @@ class HostSessionController(
         playerToEndpoint[hello.playerId] = endpointId
         applyEvent(
             GameEvent.PlayerJoined(
-                Player(id = hello.playerId, displayName = hello.displayName, deviceEndpointId = endpointId, isHost = false)
+                Player(
+                    id = hello.playerId,
+                    displayName = displayableName(hello.displayName),
+                    deviceEndpointId = endpointId,
+                    isHost = false
+                )
             )
         )
     }

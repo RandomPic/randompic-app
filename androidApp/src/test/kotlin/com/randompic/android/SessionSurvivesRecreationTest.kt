@@ -38,6 +38,8 @@ class SessionSurvivesRecreationTest {
     @Test
     fun aDestroyedActivityGivesItsSessionToTheNextOne() {
         val first = launch()
+        // A fresh install has no name, and no game starts without one.
+        first.get().viewModel.setDisplayName("Alice")
         first.get().viewModel.hostSimulatedGame(simulatedPlayers = 2)
         idle()
         val session = assertNotNull(first.get().viewModel.uiState.value.session)
@@ -56,6 +58,8 @@ class SessionSurvivesRecreationTest {
     @Test
     fun aConfigurationChangeKeepsTheSession() {
         val activity = launch()
+        // A fresh install has no name, and no game starts without one.
+        activity.get().viewModel.setDisplayName("Alice")
         activity.get().viewModel.hostSimulatedGame(simulatedPlayers = 2)
         idle()
         val viewModel = activity.get().viewModel
@@ -70,6 +74,8 @@ class SessionSurvivesRecreationTest {
     @Test
     fun afterTheProcessDiedTheAppOpensOnTheStartScreenSayingWhy() {
         val first = launch()
+        // A fresh install has no name, and no game starts without one.
+        first.get().viewModel.setDisplayName("Alice")
         first.get().viewModel.hostSimulatedGame(simulatedPlayers = 2)
         idle()
         val saved = destroyKeepingState(first)
@@ -99,6 +105,8 @@ class SessionSurvivesRecreationTest {
     fun leavingTheAppEndsTheSession() {
         val first = launch()
         val viewModel = first.get().viewModel
+        // A fresh install has no name, and no game starts without one.
+        viewModel.setDisplayName("Alice")
         viewModel.hostSimulatedGame(simulatedPlayers = 2)
         idle()
 

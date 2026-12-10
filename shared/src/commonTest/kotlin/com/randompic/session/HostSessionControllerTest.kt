@@ -4,6 +4,8 @@ package com.randompic.session
 
 import com.randompic.game.GameModePresets
 import com.randompic.game.MAX_PHOTOS_PER_PLAYER
+import com.randompic.model.FALLBACK_DISPLAY_NAME
+import com.randompic.model.MAX_DISPLAY_NAME_LENGTH
 import com.randompic.model.SessionState
 import com.randompic.protocol.NetMessage
 import com.randompic.transport.MAX_MEDIA_BYTES
@@ -155,6 +157,35 @@ class HostSessionControllerTest {
         val players = room.host.state.value.session.players
         assertEquals(listOf(alice.id, "p-bob"), players.map { it.id })
         assertEquals("Bob", players.last().displayName)
+    }
+
+    // --- Names (audit S9) ------------------------------------------------------------------------
+
+    @Test
+    fun aHostileNameIsCleanedBeforeAnyScreenShowsIt() = runTest {
+        val room = room()
+        val hostile = "\u202EB\u0000o\u200Bb" + " x".repeat(5_000)
+        val bob = ScriptedGuest(this, room.network.newDevice(), "p-bob", hostile)
+
+        bob.requestToJoin(room.hostTransport)
+        val asked = room.host.state.value.pendingConnections.single().endpointName
+        room.host.acceptConnection(bob.transport.endpointId)
+        advanceUntilIdle()
+
+        val joined = room.host.state.value.session.players.single { it.id == "p-bob" }.displayName
+        // Cut at 24 characters, then the trailing space goes.
+        assertEquals("Bob" + " x".repeat(10), asked)
+        assertEquals(asked, joined)
+        assertTrue(joined.length <= MAX_DISPLAY_NAME_LENGTH)
+    }
+
+    @Test
+    fun aNameWithNothingToShowBecomesPlayer() = runTest {
+        val room = room()
+
+        join(room, "p-bob", "\u0000 \u200B")
+
+        assertEquals(FALLBACK_DISPLAY_NAME, room.host.state.value.session.players.single { it.id == "p-bob" }.displayName)
     }
 
     // --- Identity (audit S1) ---------------------------------------------------------------------
