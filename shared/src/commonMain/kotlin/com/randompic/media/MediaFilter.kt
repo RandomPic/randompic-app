@@ -17,7 +17,14 @@ value class PhotoCategory(val name: String) {
 }
 
 /** What classifying one photo found. Stays on the device. */
-data class PhotoAnalysis(val categories: Set<PhotoCategory>)
+data class PhotoAnalysis(
+    val categories: Set<PhotoCategory>,
+    /**
+     * False when the classifier could not look at the photo (it failed, and the photo is let in):
+     * such an analysis is never remembered, so the photo is tried again next time.
+     */
+    val reliable: Boolean = true
+)
 
 /** Classifies one photo on the device, from a thumbnail. Costly: the selection calls it last. */
 fun interface PhotoClassifier {
@@ -25,6 +32,12 @@ fun interface PhotoClassifier {
 
     /** The categories it can find: the only ones worth offering to leave out. */
     val categories: Set<PhotoCategory> get() = emptySet()
+
+    /**
+     * Names the model and its settings. A stored analysis made under another version is thrown
+     * away ([StoredAnalysisCache]): change it with the model, its labels or its thresholds.
+     */
+    val version: String get() = "none"
 }
 
 /** No classifier on this phone: it finds nothing, so no photo is left out for its category. */

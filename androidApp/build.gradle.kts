@@ -1,3 +1,6 @@
+import com.android.build.api.artifact.SingleArtifact
+import javax.xml.parsers.DocumentBuilderFactory
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -47,9 +50,23 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 shrinks and obfuscates the release build (issue #82). It also drops the code
+            // that nothing in release uses, such as the fake transport of shared/.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+        // The release build, signed with the debug key so that the CI emulators can install it
+        // and start it (issue #82, scripts/smoke-test-minified.sh). Never published.
+        create("minified") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
         }
     }
+
+    // Same code as release: the release twins of the debug-only files.
+    sourceSets.getByName("minified").kotlin.directories += "src/release/kotlin"
 }
 
 kotlin {
@@ -137,4 +154,98 @@ val printConnectedTestFailures = tasks.register("printConnectedTestFailures") {
 }
 tasks.configureEach {
     if (name == "connectedDebugAndroidTest") finalizedBy(printConnectedTestFailures)
+}
+
+// Release checks (issue #82), run by every assembleRelease, so by the CI on each pull request:
+// - the permissions of the merged release manifest are exactly those of release-permissions.txt,
+//   so a permission that a library adds on its own fails the build;
+// - the R8 mapping lists no class of the debug-only packages (fake transport, simulated games).
+abstract class VerifyReleaseBuild : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val mergedManifest: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val mapping: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val expectedPermissions: RegularFileProperty
+
+    @get:Input
+    abstract val forbiddenPackages: ListProperty<String>
+
+    /** Release twins of debug files, which share their package (src/release). */
+    @get:Input
+    abstract val allowedClasses: ListProperty<String>
+
+    @get:OutputFile
+    abstract val report: RegularFileProperty
+
+    @TaskAction
+    fun verify() {
+        val declared = declaredPermissions()
+        val expected = expectedPermissions.get().asFile.readLines()
+            .map { it.substringBefore('#').trim().replace(Regex("\\s+"), " ") }
+            .filter { it.isNotEmpty() }
+            .toSortedSet()
+        val problems = mutableListOf<String>()
+        (declared - expected).forEach { problems += "Permission not in release-permissions.txt: $it" }
+        (expected - declared).forEach { problems += "Permission of release-permissions.txt missing from the manifest: $it" }
+
+        val classes = mapping.get().asFile.useLines { lines ->
+            lines.filter { !it.startsWith(" ") && !it.startsWith("#") && " -> " in it }
+                .map { it.substringBefore(" -> ") }
+                .toList()
+        }
+        if (classes.none { it.startsWith("com.randompic.") }) {
+            problems += "The R8 mapping lists no RandomPic class: is minification on?"
+        }
+        for (pkg in forbiddenPackages.get()) {
+            classes.filter { it.startsWith("$pkg.") && it !in allowedClasses.get() }.forEach { problems += "Debug-only class in the release build: $it" }
+        }
+
+        report.get().asFile.writeText(
+            (listOf("Permissions:") + declared.map { "  $it" } + listOf("Problems:") + problems.map { "  $it" })
+                .joinToString("\n", postfix = "\n"),
+        )
+        if (problems.isNotEmpty()) {
+            throw GradleException("Release checks failed (issue #82):\n" + problems.joinToString("\n") { "- $it" })
+        }
+    }
+
+    /** "name" or "name maxSdkVersion=N", for each uses-permission of the merged manifest. */
+    private fun declaredPermissions(): Set<String> {
+        val androidNs = "http://schemas.android.com/apk/res/android"
+        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        val document = factory.newDocumentBuilder().parse(mergedManifest.get().asFile)
+        return listOf("uses-permission", "uses-permission-sdk-23").flatMap { tag ->
+            val nodes = document.getElementsByTagName(tag)
+            (0 until nodes.length).map { index ->
+                val element = nodes.item(index) as org.w3c.dom.Element
+                val name = element.getAttributeNS(androidNs, "name")
+                val maxSdk = element.getAttributeNS(androidNs, "maxSdkVersion")
+                val suffix = if (tag == "uses-permission-sdk-23") " sdk23" else ""
+                if (maxSdk.isEmpty()) "$name$suffix" else "$name$suffix maxSdkVersion=$maxSdk"
+            }
+        }.toSortedSet()
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val verify = tasks.register<VerifyReleaseBuild>("verifyReleaseBuild") {
+            group = "verification"
+            description = "Checks the permissions and the absence of debug code in the release build (issue #82)."
+            mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+            mapping.set(variant.artifacts.get(SingleArtifact.OBFUSCATION_MAPPING_FILE))
+            expectedPermissions.set(layout.projectDirectory.file("release-permissions.txt"))
+            forbiddenPackages.set(listOf("com.randompic.transport.fake", "com.randompic.android.simulation"))
+            allowedClasses.set(listOf("com.randompic.android.simulation.SimulatedGamesFactoryKt"))
+            report.set(layout.buildDirectory.file("reports/release-checks.txt"))
+        }
+        tasks.matching { it.name == "assemble${variant.name.replaceFirstChar(Char::uppercase)}" }
+            .configureEach { dependsOn(verify) }
+    }
 }
