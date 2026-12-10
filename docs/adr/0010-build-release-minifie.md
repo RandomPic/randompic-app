@@ -39,6 +39,12 @@ pas minifié. Deux conséquences :
   pour que les émulateurs de la CI puissent l'installer. Chaque nuit, après les tests instrumentés,
   `scripts/smoke-test-minified.sh` l'installe, le lance et échoue si l'appli plante, s'arrête ou
   n'est pas au premier plan au bout de 10 s. Il n'est jamais publié.
-- Les tests instrumentés eux-mêmes restent sur le build debug : ils utilisent le code des parties
-  simulées, absent du release. Les vecteurs du protocole ne sont donc pas rejoués sur le code
-  minifié ; seul le démarrage l'est.
+- Les tests instrumentés restent sur le build debug par défaut. `-PandroidTestBuildType=minified`
+  les compile contre le build `minified`, et chaque nuit `ProtocolVectorsOnDeviceTest` y rejoue les
+  vecteurs du protocole : décodage et réencodage à l'octet près, refus des vecteurs rejetés. Le test
+  des parties simulées, qui dépend du code de debug, est rangé dans `src/androidTestDebug/`.
+- Le test APK est lié au mapping R8 de l'appli. R8 avait intégré et supprimé `encode`/`decode` de
+  `ProtocolCodec`, que le test appelle. `proguard-minified-tests.pro`, propre au type `minified`
+  et absent du release, garde ces deux points d'entrée. Les sérialiseurs qu'ils atteignent restent
+  traités comme en release. Les autres tests instrumentés ne tournent pas sur le build minifié :
+  le code qu'ils appellent peut avoir disparu de l'appli.

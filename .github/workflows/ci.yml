@@ -225,8 +225,11 @@ jobs:
 
       - name: Build the test APKs
         # Built before the emulator starts, so emulator minutes are not spent compiling. The
-        # minified APK is the release build signed with the debug key (issue #82).
-        run: ./gradlew :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest :androidApp:assembleMinified --stacktrace
+        # minified APK is the release build signed with the debug key (issue #82), with its own
+        # test APK for the protocol vectors.
+        run: |
+          ./gradlew :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest :androidApp:assembleMinified --stacktrace
+          ./gradlew -PandroidTestBuildType=minified :androidApp:assembleMinifiedAndroidTest --stacktrace
 
       - name: Run the instrumented tests
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -238,10 +241,12 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          # Each line runs on its own and stops the step on failure. The smoke test starts the
-          # minified build and checks that R8 broke nothing at start (issue #82).
+          # Each line runs on its own and stops the step on failure. On the minified build, the
+          # protocol vectors are replayed and the smoke test checks that R8 broke nothing at
+          # start (issue #82).
           script: |
             ./gradlew :androidApp:connectedDebugAndroidTest --stacktrace
+            ./gradlew -PandroidTestBuildType=minified :androidApp:connectedMinifiedAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.randompic.android.transport.ProtocolVectorsOnDeviceTest --stacktrace
             scripts/smoke-test-minified.sh
 
       - name: Upload instrumented test reports
