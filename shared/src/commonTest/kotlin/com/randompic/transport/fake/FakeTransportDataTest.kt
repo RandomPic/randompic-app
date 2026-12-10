@@ -31,7 +31,7 @@ class FakeTransportDataTest {
     private val photo = ByteArray(500) { (it % 251).toByte() }
     private val photoUri = "content://media/photo/1"
     private val hello = NetMessage.Hello("p1", "Bob", isHost = false)
-    private val vote = NetMessage.VoteCast("p1", "p2", elapsedMs = 1_200)
+    private val vote = NetMessage.VoteCast("p2", elapsedMs = 1_200)
 
     private fun TestScope.network(random: Random = Random(7)) = FakeNetwork(this, random, slowLink)
 

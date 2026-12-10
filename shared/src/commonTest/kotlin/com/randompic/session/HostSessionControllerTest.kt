@@ -154,6 +154,80 @@ class HostSessionControllerTest {
         assertEquals("Bob", players.last().displayName)
     }
 
+    // --- Identity (audit S1) ---------------------------------------------------------------------
+
+    /** Alice and Bob in a round on Alice's photo, with Carol connected as [carolSaysHello] decides. */
+    private fun TestScope.roundOnAlicesPhoto(carolSaysHello: Boolean = true): Triple<Room, ScriptedGuest, ScriptedGuest> {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        val carol = ScriptedGuest(this, room.network.newDevice(), "p-carol", "Carol", sayHello = carolSaysHello)
+        carol.requestToJoin(room.hostTransport)
+        room.host.acceptConnection(carol.transport.endpointId)
+        advanceUntilIdle()
+        room.hostTransport.addLocalMedia("content://alice/a1", photo(1))
+        room.host.addLocalMedia(mapOf("a1" to "content://alice/a1"))
+        room.host.startGame()
+        advanceUntilIdle()
+        return Triple(room, bob, carol)
+    }
+
+    @Test
+    fun voteCountsForThePlayerBoundToTheConnection() = runTest {
+        val (room, bob, _) = roundOnAlicesPhoto()
+
+        bob.vote(alice.id)
+        advanceUntilIdle()
+
+        assertEquals(setOf("p-bob"), room.host.state.value.session.currentRound!!.votes.keys)
+    }
+
+    @Test
+    fun secondHelloCannotTurnAConnectionIntoAnotherPlayer() = runTest {
+        val (room, bob, carol) = roundOnAlicesPhoto()
+
+        // Bob's device claims to be Carol, then votes as her.
+        bob.toHost(NetMessage.Hello("p-carol", "Carol", isHost = false))
+        bob.vote("p-bob")
+        advanceUntilIdle()
+
+        val votes = room.host.state.value.session.currentRound!!.votes
+        assertEquals(setOf("p-bob"), votes.keys, "the vote is Bob's, not Carol's")
+        val carolPlayer = room.host.state.value.session.players.single { it.id == "p-carol" }
+        assertEquals(carol.transport.endpointId, carolPlayer.deviceEndpointId, "Carol keeps her own connection")
+    }
+
+    @Test
+    fun secondHelloCannotRenameTheManifestSender() = runTest {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        bob.toHost(NetMessage.Hello("p-mallory", "Mallory", isHost = false))
+        bob.importPhoto("b1", photo(2))
+        bob.sendManifest()
+        advanceUntilIdle()
+
+        val session = room.host.state.value.session
+        assertEquals(listOf(alice.id, "p-bob"), session.players.map { it.id })
+        assertEquals(mapOf("b1" to "p-bob"), session.mediaOwners)
+    }
+
+    @Test
+    fun messagesBeforeHelloAreDropped() = runTest {
+        val (room, _, carol) = roundOnAlicesPhoto(carolSaysHello = false)
+        assertEquals(listOf(alice.id, "p-bob"), room.host.state.value.session.players.map { it.id })
+
+        val photosBefore = carol.events.count { it is TransportEvent.MediaReceived }
+        carol.vote(alice.id)
+        carol.importPhoto("c1", photo(3))
+        carol.sendManifest()
+        carol.toHost(NetMessage.RequestMedia("a1"))
+        advanceUntilIdle()
+
+        val session = room.host.state.value.session
+        assertEquals(emptyMap(), session.currentRound!!.votes)
+        assertFalse("c1" in session.mediaOwners)
+        assertEquals(photosBefore, carol.events.count { it is TransportEvent.MediaReceived }, "no photo on request")
+    }
+
     // --- Lobby ---------------------------------------------------------------------------------
 
     @Test

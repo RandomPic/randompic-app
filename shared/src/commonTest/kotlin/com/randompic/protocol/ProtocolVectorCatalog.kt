@@ -43,17 +43,17 @@ object ProtocolVectorCatalog {
         ProtocolVector(
             "manifest",
             "Client to host: the media ids this player contributes.",
-            NetMessage.Manifest(playerId = "p2", mediaIds = listOf("m3", "m4", "m5"))
+            NetMessage.Manifest(mediaIds = listOf("m3", "m4", "m5"))
         ),
         ProtocolVector(
             "manifest_empty",
             "An empty manifest stays an empty list, never [\"\"].",
-            NetMessage.Manifest(playerId = "p3", mediaIds = emptyList())
+            NetMessage.Manifest(mediaIds = emptyList())
         ),
         ProtocolVector(
             "vote",
             "Client to host: elapsedMs is measured by the voting device.",
-            NetMessage.VoteCast(playerId = "p2", guessedOwnerId = "p1", elapsedMs = 4_321)
+            NetMessage.VoteCast(guessedOwnerId = "p1", elapsedMs = 4_321)
         ),
         ProtocolVector(
             "state_lobby",

@@ -174,7 +174,7 @@ class ClientSessionController(
         if (host == null) {
             unsentMediaIds += media.keys.filterNot { it in unsentMediaIds }
         } else {
-            transport.send(host, NetMessage.Manifest(localPlayer.id, media.keys.toList()))
+            transport.send(host, NetMessage.Manifest(media.keys.toList()))
         }
         refreshCurrentRoundUri()
     }
@@ -187,7 +187,7 @@ class ClientSessionController(
         val host = hostEndpointId ?: return
         if (session.state != SessionState.IN_ROUND || state.isRoundOwner) return
         // Audit S3: elapsed time against this phone's clock, as in the prototype.
-        transport.send(host, NetMessage.VoteCast(localPlayer.id, guessedOwnerId, clock() - round.startedAt))
+        transport.send(host, NetMessage.VoteCast(guessedOwnerId, clock() - round.startedAt))
     }
 
     override fun dismissError() = _state.update { it.copy(error = null) }
@@ -238,7 +238,7 @@ class ClientSessionController(
         _state.update { it.copy(phase = ClientPhase.JOINED, pendingConnection = null) }
         transport.send(endpointId, NetMessage.Hello(localPlayer.id, localPlayer.displayName, isHost = false))
         if (unsentMediaIds.isNotEmpty()) {
-            transport.send(endpointId, NetMessage.Manifest(localPlayer.id, unsentMediaIds.toList()))
+            transport.send(endpointId, NetMessage.Manifest(unsentMediaIds.toList()))
             unsentMediaIds.clear()
         }
     }
