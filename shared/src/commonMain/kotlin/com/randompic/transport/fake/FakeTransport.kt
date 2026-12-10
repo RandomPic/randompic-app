@@ -2,6 +2,8 @@ package com.randompic.transport.fake
 
 import com.randompic.protocol.NetMessage
 import com.randompic.transport.DiscoveredEndpoint
+import com.randompic.transport.MAX_MEDIA_BYTES
+import com.randompic.transport.IncomingMediaFilter
 import com.randompic.transport.SessionTransport
 import com.randompic.transport.TransportEvent
 import com.randompic.transport.TransportOperation
@@ -36,6 +38,7 @@ class FakeTransport internal constructor(
 
     private val localMedia = mutableMapOf<String, ByteArray>()
     private val receivedMedia = mutableMapOf<String, ByteArray>()
+    private var mediaFilter: IncomingMediaFilter = IncomingMediaFilter.AcceptAll
 
     /** Makes [bytes] readable at [uri], as a photo imported on this device. */
     fun addLocalMedia(uri: String, bytes: ByteArray) {
@@ -96,6 +99,10 @@ class FakeTransport internal constructor(
         network.leave(this)
     }
 
+    override fun setMediaFilter(filter: IncomingMediaFilter) {
+        mediaFilter = filter
+    }
+
     override fun clearReceivedMedia() {
         receivedMedia.clear()
     }
@@ -130,7 +137,24 @@ class FakeTransport internal constructor(
         if (notify) emit(TransportEvent.Disconnected(peer.endpointId))
     }
 
+    /**
+     * Whether this device takes a file announced by [fromEndpointId], asked when its transfer
+     * starts. A refusal fails it here; the sender learns of the cancellation from [FakeNetwork].
+     */
+    internal fun wantsMedia(fromEndpointId: String, mediaId: String, sizeBytes: Long): Boolean {
+        val refusal = when {
+            sizeBytes > MAX_MEDIA_BYTES -> "file too large: $sizeBytes bytes"
+            !mediaFilter.accepts(fromEndpointId, mediaId) -> "file not expected"
+            else -> return true
+        }
+        fail(TransportOperation.RECEIVE_MEDIA, refusal, fromEndpointId, mediaId)
+        return false
+    }
+
     internal fun receiveMedia(fromEndpointId: String, mediaId: String, bytes: ByteArray) {
+        if (!mediaFilter.accepts(fromEndpointId, mediaId)) {
+            return fail(TransportOperation.RECEIVE_MEDIA, "file no longer expected", fromEndpointId, mediaId)
+        }
         val localUri = receivedUri(endpointId, mediaId)
         receivedMedia[localUri] = bytes.copyOf()
         emit(TransportEvent.MediaReceived(fromEndpointId, mediaId, localUri))

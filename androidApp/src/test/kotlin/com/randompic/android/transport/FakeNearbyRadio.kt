@@ -102,6 +102,13 @@ class FakeNearbyRadio {
 
     internal fun newPayloadId() = nextPayloadId++
 
+    /** Payloads a side cancelled: their transfer ends CANCELED on both sides. */
+    private val cancelledPayloads = mutableSetOf<Long>()
+
+    internal fun cancel(payloadId: Long) {
+        cancelledPayloads += payloadId
+    }
+
     internal fun sendFile(from: FakeNearbyClient, toIds: List<String>, file: FakeOutgoingFile): String? {
         if (toIds.any { it !in from.connected }) return "STATUS_ENDPOINT_UNKNOWN (8011)"
         toIds.forEach { id ->
@@ -116,7 +123,10 @@ class FakeNearbyRadio {
             }
             for (side in listOf(to to from.endpointId, from to id)) {
                 side.first.listener.onTransferUpdate(side.second, file.payloadId, TransferStatus.IN_PROGRESS, size)
-                side.first.listener.onTransferUpdate(side.second, file.payloadId, status, size)
+            }
+            val outcome = if (cancelledPayloads.remove(file.payloadId)) TransferStatus.CANCELED else status
+            for (side in listOf(to to from.endpointId, from to id)) {
+                side.first.listener.onTransferUpdate(side.second, file.payloadId, outcome, size)
             }
             to.releaseHeldBytes()
         }
@@ -220,6 +230,8 @@ class FakeNearbyClient internal constructor(
     override fun sendFile(endpointIds: List<String>, file: OutgoingFile, onFailure: (String) -> Unit) {
         radio.sendFile(this, endpointIds, file as FakeOutgoingFile)?.let(onFailure)
     }
+
+    override fun cancelPayload(payloadId: Long) = radio.cancel(payloadId)
 
     override fun stopAllEndpoints() {
         stoppedAllEndpoints++

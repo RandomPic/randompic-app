@@ -243,6 +243,29 @@ class ClientSessionControllerTest {
         assertTrue(raw.photos.isEmpty(), "no round is running: the photo stays on the phone")
     }
 
+    @Test
+    fun guestKeepsOnlyTheCurrentRoundsPhotoFromItsHost() = runTest {
+        val raw = rawHost()
+        val inRound = lobby.copy(
+            state = SessionState.IN_ROUND,
+            currentRound = com.randompic.model.Round(mediaItemId = "a1", startedAt = 0)
+        )
+        raw.toGuest(NetMessage.StateSnapshot(inRound))
+        advanceUntilIdle()
+
+        raw.transport.addLocalMedia("content://host/x", ByteArray(100) { 1 })
+        raw.transport.sendMedia(listOf(raw.guest.transport.endpointId), "a2", "content://host/x")
+        advanceUntilIdle()
+        assertNull(raw.guest.state.currentRoundUri)
+        assertEquals(ClientError.Transport(TransportOperation.RECEIVE_MEDIA), raw.guest.state.error)
+        raw.guest.controller.dismissError()
+
+        raw.transport.sendMedia(listOf(raw.guest.transport.endpointId), "a1", "content://host/x")
+        advanceUntilIdle()
+        assertNotNull(raw.guest.state.currentRoundUri, "the round's photo from the host is kept")
+        assertNull(raw.guest.state.error)
+    }
+
     // --- Playing -------------------------------------------------------------------------------
 
     @Test

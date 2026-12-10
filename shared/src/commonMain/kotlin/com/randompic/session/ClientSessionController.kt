@@ -4,10 +4,12 @@ import com.randompic.model.Session
 import com.randompic.model.SessionState
 import com.randompic.protocol.NetMessage
 import com.randompic.transport.DiscoveredEndpoint
+import com.randompic.transport.IncomingMediaFilter
 import com.randompic.transport.PendingConnection
 import com.randompic.transport.SessionTransport
 import com.randompic.transport.TransportEvent
 import com.randompic.transport.TransportOperation
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -108,6 +110,7 @@ class ClientSessionController(
 
     /** The endpoint asked to connect, then the host once connected. */
     private var targetEndpointId: String? = null
+    @Volatile
     private var hostEndpointId: String? = null
 
     private var eventsJob: Job? = null
@@ -117,7 +120,15 @@ class ClientSessionController(
     override fun start() {
         check(eventsJob == null && !ended) { "start() is called once, before leave()" }
         eventsJob = scope.launch { transport.events.collect(::handleTransportEvent) }
+        transport.setMediaFilter(IncomingMediaFilter(::acceptsMedia))
     }
+
+    /**
+     * Audit S4: a guest takes only the current round's photo, and only from its host, who relays
+     * every photo. Reads only volatile state, so any thread may call it.
+     */
+    private fun acceptsMedia(endpointId: String, mediaId: String): Boolean =
+        endpointId == hostEndpointId && _state.value.session?.currentRound?.mediaItemId == mediaId
 
     /** Leaves the session: the host sees this player go, and every received photo is deleted. */
     override fun leave() = end(error = null)
