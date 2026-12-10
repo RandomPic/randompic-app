@@ -7,4 +7,6 @@ object TestTags {
     const val PHOTO_LOADING = "photo_loading"
     const val FEWER_PHOTOS = "fewer_photos"
     const val MORE_PHOTOS = "more_photos"
+    const val FILTERS_BUTTON = "filters_button"
+    const val SCREENSHOTS_SWITCH = "screenshots_switch"
 }

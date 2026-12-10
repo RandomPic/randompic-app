@@ -20,10 +20,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.randompic.android.R
 import com.randompic.android.game.GameViewModel
+import com.randompic.android.media.GalleryPermissions
 import com.randompic.model.NoScoring
 import com.randompic.model.SessionState
 import kotlinx.coroutines.delay
@@ -46,6 +48,10 @@ fun GameApp(viewModel: GameViewModel) {
         onGallery = viewModel::importFromGallery,
         onPicker = { pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     )
+    // The filters sort the gallery's photos: a build without gallery access has nothing to filter.
+    val context = LocalContext.current
+    val galleryDeclared = remember(context) { GalleryPermissions.declared(context) }
+    var showFilters by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.error) {
         state.error?.let {
@@ -72,6 +78,14 @@ fun GameApp(viewModel: GameViewModel) {
         // Screens draw edge to edge and keep clear of the system bars themselves.
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
+        if (showFilters) {
+            ImportFiltersDialog(
+                filters = state.importFilters,
+                albums = state.galleryAlbums,
+                onFiltersChanged = viewModel::changeImportFilters,
+                onDismiss = { showFilters = false }
+            )
+        }
         state.pendingConnection?.let { pending ->
             ConnectionConfirmDialog(pending, viewModel::acceptConnection, viewModel::rejectConnection)
         }
@@ -108,7 +122,15 @@ fun GameApp(viewModel: GameViewModel) {
                 onModeChanged = viewModel::changeMode,
                 onBackClicked = viewModel::leaveSession,
                 modifier = modifier,
-                onMinimumPhotosChanged = viewModel::changeMinimumPhotos
+                onMinimumPhotosChanged = viewModel::changeMinimumPhotos,
+                onFiltersClicked = if (galleryDeclared) {
+                    {
+                        gallerySource(context)?.let(viewModel::loadGalleryAlbums)
+                        showFilters = true
+                    }
+                } else {
+                    null
+                }
             )
 
             SessionState.IN_ROUND -> RoundScreen(
