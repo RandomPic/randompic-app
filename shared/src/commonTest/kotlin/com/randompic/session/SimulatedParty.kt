@@ -34,7 +34,9 @@ class SimulatedParty(
     seed: Long = 5,
     val hostPlayer: LocalPlayer = LocalPlayer("host-alice", "Alice"),
     mode: GameMode = GameModePresets.Competitive.withoutMinimum(),
-    linkConditions: LinkConditions = LinkConditions()
+    linkConditions: LinkConditions = LinkConditions(),
+    /** The host's automatic move to the next photo; null waits for [HostSessionController.nextRound]. */
+    revealHoldMs: Long? = null
 ) {
     private val seeds = Random(seed)
     val network = FakeNetwork(scope, Random(seeds.nextLong()), linkConditions)
@@ -45,7 +47,8 @@ class SimulatedParty(
         localPlayer = hostPlayer,
         clock = { scope.testScheduler.currentTime },
         random = Random(seeds.nextLong()),
-        mode = mode
+        mode = mode,
+        revealHoldMs = revealHoldMs
     ).also { it.start() }
 
     /** A new phone with a started controller, not yet looking for the host. */
