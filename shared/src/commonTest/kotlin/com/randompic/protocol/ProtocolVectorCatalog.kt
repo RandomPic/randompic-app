@@ -57,7 +57,7 @@ object ProtocolVectorCatalog {
         ),
         ProtocolVector(
             "state_lobby",
-            "Host to everyone: a lobby snapshot, every optional field left to its default.",
+            "Host to one guest: its view of a lobby, every optional field left to its default.",
             NetMessage.StateSnapshot(
                 Session(
                     id = "s1",
@@ -76,7 +76,7 @@ object ProtocolVectorCatalog {
         ),
         ProtocolVector(
             "state_reveal",
-            "Host to everyone: a snapshot at reveal time, every field filled.",
+            "Host to one guest: its view at reveal time, every field filled.",
             NetMessage.StateSnapshot(
                 Session(
                     id = "s1",

@@ -22,6 +22,6 @@
       }
     }
   },
-  "wire": "{\"protocolVersion\":2,\"message\":{\"t\":\"mode\",\"mode\":{\"name\":\"Speed\",\"scoringStrategy\":{\"t\":\"scoring.timeWeighted\",\"maxPoints\":5,\"minPoints\":1,\"decayIntervalMs\":2000},\"importConstraint\":{\"t\":\"import.none\"},\"sessionStructure\":{\"t\":\"structure.single\"},\"revealPolicy\":{\"t\":\"reveal.timed\",\"durationMs\":15000}}}}",
-  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjIsIm1lc3NhZ2UiOnsidCI6Im1vZGUiLCJtb2RlIjp7Im5hbWUiOiJTcGVlZCIsInNjb3JpbmdTdHJhdGVneSI6eyJ0Ijoic2NvcmluZy50aW1lV2VpZ2h0ZWQiLCJtYXhQb2ludHMiOjUsIm1pblBvaW50cyI6MSwiZGVjYXlJbnRlcnZhbE1zIjoyMDAwfSwiaW1wb3J0Q29uc3RyYWludCI6eyJ0IjoiaW1wb3J0Lm5vbmUifSwic2Vzc2lvblN0cnVjdHVyZSI6eyJ0Ijoic3RydWN0dXJlLnNpbmdsZSJ9LCJyZXZlYWxQb2xpY3kiOnsidCI6InJldmVhbC50aW1lZCIsImR1cmF0aW9uTXMiOjE1MDAwfX19fQ=="
+  "wire": "{\"protocolVersion\":3,\"message\":{\"t\":\"mode\",\"mode\":{\"name\":\"Speed\",\"scoringStrategy\":{\"t\":\"scoring.timeWeighted\",\"maxPoints\":5,\"minPoints\":1,\"decayIntervalMs\":2000},\"importConstraint\":{\"t\":\"import.none\"},\"sessionStructure\":{\"t\":\"structure.single\"},\"revealPolicy\":{\"t\":\"reveal.timed\",\"durationMs\":15000}}}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjMsIm1lc3NhZ2UiOnsidCI6Im1vZGUiLCJtb2RlIjp7Im5hbWUiOiJTcGVlZCIsInNjb3JpbmdTdHJhdGVneSI6eyJ0Ijoic2NvcmluZy50aW1lV2VpZ2h0ZWQiLCJtYXhQb2ludHMiOjUsIm1pblBvaW50cyI6MSwiZGVjYXlJbnRlcnZhbE1zIjoyMDAwfSwiaW1wb3J0Q29uc3RyYWludCI6eyJ0IjoiaW1wb3J0Lm5vbmUifSwic2Vzc2lvblN0cnVjdHVyZSI6eyJ0Ijoic3RydWN0dXJlLnNpbmdsZSJ9LCJyZXZlYWxQb2xpY3kiOnsidCI6InJldmVhbC50aW1lZCIsImR1cmF0aW9uTXMiOjE1MDAwfX19fQ=="
 }
