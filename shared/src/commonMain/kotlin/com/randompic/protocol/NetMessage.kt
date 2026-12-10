@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
  *
  * Changing it means updating `protocol/vectors/` in the same change (see its README).
  */
-const val PROTOCOL_VERSION: Int = 2
+const val PROTOCOL_VERSION: Int = 3
 
 /**
  * Wire messages. The previous `"PREFIX:comma,separated"` format could not represent nested
@@ -49,7 +49,11 @@ sealed interface NetMessage {
         val elapsedMs: Long
     ) : NetMessage
 
-    /** Host -> everyone. The host is authoritative; clients render this and never reduce locally. */
+    /**
+     * Host -> each guest: the session as that guest may see it (`Session.viewFor`), without the
+     * owners of the others' photos or the others' votes before the reveal. The host is
+     * authoritative; clients render this and never reduce locally.
+     */
     @Serializable
     @SerialName("state")
     data class StateSnapshot(val session: Session) : NetMessage

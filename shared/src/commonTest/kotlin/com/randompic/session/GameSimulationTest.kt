@@ -138,7 +138,7 @@ class GameSimulationTest {
         val late = simulation.addGuest(photoCount = 2, importFirst = false)
 
         val lobby = simulation.host.state.value.session
-        assertEquals(lobby, late.state.session, "the latecomer sees the lobby as it is")
+        assertEquals(lobby.viewFor(late.id), late.state.session, "the latecomer sees the lobby as it is")
         assertEquals(5, lobby.players.size)
         assertTrue(listOf("p4-1", "p4-2").all { it in lobby.pickPool })
 
@@ -146,7 +146,7 @@ class GameSimulationTest {
 
         assertTrue(record.rounds.any { it.ownerId == late.id }, "the latecomer's photos are played")
         assertTrue(record.rounds.any { late.id in it.votes }, "the latecomer votes")
-        assertEquals(simulation.host.state.value.session, late.state.session)
+        assertEquals(simulation.host.state.value.session.viewFor(late.id), late.state.session)
     }
 
     @Test

@@ -92,7 +92,7 @@ class ClientSessionControllerTest {
         assertEquals(ClientPhase.JOINED, bob.state.phase)
         assertEquals(listOf(alice.id, "p-bob"), party.host.state.value.session.players.map { it.id })
         assertEquals("Bob", party.host.state.value.session.players.last().displayName)
-        assertEquals(party.host.state.value.session, bob.state.session)
+        assertEquals(party.host.state.value.session.viewFor(bob.id), bob.state.session)
         assertNull(bob.state.error)
     }
 
@@ -200,7 +200,7 @@ class ClientSessionControllerTest {
         val session = party.host.state.value.session
         assertEquals(listOf("b1", "b2", "b3"), session.pickPool)
         assertEquals(3, session.manifestSizes["p-bob"])
-        assertEquals(session, bob.state.session)
+        assertEquals(session.viewFor(bob.id), bob.state.session)
     }
 
     @Test
@@ -266,7 +266,7 @@ class ClientSessionControllerTest {
             played += mediaId
 
             for (guest in guests) {
-                assertEquals(session, guest.state.session, "${guest.id} renders the host's session")
+                assertEquals(session.viewFor(guest.id), guest.state.session, "${guest.id} renders the host's session")
                 assertContentEquals(photos.getValue(mediaId), party.shownBytes(guest, photos), "${guest.id} shows $mediaId")
             }
 
@@ -286,7 +286,7 @@ class ClientSessionControllerTest {
         // Four rounds, four right guesses each: everyone recognizes their own photo too.
         assertEquals(mapOf(alice.id to 4, "p-bob" to 4, "p-carol" to 4, "p-dan" to 4), final.scores)
         guests.forEach {
-            assertEquals(final, it.state.session)
+            assertEquals(final.viewFor(it.id), it.state.session)
             assertNull(it.state.currentRoundUri)
         }
     }
@@ -390,7 +390,7 @@ class ClientSessionControllerTest {
 
         assertEquals(5, rounds)
         guests.forEach {
-            assertEquals(party.host.state.value.session, it.state.session)
+            assertEquals(party.host.state.value.session.viewFor(it.id), it.state.session)
             assertEquals(5, it.state.session?.scores?.get(it.id), "right on every round, their own included")
         }
     }
@@ -540,7 +540,7 @@ class ClientSessionControllerTest {
         assertEquals(ClientPhase.JOINED, bobAgain.state.phase)
         assertEquals(listOf(alice.id, "p-carol", "p-bob"), session.players.map { it.id })
         assertEquals(listOf("a1", "b1"), session.pickPool, "the photo is not counted twice")
-        assertEquals(session, bobAgain.state.session)
+        assertEquals(session.viewFor(bobAgain.id), bobAgain.state.session)
 
         party.host.startGame()
         while (party.host.state.value.session.state == SessionState.IN_ROUND) {
@@ -559,8 +559,8 @@ class ClientSessionControllerTest {
         advanceUntilIdle()
 
         assertEquals(SessionState.ENDED, bobAgain.state.session?.state)
-        assertEquals(party.host.state.value.session, bobAgain.state.session)
-        assertEquals(party.host.state.value.session, carol.state.session)
+        assertEquals(party.host.state.value.session.viewFor(bobAgain.id), bobAgain.state.session)
+        assertEquals(party.host.state.value.session.viewFor(carol.id), carol.state.session)
     }
 
     @Test

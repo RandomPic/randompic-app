@@ -5,6 +5,6 @@
     "guessedOwnerId": "p1",
     "elapsedMs": 4321
   },
-  "wire": "{\"protocolVersion\":2,\"message\":{\"t\":\"vote\",\"guessedOwnerId\":\"p1\",\"elapsedMs\":4321}}",
-  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjIsIm1lc3NhZ2UiOnsidCI6InZvdGUiLCJndWVzc2VkT3duZXJJZCI6InAxIiwiZWxhcHNlZE1zIjo0MzIxfX0="
+  "wire": "{\"protocolVersion\":3,\"message\":{\"t\":\"vote\",\"guessedOwnerId\":\"p1\",\"elapsedMs\":4321}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjMsIm1lc3NhZ2UiOnsidCI6InZvdGUiLCJndWVzc2VkT3duZXJJZCI6InAxIiwiZWxhcHNlZE1zIjo0MzIxfX0="
 }

@@ -107,7 +107,7 @@ class HostSessionControllerTest {
         assertEquals(room.hostTransport.endpointId, guest.hostEndpointId)
         val hello = guest.events.filterIsInstance<TransportEvent.MessageReceived>().first().message
         assertEquals(NetMessage.Hello(alice.id, "Alice", isHost = true), hello)
-        assertEquals(state.session, guest.session, "the guest gets the session as soon as they join")
+        assertEquals(state.session.viewFor(guest.playerId), guest.session, "the guest gets the session as soon as they join")
     }
 
     @Test
@@ -228,6 +228,73 @@ class HostSessionControllerTest {
         assertEquals(photosBefore, carol.events.count { it is TransportEvent.MediaReceived }, "no photo on request")
     }
 
+    // --- What guests see (audit S2) ------------------------------------------------------------
+
+    @Test
+    fun noOwnerAndNoOtherVoteReachesAGuestBeforeTheReveal() = runTest {
+        val room = room()
+        // Every snapshot sent to Bob, as bytes on the wire, with the host's session at that moment.
+        val toBob = mutableListOf<Pair<SessionState, String>>()
+        val bob = join(room, "p-bob", "Bob")
+        val carol = join(room, "p-carol", "Carol")
+        room.network.wireTap = { from, to, bytes ->
+            if (from == room.hostTransport.endpointId && to == bob.transport.endpointId) {
+                toBob += room.host.state.value.session.state to bytes.decodeToString()
+            }
+        }
+        val owners = mapOf("m-1" to alice.id, "m-2" to "p-bob", "m-3" to "p-carol")
+        room.hostTransport.addLocalMedia("content://alice/m-1", photo(1))
+        room.host.addLocalMedia(mapOf("m-1" to "content://alice/m-1"))
+        bob.importPhoto("m-2", photo(2))
+        bob.sendManifest()
+        carol.importPhoto("m-3", photo(3))
+        carol.sendManifest()
+        advanceUntilIdle()
+
+        room.host.startGame()
+        while (room.host.state.value.session.state == SessionState.IN_ROUND) {
+            advanceUntilIdle()
+            val owner = owners.getValue(room.host.state.value.session.currentRound!!.mediaItemId)
+            // Everyone votes, the owner included; Bob last, so his snapshots show the others' votes.
+            room.host.submitVote(owner)
+            carol.vote(owner)
+            advanceUntilIdle()
+            bob.vote(owner)
+            advanceUntilIdle()
+            assertEquals(SessionState.REVEAL, room.host.state.value.session.state)
+            room.host.nextRound()
+        }
+        advanceUntilIdle()
+
+        val snapshots = toBob.filter { (_, text) -> "\"t\":\"state\"" in text }
+        val beforeReveal = snapshots.filter { (state, _) -> state == SessionState.LOBBY || state == SessionState.IN_ROUND }
+        assertTrue(beforeReveal.size >= 6, "lobby and round snapshots were sent: ${beforeReveal.size}")
+        for ((_, text) in beforeReveal) {
+            assertFalse("\"m-1\":\"${alice.id}\"" in text, "Alice's photo is named in $text")
+            assertFalse("\"m-3\":\"p-carol\"" in text, "Carol's photo is named in $text")
+            assertFalse("\"${alice.id}\":{\"guessedOwnerId\"" in text, "Alice's vote is in $text")
+            assertFalse("\"p-carol\":{\"guessedOwnerId\"" in text, "Carol's vote is in $text")
+        }
+        assertTrue(beforeReveal.any { (_, text) -> "\"m-2\":\"p-bob\"" in text }, "Bob learns which photo is his")
+        val reveals = snapshots.filter { (state, _) -> state == SessionState.REVEAL }.map { it.second }
+        assertTrue(reveals.any { "\"p-carol\":{\"guessedOwnerId\"" in it }, "the reveal shows Carol's vote")
+    }
+
+    @Test
+    fun aConnectionThatHasNotSaidHelloGetsNoSnapshot() = runTest {
+        val room = room()
+        val stranger = ScriptedGuest(this, room.network.newDevice(), "p-x", "X", sayHello = false)
+        stranger.requestToJoin(room.hostTransport)
+        room.host.acceptConnection(stranger.transport.endpointId)
+        advanceUntilIdle()
+
+        join(room, "p-bob", "Bob")
+        room.host.changeMode(GameModePresets.Casual)
+        advanceUntilIdle()
+
+        assertTrue(stranger.snapshots.isEmpty())
+    }
+
     // --- Lobby ---------------------------------------------------------------------------------
 
     @Test
@@ -245,7 +312,7 @@ class HostSessionControllerTest {
         assertEquals(listOf("a1", "b1", "b2"), session.pickPool)
         assertEquals(mapOf("a1" to alice.id, "b1" to "p-bob", "b2" to "p-bob"), session.mediaOwners)
         assertEquals(mapOf(alice.id to 1, "p-bob" to 2), session.manifestSizes)
-        assertEquals(session, bob.session, "every change is broadcast")
+        assertEquals(session.viewFor(bob.playerId), bob.session, "every change is sent")
     }
 
     @Test
@@ -320,8 +387,8 @@ class HostSessionControllerTest {
         // Three rounds, three right guesses each: everyone recognizes their own photo too.
         assertEquals(mapOf(alice.id to 3, "p-bob" to 3, "p-carol" to 3), final.scores)
         advanceUntilIdle()
-        assertEquals(final, bob.session)
-        assertEquals(final, carol.session)
+        assertEquals(final.viewFor(bob.playerId), bob.session)
+        assertEquals(final.viewFor(carol.playerId), carol.session)
     }
 
     @Test
@@ -409,7 +476,7 @@ class HostSessionControllerTest {
         val session = room.host.state.value.session
         assertEquals(listOf(alice.id, "p-bob"), session.players.map { it.id })
         assertEquals(SessionState.REVEAL, session.state)
-        assertEquals(session, bob.session)
+        assertEquals(session.viewFor(bob.playerId), bob.session)
     }
 
     @Test

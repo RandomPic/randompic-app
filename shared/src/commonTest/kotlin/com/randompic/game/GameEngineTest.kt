@@ -351,4 +351,64 @@ class GameEngineTest {
         val s = engine.reduce(session(), GameEvent.ModeChanged(speed))
         assertEquals("Speed", s.mode.name)
     }
+
+    // --- Even draw (issue #28) -----------------------------------------------------------------
+
+    /** A started game where the host owns 50 photos and p2 owns 5. */
+    private fun unevenGame(engine: GameEngine): Session {
+        val hostPhotos = List(50) { "h$it" }
+        val p2Photos = List(5) { "q$it" }
+        var s = session(
+            pool = hostPhotos + p2Photos,
+            owners = hostPhotos.associateWith { host.id } + p2Photos.associateWith { p2.id }
+        )
+        s = engine.reduce(s, GameEvent.StartSession)
+        return s
+    }
+
+    @Test
+    fun eachPlayerOwnsAboutHalfOfTheFirstRoundsWhateverTheyImported() {
+        var p2Rounds = 0
+        val games = 2_000
+        repeat(games) { seed ->
+            val s = unevenGame(GameEngine(random = Random(seed), now = { clock }))
+            if (s.mediaOwners[s.currentRound!!.mediaItemId] == p2.id) p2Rounds++
+        }
+        // A flat draw would give p2 about 5 / 55, some 180 games out of 2 000.
+        assertTrue(p2Rounds in 900..1_100, "p2 owned the first round in $p2Rounds games of $games")
+    }
+
+    @Test
+    fun theSmallerCollectionIsPlayedOutFirstAndNoPhotoComesTwice() {
+        val engine = GameEngine(random = Random(42), now = { clock })
+        var s = unevenGame(engine)
+        val played = mutableListOf<String>()
+        while (s.state == SessionState.IN_ROUND) {
+            played += s.currentRound!!.mediaItemId
+            s = engine.reduce(s, GameEvent.TimeExpired)
+            s = engine.reduce(s, GameEvent.NextRound)
+        }
+
+        assertEquals(55, played.size)
+        assertEquals(55, played.toSet().size, "a photo came twice")
+        // With an even draw, p2's 5 photos are all out well before the 50 of the host.
+        val lastOfP2 = played.indexOfLast { it.startsWith("q") }
+        assertTrue(lastOfP2 < 25, "p2's last photo came at round ${lastOfP2 + 1}")
+    }
+
+    @Test
+    fun onceAPlayerHasNoPhotoLeftTheOthersKeepPlaying() {
+        val engine = GameEngine(random = Random(7), now = { clock })
+        var s = session(pool = listOf("h1", "h2", "h3", "q1"), owners = mapOf("h1" to host.id, "h2" to host.id, "h3" to host.id, "q1" to p2.id))
+        s = engine.reduce(s, GameEvent.StartSession)
+        val owners = mutableListOf<String>()
+        while (s.state == SessionState.IN_ROUND) {
+            owners += s.mediaOwners.getValue(s.currentRound!!.mediaItemId)
+            s = engine.reduce(s, GameEvent.TimeExpired)
+            s = engine.reduce(s, GameEvent.NextRound)
+        }
+
+        assertEquals(listOf(host.id, host.id, host.id, p2.id).sorted(), owners.sorted())
+        assertEquals(SessionState.ENDED, s.state)
+    }
 }

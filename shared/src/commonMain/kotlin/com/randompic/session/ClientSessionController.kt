@@ -73,10 +73,11 @@ data class ClientSessionState(
  * manifest and its votes). It finds and joins a host, answers the host's requests for its photos,
  * and keeps the photos it receives until the session ends.
  *
- * Ported from the client half of the prototype's `MainViewModel` with the same behavior, flaws
- * included: the guest writes its own `playerId` into `Manifest` and `VoteCast` (audit S1), gets
- * the full session (S2) and measures its vote time against its own clock (S3). Deliberate
- * differences are listed in ADR 0004.
+ * The host knows the guest by its connection (audit S1) and sends it only its own view of the
+ * session (S2): the owners of the others' photos and the others' votes stay hidden until the reveal.
+ *
+ * Ported from the client half of the prototype's `MainViewModel`, flaw included: it measures its
+ * vote time against its own clock (audit S3). Deliberate differences are listed in ADR 0004.
  *
  * [clock] gives wall-clock milliseconds, compared with the host's `Round.startedAt`. Under test it
  * must be the virtual time of [scope], the same time as the fake transport.

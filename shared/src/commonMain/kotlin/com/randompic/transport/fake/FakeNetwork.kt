@@ -54,6 +54,12 @@ class FakeNetwork(
     private val pipes = mutableMapOf<Pair<FakeTransport, FakeTransport>, Pipe>()
     private val armedCuts = mutableMapOf<Pair<FakeTransport, FakeTransport>, Double>()
 
+    /**
+     * Sees the exact bytes of every message as it is sent, with the sender's and the receiver's
+     * endpoint ids, so a test can check what really goes on the wire. Null by default.
+     */
+    var wireTap: ((fromEndpointId: String, toEndpointId: String, bytes: ByteArray) -> Unit)? = null
+
     /** Adds a device to the room. Endpoint ids are `fake-1`, `fake-2`… in creation order. */
     fun newDevice(): FakeTransport = FakeTransport(this, "fake-${devices.size + 1}").also { devices += it }
 
@@ -135,6 +141,7 @@ class FakeNetwork(
             ?: return from.fail(operation, "not connected", endpointId)
         val to = connection.other(from)
         val bytes = ProtocolCodec.encode(message)
+        wireTap?.invoke(from.endpointId, to.endpointId, bytes)
         deliverInOrder(from, to) {
             if (connection.open) {
                 ProtocolCodec.decode(bytes)?.let { to.emit(TransportEvent.MessageReceived(from.endpointId, it)) }

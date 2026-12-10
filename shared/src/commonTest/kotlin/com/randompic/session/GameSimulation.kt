@@ -132,7 +132,7 @@ class GameSimulation(
         assertEquals(SessionState.ENDED, final.state, context)
         assertEquals(rounds.size, rounds.map { it.mediaId }.toSet().size, "$context: no photo is played twice")
         for (guest in connectedGuests) {
-            assertEquals(final, guest.state.session, "$context: ${guest.id} ends on the host's session")
+            assertEquals(final.viewFor(guest.id), guest.state.session, "$context: ${guest.id} ends on the host's session")
             assertNull(guest.state.currentRoundUri, "$context: ${guest.id} shows no photo once ended")
         }
         assertEquals(expectedScores.toMap(), final.scores, "$context: final scores")
@@ -177,7 +177,7 @@ class GameSimulation(
         addExpectedPoints(ownerId, counted.votes.mapValues { it.value.guessedOwnerId })
         assertEquals(expectedScores.toMap(), revealed.scores, "$context: scores")
         for (guest in connectedGuests) {
-            assertEquals(revealed, guest.state.session, "$context: ${guest.id} shows the reveal")
+            assertEquals(revealed.viewFor(guest.id), guest.state.session, "$context: ${guest.id} shows the reveal")
         }
         rounds += RoundRecord(
             roundNumber = revealed.roundNumber,
@@ -201,7 +201,7 @@ class GameSimulation(
         val expected = if (ownerPresent) photos.getValue(mediaId) else null
         assertBytes(expected, party.hostShownBytes(photos), "$context: the host shows $mediaId")
         for (guest in connectedGuests) {
-            assertEquals(session, guest.state.session, "$context: ${guest.id} renders the host's session")
+            assertEquals(session.viewFor(guest.id), guest.state.session, "$context: ${guest.id} renders the host's session")
             assertBytes(expected, party.shownBytes(guest, photos), "$context: ${guest.id} shows $mediaId")
         }
         return ownerPresent
