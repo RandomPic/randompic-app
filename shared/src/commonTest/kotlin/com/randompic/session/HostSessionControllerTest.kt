@@ -256,10 +256,11 @@ class HostSessionControllerTest {
         while (room.host.state.value.session.state == SessionState.IN_ROUND) {
             advanceUntilIdle()
             val owner = owners.getValue(room.host.state.value.session.currentRound!!.mediaItemId)
-            if (owner != alice.id) room.host.submitVote(owner)
-            if (owner != "p-carol") carol.vote(owner)
+            // Everyone votes, the owner included; Bob last, so his snapshots show the others' votes.
+            room.host.submitVote(owner)
+            carol.vote(owner)
             advanceUntilIdle()
-            if (owner != "p-bob") bob.vote(owner)
+            bob.vote(owner)
             advanceUntilIdle()
             assertEquals(SessionState.REVEAL, room.host.state.value.session.state)
             room.host.nextRound()
@@ -446,8 +447,8 @@ class HostSessionControllerTest {
                 assertContentEquals(photos[mediaId], guest.transport.readReceivedMedia(uri))
             }
 
-            if (owner != alice.id) room.host.submitVote(owner)
-            listOf(bob, carol).filter { it.playerId != owner }.forEach { it.vote(owner) }
+            room.host.submitVote(owner)
+            listOf(bob, carol).forEach { it.vote(owner) }
             advanceUntilIdle()
             assertEquals(SessionState.REVEAL, room.host.state.value.session.state, "everyone voted")
             assertEquals(owner, room.host.state.value.session.currentRound!!.revealedOwnerId)
@@ -458,23 +459,28 @@ class HostSessionControllerTest {
         assertEquals(SessionState.ENDED, final.state)
         assertEquals(setOf("a1", "b1", "c1"), played.toSet())
         assertEquals(3, played.size)
-        assertEquals(mapOf(alice.id to 2, "p-bob" to 2, "p-carol" to 2), final.scores)
+        // Three rounds, three right guesses each: everyone recognizes their own photo too.
+        assertEquals(mapOf(alice.id to 3, "p-bob" to 3, "p-carol" to 3), final.scores)
         advanceUntilIdle()
         assertEquals(final.viewFor(bob.playerId), bob.session)
         assertEquals(final.viewFor(carol.playerId), carol.session)
     }
 
     @Test
-    fun ownerCannotVoteOnTheirOwnPhoto() = runTest {
+    fun theHostVotesOnTheirOwnPhotoLikeEveryone() = runTest {
         val room = room()
-        join(room, "p-bob", "Bob")
+        val bob = join(room, "p-bob", "Bob")
         room.hostTransport.addLocalMedia("content://alice/a1", photo(1))
         room.host.addLocalMedia(mapOf("a1" to "content://alice/a1"))
         room.host.startGame()
 
         room.host.submitVote("p-bob")
+        assertEquals("p-bob", room.host.state.value.session.currentRound!!.votes.getValue(alice.id).guessedOwnerId)
+        assertEquals(SessionState.IN_ROUND, room.host.state.value.session.state, "Bob has not voted")
 
-        assertEquals(emptyMap(), room.host.state.value.session.currentRound!!.votes)
+        bob.vote(alice.id)
+        advanceUntilIdle()
+        assertEquals(SessionState.REVEAL, room.host.state.value.session.state)
     }
 
     @Test
@@ -507,10 +513,12 @@ class HostSessionControllerTest {
         room.hostTransport.addLocalMedia("content://alice/a2", photo(2))
         room.host.addLocalMedia(mapOf("a1" to "content://alice/a1", "a2" to "content://alice/a2"))
         room.host.startGame()
+        room.host.submitVote(alice.id)
         bob.vote(alice.id)
         advanceUntilIdle()
         room.host.nextRound()
         val secondRound = room.host.state.value.session.currentRound!!
+        room.host.submitVote(alice.id)
         bob.vote(alice.id)
         advanceUntilIdle()
         room.host.returnToLobby()
@@ -532,6 +540,7 @@ class HostSessionControllerTest {
         room.host.addLocalMedia(mapOf("a1" to "content://alice/a1"))
         room.host.startGame()
         advanceUntilIdle()
+        room.host.submitVote(alice.id)
         bob.vote(alice.id)
         advanceUntilIdle()
         assertEquals(SessionState.IN_ROUND, room.host.state.value.session.state, "waiting for Carol")
@@ -656,8 +665,8 @@ class HostSessionControllerTest {
             advanceUntilIdle()
             val session = room.host.state.value.session
             val owner = session.mediaOwners.getValue(session.currentRound!!.mediaItemId)
-            for (guest in guests.filter { it.playerId != owner }) {
-                assertNotNull(guest.receivedMedia[session.currentRound!!.mediaItemId])
+            for (guest in guests) {
+                if (guest.playerId != owner) assertNotNull(guest.receivedMedia[session.currentRound!!.mediaItemId])
                 guest.vote(owner)
             }
             room.host.submitVote(owner)
@@ -670,7 +679,7 @@ class HostSessionControllerTest {
         assertEquals(4, rounds)
         assertEquals(SessionState.ENDED, room.host.state.value.session.state)
         assertEquals(4, room.host.state.value.session.scores[alice.id])
-        assertTrue(guests.all { room.host.state.value.session.scores[it.playerId] == 3 })
+        assertTrue(guests.all { room.host.state.value.session.scores[it.playerId] == 4 }, "right on every round, their own included")
     }
 
     // --- Leaving -------------------------------------------------------------------------------

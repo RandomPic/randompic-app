@@ -55,13 +55,6 @@ data class GameUiState(
 ) {
     val isHost: Boolean get() = role == Role.HOST
 
-    /** True when this player owns the current round's photo and so cannot vote. */
-    val isRoundOwner: Boolean
-        get() {
-            val mediaId = session?.currentRound?.mediaItemId ?: return false
-            return session.mediaOwners[mediaId] == localPlayerId
-        }
-
     val hasVoted: Boolean
         get() = session?.currentRound?.votes?.containsKey(localPlayerId) == true
 }

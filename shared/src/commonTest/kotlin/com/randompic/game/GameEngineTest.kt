@@ -139,23 +139,25 @@ class GameEngineTest {
     }
 
     @Test
-    fun ownerDoesNotVoteAndTheRoundRevealsOnceTheOthersHave() {
+    fun theRoundWaitsForTheOwnersVoteToo() {
+        // Spec §1: everyone votes on every photo, the owner included.
         var s = session(players = listOf(host, p2, p3), pool = listOf("m1"), owners = mapOf("m1" to "host1"))
         s = engine.reduce(s, GameEvent.StartSession)
 
         s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", clock))
-        assertEquals(SessionState.IN_ROUND, s.state)
-
         s = engine.reduce(s, GameEvent.VoteSubmitted("p3", "host1", clock))
+        assertEquals(SessionState.IN_ROUND, s.state, "The owner has not voted yet")
+
+        s = engine.reduce(s, GameEvent.VoteSubmitted("host1", "host1", clock))
         assertEquals(SessionState.REVEAL, s.state)
     }
 
     @Test
-    fun ownerVoteIsIgnored() {
-        var s = session(pool = listOf("m1"), owners = mapOf("m1" to "host1"))
+    fun theOwnersVoteIsRecorded() {
+        var s = session(players = listOf(host, p2, p3), pool = listOf("m1"), owners = mapOf("m1" to "host1"))
         s = engine.reduce(s, GameEvent.StartSession)
         s = engine.reduce(s, GameEvent.VoteSubmitted("host1", "p2", clock))
-        assertTrue(s.currentRound!!.votes.isEmpty())
+        assertEquals("p2", s.currentRound!!.votes["host1"]!!.guessedOwnerId)
         assertEquals(SessionState.IN_ROUND, s.state)
     }
 
@@ -182,6 +184,7 @@ class GameEngineTest {
         var s = session(players = listOf(host, p2, p3), pool = listOf("m1"), owners = mapOf("m1" to "host1"))
         s = engine.reduce(s, GameEvent.StartSession)
         s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", clock))
+        s = engine.reduce(s, GameEvent.VoteSubmitted("host1", "host1", clock))
         assertEquals(SessionState.IN_ROUND, s.state)
 
         s = engine.reduce(s, GameEvent.PlayerLeft("p3"))
@@ -206,9 +209,10 @@ class GameEngineTest {
         s = engine.reduce(s, GameEvent.StartSession)
         s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", clock))
         s = engine.reduce(s, GameEvent.VoteSubmitted("p3", "host1", clock))
+        s = engine.reduce(s, GameEvent.VoteSubmitted("host1", "p2", clock))
         assertEquals(1, s.scores["p2"])
         assertEquals(1, s.scores["p3"])
-        assertNull(s.scores["host1"], "Owner fooled nobody")
+        assertNull(s.scores["host1"], "Owner fooled nobody and did not recognize their photo")
     }
 
     @Test
@@ -217,8 +221,34 @@ class GameEngineTest {
         s = engine.reduce(s, GameEvent.StartSession)
         s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "p3", clock))
         s = engine.reduce(s, GameEvent.VoteSubmitted("p3", "p2", clock))
-        assertEquals(2, s.scores["host1"])
+        s = engine.reduce(s, GameEvent.VoteSubmitted("host1", "p3", clock))
+        assertEquals(2, s.scores["host1"], "Two fooled players; the owner's own wrong guess fools no one")
         assertNull(s.scores["p2"])
+    }
+
+    @Test
+    fun anOwnerWhoRecognizesTheirPhotoScoresLikeAnyCorrectGuess() {
+        // Decided by the project owner on 2026-12-10: players do not always recognize their own
+        // photos, so the owner's correct guess scores too.
+        var s = session(players = listOf(host, p2, p3), pool = listOf("m1"), owners = mapOf("m1" to "host1"))
+        s = engine.reduce(s, GameEvent.StartSession)
+        s = engine.reduce(s, GameEvent.VoteSubmitted("host1", "host1", clock))
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "p3", clock))
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p3", "host1", clock))
+        assertEquals(2, s.scores["host1"], "1 for recognizing their photo + 1 for fooling p2")
+        assertEquals(1, s.scores["p3"])
+        assertNull(s.scores["p2"])
+    }
+
+    @Test
+    fun theOwnersCorrectGuessIsTimeWeightedLikeTheOthers() {
+        var s = session(mode = speed, players = listOf(host, p2), pool = listOf("m1"), owners = mapOf("m1" to "host1"))
+        s = engine.reduce(s, GameEvent.StartSession)
+        val startedAt = s.currentRound!!.startedAt
+
+        s = engine.reduce(s, GameEvent.VoteSubmitted("host1", "host1", startedAt + 2_000))
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "p2", startedAt))
+        assertEquals(4 + 1, s.scores["host1"], "4 time-weighted points + 1 for fooling p2")
     }
 
     @Test
@@ -228,6 +258,7 @@ class GameEngineTest {
         var s = session(mode = casual, players = listOf(host, p2), pool = listOf("m1"), owners = mapOf("m1" to "host1"))
         s = engine.reduce(s, GameEvent.StartSession)
         s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", clock))
+        s = engine.reduce(s, GameEvent.VoteSubmitted("host1", "host1", clock))
         assertEquals(SessionState.REVEAL, s.state)
         assertTrue(s.scores.isEmpty(), "Casual mode must leave scores empty")
     }
@@ -239,6 +270,7 @@ class GameEngineTest {
         val startedAt = s.currentRound!!.startedAt
 
         // 4s elapsed -> 5 - (4000/2000) = 3 points.
+        s = engine.reduce(s, GameEvent.VoteSubmitted("host1", "p2", startedAt))
         s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", startedAt + 4_000))
         assertEquals(3, s.scores["p2"])
     }
@@ -249,6 +281,7 @@ class GameEngineTest {
         s = engine.reduce(s, GameEvent.StartSession)
         val startedAt = s.currentRound!!.startedAt
 
+        s = engine.reduce(s, GameEvent.VoteSubmitted("host1", "p2", startedAt))
         s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", startedAt + 600_000))
         assertEquals(1, s.scores["p2"])
     }
@@ -259,6 +292,7 @@ class GameEngineTest {
         s = engine.reduce(s, GameEvent.StartSession)
         val startedAt = s.currentRound!!.startedAt
 
+        s = engine.reduce(s, GameEvent.VoteSubmitted("host1", "p2", startedAt))
         s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", startedAt - 60_000))
         assertEquals(5, s.scores["p2"])
     }
@@ -270,6 +304,7 @@ class GameEngineTest {
         var s = session(pool = listOf("m1"), owners = mapOf("m1" to "host1"))
         s = engine.reduce(s, GameEvent.StartSession)
         s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", clock))
+        s = engine.reduce(s, GameEvent.VoteSubmitted("host1", "p2", clock))
         s = engine.reduce(s, GameEvent.NextRound)
         assertEquals(SessionState.ENDED, s.state)
         assertNull(s.currentRound)
@@ -299,6 +334,7 @@ class GameEngineTest {
         var s = session(pool = listOf("m1", "m2"), owners = mapOf("m1" to "host1", "m2" to "host1"))
         s = engine.reduce(s, GameEvent.StartSession)
         s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", clock))
+        s = engine.reduce(s, GameEvent.VoteSubmitted("host1", "p2", clock))
         assertEquals(1, s.scores["p2"])
 
         s = engine.reduce(s, GameEvent.ReturnToLobby)

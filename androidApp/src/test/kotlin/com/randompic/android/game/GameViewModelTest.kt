@@ -176,7 +176,7 @@ class GameViewModelTest {
     }
 
     @Test
-    fun theRoundOwnerAndTheVoteComeFromTheSession() {
+    fun theVoteComesFromTheSession() {
         viewModel.hostGame()
         host().state.update {
             it.copy(
@@ -188,8 +188,7 @@ class GameViewModelTest {
                 currentRoundUri = "content://a"
             )
         }
-        assertTrue(ui.isRoundOwner)
-        assertTrue(ui.hasVoted)
+        assertTrue(ui.hasVoted, "the owner of the photo votes like everyone")
         assertEquals("content://a", ui.currentRoundUri)
     }
 

@@ -115,10 +115,9 @@ class GameEngine(
             if (round == null) {
                 state
             } else {
-                val ownerId = state.mediaOwners[round.mediaItemId]
-                // The owner does not vote on their own photo, and a player cannot change a
+                // Everyone votes, the photo's owner included (spec §1). A player cannot change a
                 // submitted vote (which would let them re-time a time-weighted answer).
-                if (event.playerId == ownerId || round.votes.containsKey(event.playerId)) {
+                if (round.votes.containsKey(event.playerId)) {
                     state
                 } else {
                     diagnostics.record { at -> DiagnosticEvent.VoteSubmitted(at, roundNumber = state.roundNumber) }
@@ -165,12 +164,10 @@ class GameEngine(
         }
     }
 
-    /** Everyone except the photo's owner has voted. */
+    /** Every player has voted, the photo's owner included. */
     private fun allVotesIn(state: Session): Boolean {
         val round = state.currentRound ?: return false
-        val ownerId = state.mediaOwners[round.mediaItemId]
-        val expected = state.players.count { it.id != ownerId }
-        return expected > 0 && round.votes.size >= expected
+        return state.players.isNotEmpty() && state.players.all { it.id in round.votes }
     }
 
     private fun resetToLobby(state: Session): Session = state.copy(
@@ -242,8 +239,9 @@ class GameEngine(
         val newScores = state.scores.toMutableMap()
         var fooledCount = 0
 
+        // The owner's vote counts like anyone's: players do not always recognize their own
+        // photos (spec §1). Their wrong guess fools no one, so it earns them nothing.
         round.votes.forEach { (playerId, vote) ->
-            if (playerId == ownerId) return@forEach // defensive; the owner cannot vote
             if (vote.guessedOwnerId == ownerId) {
                 val points = when (strategy) {
                     NoScoring -> 0 // unreachable, guarded above
@@ -255,7 +253,7 @@ class GameEngine(
                     }
                 }
                 newScores[playerId] = (newScores[playerId] ?: 0) + points
-            } else {
+            } else if (playerId != ownerId) {
                 fooledCount++
             }
         }
