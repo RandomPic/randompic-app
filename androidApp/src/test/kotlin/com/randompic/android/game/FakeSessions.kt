@@ -75,6 +75,7 @@ class FakeSessionFactory : SessionFactory {
 class InMemoryPlayerStore(override val playerId: String = "me", name: String = "Me") : LocalPlayerStore {
     override var displayName: String = name
         set(value) { sanitizeDisplayName(value)?.let { field = it } }
+    override var importFilters: com.randompic.media.ImportFilters = com.randompic.media.ImportFilters()
 }
 
 /**
