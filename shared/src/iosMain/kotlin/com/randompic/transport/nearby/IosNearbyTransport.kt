@@ -39,9 +39,10 @@ class FileManagerMediaFiles(private val directoryPath: String) : ReceivedMediaFi
 
     override fun rename(from: String, to: String): Boolean {
         val source = pathOf(from)
+        val destination = pathOf(to)
         if (!files.fileExistsAtPath(source)) return false
-        files.removeItemAtPath(pathOf(to), error = null)
-        return files.moveItemAtPath(source, toPath = pathOf(to), error = null)
+        files.removeItemAtPath(destination, error = null)
+        return files.moveItemAtPath(source, toPath = destination, error = null)
     }
 
     override fun delete(name: String) {
