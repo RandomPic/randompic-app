@@ -186,7 +186,7 @@ class NearbySessionTransportTest {
     @Test
     fun undecodableBytesAreDroppedAndHeadersAreNotSurfaced() {
         val phone = Phone("host").apply { collect() }
-        phone.client.listener.onBytesReceived("guest", "not a message".toByteArray())
+        phone.client.listener.onBytesReceived("guest", "not a message".encodeToByteArray())
         phone.client.listener.onBytesReceived("guest", ProtocolCodec.encode(NetMessage.MediaHeader("m1", 5)))
 
         assertEquals(emptyList(), phone.events)
