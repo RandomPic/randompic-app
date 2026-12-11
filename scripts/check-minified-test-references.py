@@ -42,14 +42,14 @@ SUPER = re.compile(r"\s*Superclass\s*:\s*'(L[^']+;)'")
 INTERFACE = re.compile(r"\s*#\d+\s*:\s*'(L[^']+;)'")
 NAME = re.compile(r"\s*name\s*:\s*'([^']*)'")
 TYPE = re.compile(r"\s*type\s*:\s*'([^']*)'")
-INVOKE = re.compile(r"invoke-[\w-]+(?:/range)? \{[^}]*\}, (L[^;]+;)\.([^:]+):(\S+) ")
+INVOKE = re.compile(r"invoke-([\w-]+?)(?:/range)? \{[^}]*\}, (L[^;]+;)\.([^:]+):(\S+) ")
 FIELD = re.compile(r"[si](?:get|put)[\w-]* [^,]+(?:, [^,]+)?, (L[^;]+;)\.([^:]+):(\S+) ")
 
 
 def parse(dump_lines):
     """Classes defined in a dexdump -d output, and the calls and field accesses each makes."""
     classes = {}  # descriptor -> {"supers": [...], "members": {(name, type)}}
-    references = []  # (from class, to class, name, type, is_field)
+    references = []  # (from class, to class, name, type, kind): kind is "field" or the invoke kind
     current = None
     pending_name = None
     in_interfaces = False
@@ -86,21 +86,33 @@ def parse(dump_lines):
             continue
         match = INVOKE.search(line)
         if match:
-            references.append((current, match.group(1), match.group(2), match.group(3), False))
+            references.append((current, match.group(2), match.group(3), match.group(4), match.group(1)))
             continue
         match = FIELD.search(line)
         if match:
-            references.append((current, match.group(1), match.group(2), match.group(3), True))
+            references.append((current, match.group(1), match.group(2), match.group(3), "field"))
     return classes, references
 
 
-def resolves(tables, owner, name, signature, is_field, depth=0):
+def resolves(tables, owner, name, signature, kind, depth=0):
+    """Whether a member resolves in the APKs, or may come from a framework class.
+
+    A static method resolves through superclasses too (a Kotlin facade such as StringsKt inherits
+    from its file parts), but never from a framework superclass such as java.lang.Object: if R8
+    removed it, the framework does not provide it (CI run 48876718439: StringsKt.endsWith$default).
+    Constructors and private methods are not inherited at all.
+    """
+    is_field = kind == "field"
     for table in tables:
         if owner in table:
             entry = table[owner]
             if any(n == name and (is_field or t == signature) for n, t in entry["members"]):
                 return True
-            return depth < 40 and any(resolves(tables, s, name, signature, is_field, depth + 1) for s in entry["supers"])
+            if depth >= 40 or kind == "direct":
+                return False
+            return any(resolves(tables, s, name, signature, kind, depth + 1) for s in entry["supers"])
+    if depth > 0 and kind == "static":
+        return False
     return not PACKAGED.match(owner)
 
 
@@ -109,11 +121,11 @@ def missing_references(app_dump, test_dump, test_classes):
     test, references = parse(test_dump)
     contexts = re.compile(RUNNER + "".join("|L" + re.escape(c.replace(".", "/")) + r"[;$]" for c in test_classes))
     missing = set()
-    for source, owner, name, signature, is_field in references:
+    for source, owner, name, signature, kind in references:
         if not contexts.match(source) or IGNORED_CONTEXTS.match(source) or IGNORED_TARGETS.match(owner):
             continue
-        if not resolves([test, app], owner, name, signature, is_field):
-            missing.add(f"{owner}.{name}{'' if is_field else signature}  (from {source})")
+        if not resolves([test, app], owner, name, signature, kind):
+            missing.add(f"{owner}.{name}{'' if kind == 'field' else signature}  (from {source})")
     return sorted(missing)
 
 

@@ -16,24 +16,32 @@
 # instrumentation crashes at start ("Process crashed", CI run 48870856336). Only these methods
 # are kept: the rest of these libraries is shrunk as in release.
 # scripts/check-minified-test-references.py lists what is missing, without a device.
+# A Kotlin facade (StringsKt) inherits its methods from file parts (StringsKt__StringsJVMKt):
+# the `**` keeps the method where it is declared.
 -keep class androidx.tracing.Trace {
     public static <methods>;
 }
 -keep class kotlin.jvm.internal.Lambda {
     <init>(int);
 }
--keep class kotlin.LazyKt {
+-keep class kotlin.LazyKt** {
     public static kotlin.Lazy lazy(kotlin.jvm.functions.Function0);
 }
--keep class kotlin.collections.MapsKt {
+-keep class kotlin.collections.MapsKt** {
     public static int mapCapacity(int);
 }
--keep class kotlin.io.CloseableKt {
+-keep class kotlin.io.CloseableKt** {
     public static void closeFinally(java.io.Closeable, java.lang.Throwable);
 }
--keep class kotlin.io.TextStreamsKt {
+-keep class kotlin.io.TextStreamsKt** {
     public static java.lang.String readText(java.io.Reader);
 }
--keep class kotlin.ranges.RangesKt {
+-keep class kotlin.ranges.RangesKt** {
     public static int coerceAtLeast(int, int);
+}
+-keep class kotlin.text.StringsKt** {
+    public static boolean endsWith$default(java.lang.String, java.lang.String, boolean, int, java.lang.Object);
+}
+-keep class kotlin.collections.CollectionsKt** {
+    public static int collectionSizeOrDefault(java.lang.Iterable, int);
 }
