@@ -41,7 +41,7 @@ class JvmLanPlatform(
         accepting = scope.launch {
             while (isActive) {
                 val client = runCatching { socket.accept() }.getOrNull() ?: break
-                onLink(SocketLink(client))
+                onLink(SocketByteLink(client))
             }
         }
         socket.localPort
@@ -62,7 +62,7 @@ class JvmLanPlatform(
         require(serviceId.startsWith("tcp:")) { "the JVM peer only connects to tcp:<host>:<port>" }
         val host = serviceId.removePrefix("tcp:").substringBeforeLast(':')
         val port = serviceId.substringAfterLast(':').toInt()
-        SocketLink(Socket(host, port))
+        SocketByteLink(Socket(host, port))
     }
 
     override fun readPhoto(uri: String): ByteArray? =
@@ -86,17 +86,6 @@ class JvmLanPlatform(
         }
     }
 
-    private class SocketLink(private val socket: Socket) : ByteLink {
-        override suspend fun read(buffer: ByteArray, offset: Int, length: Int): Int =
-            withContext(Dispatchers.IO) { socket.getInputStream().read(buffer, offset, length) }
-
-        override suspend fun write(bytes: ByteArray) = withContext(Dispatchers.IO) {
-            socket.getOutputStream().write(bytes)
-            socket.getOutputStream().flush()
-        }
-
-        override fun close() = socket.close()
-    }
 }
 
 /** [ReceivedMediaFiles] in a directory, for [JvmLanPlatform.StagedFile]s. Every file counts as an image. */
