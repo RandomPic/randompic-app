@@ -1,0 +1,28 @@
+Copyright (c) 2026 Antoine Perederii. All rights reserved.
+
+This repository is public so that its code can be read. No licence is granted:
+you may not copy, modify, distribute, publish or use this code, the app or its
+assets, in whole or in part, without the written permission of the copyright
+holder. GitHub's Terms of Service still let GitHub users view and fork the
+repository on GitHub; that grants no other right.
+
+Exceptions:
+- Third-party components keep their own licences. See THIRD_PARTY_NOTICES.md.
+- The test pictures in testdata/photos/ are dedicated to the public domain
+  (CC0 1.0). See testdata/photos/LICENSES.md.
+
+---
+
+Copyright (c) 2026 Antoine Perederii. Tous droits réservés.
+
+Ce dépôt est public pour que son code puisse être lu. Aucune licence n'est
+accordée : il est interdit de copier, modifier, distribuer, publier ou utiliser
+ce code, l'application ou ses ressources, en tout ou en partie, sans
+l'autorisation écrite du titulaire des droits. Les conditions d'utilisation de
+GitHub permettent toujours aux utilisateurs de GitHub de consulter le dépôt et
+d'en faire un fork sur GitHub ; cela n'accorde aucun autre droit.
+
+Exceptions :
+- Les composants tiers gardent leur propre licence. Voir THIRD_PARTY_NOTICES.md.
+- Les images de test de testdata/photos/ sont placées dans le domaine public
+  (CC0 1.0). Voir testdata/photos/LICENSES.md.
