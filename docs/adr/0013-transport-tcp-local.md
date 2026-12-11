@@ -43,7 +43,14 @@ tranche sur des faits.
 ## Conséquences
 
 - Les adaptateurs restent minces : NSD et sockets sur Android, Network.framework et CryptoKit
-  sur iOS. Ils suivent dans les PR suivantes de #44, avec un test croisé en CI macOS.
+  sur iOS (`LanNetwork`, `CryptoKitSessionCrypto`, branchés par `iosTcpSessionTransport`). Swift ne
+  peut pas implémenter les fonctions `suspend` de Kotlin : l'interface vue de Swift passe par des
+  rappels, et les octets par `Data` (copie en bloc, pas octet par octet).
+- **Test croisé** : `scripts/test-ios.sh` lance un pair JVM (`LanPeer`, sockets Java et
+  cryptographie du JDK, celle d'Android) ; un XCTest du simulateur le rejoint en TCP, compare le
+  code des deux côtés, échange un message et une photo dans chaque sens. Les runners macOS Apple
+  Silicon de GitHub n'ont pas de virtualisation imbriquée, donc pas d'émulateur Android : le pair
+  JVM tient le rôle d'Android, et l'adaptateur Android se teste à part sur émulateur Linux.
 - Une photo reçue est gardée en mémoire jusqu'à sa fin (15 Mo au plus, `MAX_MEDIA_BYTES`) : assez
   pour l'essai, à revoir si l'option c est retenue.
 - Une photo en cours retarde les messages suivants vers le même pair (une seule connexion par pair).

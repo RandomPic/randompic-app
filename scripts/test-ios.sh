@@ -15,7 +15,7 @@ fi
 xcodebuild -version
 
 cd "$(git rev-parse --show-toplevel)"
-./gradlew :shared:iosSimulatorArm64Test :shared:linkDebugFrameworkIosArm64 --stacktrace
+./gradlew :shared:iosSimulatorArm64Test :shared:linkDebugFrameworkIosArm64 :shared:writeLanPeerClasspath --stacktrace
 
 # The first available iPhone simulator of the installed Xcode, by its id: names change with
 # each Xcode release.
@@ -27,14 +27,47 @@ if [ -z "$simulator" ]; then
 fi
 echo "iPhone simulator: $simulator"
 
+# The JVM peer of the cross-platform test (issue #44): an XCTest of this simulator joins it over
+# TCP, with the same handshake and encryption as an Android phone. It runs with `java`, outside
+# Gradle, because the app's build phase starts Gradle again.
+peer_dir=$(mktemp -d)
+peer_port=47123
+java -cp "$(cat shared/build/lan-peer.classpath)" com.randompic.transport.tcp.LanPeerKt "$peer_port" "$peer_dir" \
+  > "$peer_dir/peer.log" 2>&1 &
+peer_pid=$!
+for _ in $(seq 1 30); do
+  grep -q "listening on port" "$peer_dir/peer.log" 2>/dev/null && break
+  sleep 1
+done
+
 # Unsigned: a simulator build needs no signature. The app's build phase compiles the Shared
 # framework with Gradle (embedAndSignAppleFrameworkForXcode). The Swift packages come at the
 # commits pinned in Package.resolved, never at a newer one (issue #43: Google's Nearby SDK has no
 # release, and one of its dependencies lives on a personal account).
+# TEST_RUNNER_ variables reach the tests without their prefix.
+status=0
+TEST_RUNNER_RANDOMPIC_LAN_PEER="127.0.0.1:$peer_port" TEST_RUNNER_RANDOMPIC_LAN_PEER_DIR="$peer_dir" \
 xcodebuild test \
   -project iosApp/iosApp.xcodeproj \
   -onlyUsePackageVersionsFromResolvedFile \
   -scheme iosApp \
   -destination "id=$simulator" \
   -derivedDataPath iosApp/build \
-  CODE_SIGNING_ALLOWED=NO
+  CODE_SIGNING_ALLOWED=NO || status=$?
+
+# The peer checks its side too, and ends once the iPhone has left.
+peer_status=0
+for _ in $(seq 1 30); do
+  kill -0 "$peer_pid" 2>/dev/null || break
+  sleep 1
+done
+if kill -0 "$peer_pid" 2>/dev/null; then
+  kill "$peer_pid"
+  peer_status=1
+  echo "The JVM peer did not finish." >&2
+fi
+wait "$peer_pid" || peer_status=$?
+echo "--- JVM peer log ---"
+cat "$peer_dir/peer.log"
+if [ "$status" -ne 0 ]; then exit "$status"; fi
+exit "$peer_status"

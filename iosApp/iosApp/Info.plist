@@ -5,6 +5,7 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_7DD5D6E00316._tcp</string>
+		<string>_randompic._tcp</string>
 	</array>
 </dict>
 </plist>
