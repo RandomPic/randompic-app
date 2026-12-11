@@ -32,7 +32,7 @@ Dans le périmètre :
 
 Hors périmètre :
 
-- les bugs sans impact de sécurité : passe par une issue ou par le bouton de bug report de l'app ;
+- les bugs sans impact de sécurité : signale-les avec le bouton de bug report de l'app ;
 - les failles des services de GitHub, Google, Apple ou Cloudflare eux-mêmes : signale-les à
   l'éditeur concerné.
 
