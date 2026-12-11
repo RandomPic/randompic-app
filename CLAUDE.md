@@ -159,6 +159,10 @@ Le workflow `Secret scan` (gitleaks) scanne chaque commit des PR, et tout l'hist
 - Tout changement de `NetMessage` (ou de `Envelope`) incrémente `PROTOCOL_VERSION` et met à jour
   `protocol/vectors/` dans la même PR.
 - Ne modifie jamais un vecteur existant pour faire passer un test sans changer `PROTOCOL_VERSION`.
+- Les transcriptions de `protocol/transcripts/` (issue #84) fixent le déroulé de parties à graine
+  fixe, rejouées sur la JVM, Android et iOS. Un changement voulu du déroulé les régénère dans la même
+  PR (`./gradlew :shared:jvmTest` écrit les nouvelles dans `shared/build/transcripts/actual/`) ; un
+  changement non voulu est un bug.
 
 ## Ce qui attend le porteur du projet
 
