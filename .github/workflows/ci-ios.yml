@@ -2,8 +2,8 @@
 #
 # Budget: a macOS minute counts about 10 Linux minutes against the 2,000 monthly minutes of a
 # private repository. This workflow therefore runs only on the pull requests that change what
-# iOS builds: the common and Apple source sets of shared/, the protocol vectors the tests
-# replay, iosApp/, the build files, or this workflow and its script. A change to the JVM or
+# iOS builds: the common and Apple source sets of shared/, the protocol vectors and game
+# transcripts the tests replay, iosApp/, the build files, or this workflow and its script. A change to the JVM or
 # Android side of shared/ (jvmTest, androidMain, androidHostTest) does not start it.
 #
 # It runs scripts/test-ios.sh, which a Mac runs the same way. The Kotlin/Native toolchain
@@ -23,7 +23,7 @@ on:
       - 'shared/src/apple*/**'
       - 'shared/src/ios*/**'
       - 'shared/build.gradle.kts'
-      - 'protocol/vectors/**'
+      - 'protocol/**'
       - 'iosApp/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
