@@ -45,3 +45,9 @@ Les simulations de parties à N joueurs sont des tests de `shared/` : elles tour
 
 `dev` est la branche par défaut et reçoit toutes les PR. `main` ne reçoit que les versions validées
 par le porteur du projet.
+
+## Licence
+
+Tous droits réservés : le code est public pour être lu, pas pour être réutilisé. Voir
+[`LICENSE`](LICENSE). Les composants tiers gardent leur licence :
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
