@@ -9,3 +9,31 @@
     public final byte[] encode(com.randompic.protocol.NetMessage);
     public final com.randompic.protocol.NetMessage decode(byte[]);
 }
+
+# The test APK does not carry the libraries the app already ships (androidx.tracing, Kotlin's
+# standard library): it calls the app's copy, where R8 removed what the app does not use. Keep
+# what the test runner (androidx.test) and ProtocolVectorsOnDeviceTest call, or the
+# instrumentation crashes at start ("Process crashed", CI run 48870856336). Only these methods
+# are kept: the rest of these libraries is shrunk as in release.
+# scripts/check-minified-test-references.py lists what is missing, without a device.
+-keep class androidx.tracing.Trace {
+    public static <methods>;
+}
+-keep class kotlin.jvm.internal.Lambda {
+    <init>(int);
+}
+-keep class kotlin.LazyKt {
+    public static kotlin.Lazy lazy(kotlin.jvm.functions.Function0);
+}
+-keep class kotlin.collections.MapsKt {
+    public static int mapCapacity(int);
+}
+-keep class kotlin.io.CloseableKt {
+    public static void closeFinally(java.io.Closeable, java.lang.Throwable);
+}
+-keep class kotlin.io.TextStreamsKt {
+    public static java.lang.String readText(java.io.Reader);
+}
+-keep class kotlin.ranges.RangesKt {
+    public static int coerceAtLeast(int, int);
+}

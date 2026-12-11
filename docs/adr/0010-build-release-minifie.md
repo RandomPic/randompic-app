@@ -48,3 +48,9 @@ pas minifié. Deux conséquences :
   et absent du release, garde ces deux points d'entrée. Les sérialiseurs qu'ils atteignent restent
   traités comme en release. Les autres tests instrumentés ne tournent pas sur le build minifié :
   le code qu'ils appellent peut avoir disparu de l'appli.
+- Le test APK n'embarque pas les bibliothèques que l'appli contient déjà (androidx.tracing,
+  bibliothèque standard de Kotlin) : il appelle la copie de l'appli, d'où R8 a retiré ce qu'elle
+  n'utilise pas. Le lanceur de tests (androidx.test) y plantait au démarrage, sans trace dans le
+  journal de CI. `proguard-minified-tests.pro` garde aussi les quelques méthodes qu'appellent le
+  lanceur et `ProtocolVectorsOnDeviceTest`, et `scripts/check-minified-test-references.py` les
+  vérifie avant l'émulateur, en lisant le bytecode des deux APK.

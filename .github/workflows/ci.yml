@@ -230,6 +230,9 @@ jobs:
         run: |
           ./gradlew :androidApp:assembleDebug :androidApp:assembleDebugAndroidTest :androidApp:assembleMinified --stacktrace
           ./gradlew -PandroidTestBuildType=minified :androidApp:assembleMinifiedAndroidTest --stacktrace
+          # Before the emulator: a call R8 removed from the app crashes the instrumentation
+          # with no stack trace in this log.
+          python3 scripts/check-minified-test-references.py
 
       - name: Run the instrumented tests
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
