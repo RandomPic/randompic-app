@@ -39,6 +39,29 @@ La licence Apache 2.0 demande de remettre une copie de la licence et les avis `N
 l'application. L'écran « Licences » de l'app, qui les affichera, est suivi par une issue à part
 (avant la beta sur les stores).
 
+## Bibliothèques livrées dans l'application iOS
+
+Le framework `Shared` (code de `shared/`) embarque la bibliothèque standard Kotlin/Native et
+`kotlinx-coroutines`, `kotlinx-serialization` (JetBrains, [Apache 2.0](LICENSES/Apache-2.0.txt)).
+
+Le SDK Nearby Connections de Google arrive par Swift Package Manager (issue #43), aux commits fixés
+dans `iosApp/iosApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`, vérifiés
+le 11 décembre 2026 :
+
+| Composant | Origine (commit) | Licence |
+|---|---|---|
+| Nearby Connections (`NearbyConnections`) | [google/nearby](https://github.com/google/nearby) (`ab274ae`) | [Apache 2.0](LICENSES/Apache-2.0.txt) |
+| UKEY2, sous-module de Nearby | [google/ukey2](https://github.com/google/ukey2) (`34c625a`) | [Apache 2.0](LICENSES/Apache-2.0.txt) |
+| Protocol Buffers, sous-module de Nearby | [protocolbuffers/protobuf](https://github.com/protocolbuffers/protobuf) (`5a5c44c`) | [BSD-3-Clause](https://github.com/protocolbuffers/protobuf/blob/5a5c44c0cfb4926249e2ae6024acdda513cbd3ff/LICENSE) ; `utf8_range` : [MIT](https://github.com/protocolbuffers/protobuf/blob/5a5c44c0cfb4926249e2ae6024acdda513cbd3ff/third_party/utf8_range/LICENSE) |
+| JSON for Modern C++, sous-module de Nearby | [nlohmann/json](https://github.com/nlohmann/json) (`bc889af`) | [MIT](https://github.com/nlohmann/json/blob/bc889afb4c5bf1c0d8ee29ef35eaaf4c8bef8a5d/LICENSE.MIT) |
+| MurmurHash3, sous-module de Nearby | [aappleby/smhasher](https://github.com/aappleby/smhasher) (`61a0530`) | Domaine public (en-tête du fichier source) |
+| Abseil, empaqueté pour SwiftPM | [bourdakos1/abseil-cpp-SwiftPM](https://github.com/bourdakos1/abseil-cpp-SwiftPM), branche `jan-lts` (`ecabd65`) | [Apache 2.0](LICENSES/Apache-2.0.txt) |
+| BoringSSL, empaqueté pour SwiftPM | [firebase/boringssl-SwiftPM](https://github.com/firebase/boringssl-SwiftPM) 0.7.2 (`734a824`) | [OpenSSL, SSLeay, ISC et MIT](https://github.com/firebase/boringssl-SwiftPM/blob/734a8247442fde37df4364c21f6a0085b6a36728/LICENSE) |
+
+La licence OpenSSL de BoringSSL demande de mentionner « This product includes software developed by
+the OpenSSL Project for use in the OpenSSL Toolkit » ; les licences BSD et MIT demandent de reproduire
+leur texte avec l'application. L'écran « Licences » de l'app devra donc les afficher aussi.
+
 ## Outils de développement et de test
 
 Ils ne sont pas livrés dans l'application : Gradle et le plugin Android (Apache 2.0), JUnit 4

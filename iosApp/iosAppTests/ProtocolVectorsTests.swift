@@ -51,19 +51,3 @@ final class ProtocolVectorsTests: XCTestCase {
         return try XCTUnwrap(Data(base64Encoded: base64), "\(file.lastPathComponent) has valid base64")
     }
 }
-
-private extension Data {
-    func kotlinByteArray() -> KotlinByteArray {
-        let array = KotlinByteArray(size: Int32(count))
-        for (index, byte) in enumerated() {
-            array.set(index: Int32(index), value: Int8(bitPattern: byte))
-        }
-        return array
-    }
-}
-
-private extension KotlinByteArray {
-    func data() -> Data {
-        Data((0..<size).map { UInt8(bitPattern: get(index: $0)) })
-    }
-}

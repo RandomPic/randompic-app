@@ -11,6 +11,13 @@
 		46242A956E7C0CF59B75082A /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6ECAC02B913556DF029E5606 /* ContentView.swift */; };
 		8657FB2319ED1BC4122C13BC /* ProtocolVectorsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ADC1A19BC67D93F07AD02D4 /* ProtocolVectorsTests.swift */; };
 		1DF79553A067CCD1D846EF6F /* vectors in Resources */ = {isa = PBXBuildFile; fileRef = C5C40D3CDD074AA607B1FD35 /* vectors */; };
+		657FABCFD9C64994355235B8 /* Bytes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B664D805DF0D588A98402DD /* Bytes.swift */; };
+		B4BD88C929754E0CFCA6194D /* Bytes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B664D805DF0D588A98402DD /* Bytes.swift */; };
+		9A4CA9AF5305D3924814A5A3 /* NearbyConnectionsClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42B762C1CB21C5EFFBA6E236 /* NearbyConnectionsClient.swift */; };
+		5ADE7DC0C55B3C215562C805 /* NearbyConnectionsClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42B762C1CB21C5EFFBA6E236 /* NearbyConnectionsClient.swift */; };
+		B2ABB25A33FC49CF8D5877F1 /* NearbyConnectionsClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2317E5F35DCDBB7159556DAA /* NearbyConnectionsClientTests.swift */; };
+		9457665D94C402A5AB674EB6 /* NearbyConnections in Frameworks */ = {isa = PBXBuildFile; productRef = 97E9F2F001A4B5AC7CD4304F /* NearbyConnections */; };
+		A388DD5932716846214BECD6 /* NearbyConnections in Frameworks */ = {isa = PBXBuildFile; productRef = C182C8803AF8EF2C749A7768 /* NearbyConnections */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -30,6 +37,10 @@
 		6ECAC02B913556DF029E5606 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		0ADC1A19BC67D93F07AD02D4 /* ProtocolVectorsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtocolVectorsTests.swift; sourceTree = "<group>"; };
 		C5C40D3CDD074AA607B1FD35 /* vectors */ = {isa = PBXFileReference; lastKnownFileType = folder; name = vectors; path = ../protocol/vectors; sourceTree = SOURCE_ROOT; };
+		2B664D805DF0D588A98402DD /* Bytes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bytes.swift; sourceTree = "<group>"; };
+		42B762C1CB21C5EFFBA6E236 /* NearbyConnectionsClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyConnectionsClient.swift; sourceTree = "<group>"; };
+		2317E5F35DCDBB7159556DAA /* NearbyConnectionsClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyConnectionsClientTests.swift; sourceTree = "<group>"; };
+		BD70A8FACA0C2146AED33BE0 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -37,6 +48,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9457665D94C402A5AB674EB6 /* NearbyConnections in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -44,6 +56,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A388DD5932716846214BECD6 /* NearbyConnections in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -74,6 +87,9 @@
 			children = (
 				675C1A0D3E6876EF5BA064E2 /* RandomPicApp.swift */,
 				6ECAC02B913556DF029E5606 /* ContentView.swift */,
+				2B664D805DF0D588A98402DD /* Bytes.swift */,
+				2427FF751A408E41BDE05E75 /* Transport */,
+				BD70A8FACA0C2146AED33BE0 /* Info.plist */,
 			);
 			path = iosApp;
 			sourceTree = "<group>";
@@ -82,8 +98,17 @@
 			isa = PBXGroup;
 			children = (
 				0ADC1A19BC67D93F07AD02D4 /* ProtocolVectorsTests.swift */,
+				2317E5F35DCDBB7159556DAA /* NearbyConnectionsClientTests.swift */,
 			);
 			path = iosAppTests;
+			sourceTree = "<group>";
+		};
+		2427FF751A408E41BDE05E75 /* Transport */ = {
+			isa = PBXGroup;
+			children = (
+				42B762C1CB21C5EFFBA6E236 /* NearbyConnectionsClient.swift */,
+			);
+			path = Transport;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -103,6 +128,9 @@
 			dependencies = (
 			);
 			name = iosApp;
+			packageProductDependencies = (
+				97E9F2F001A4B5AC7CD4304F /* NearbyConnections */,
+			);
 			productName = iosApp;
 			productReference = 1FECFB89D656AE6DA4635A2F /* iosApp.app */;
 			productType = "com.apple.product-type.application";
@@ -121,6 +149,9 @@
 				F8F935A283F26A4FC55CAD76 /* PBXTargetDependency */,
 			);
 			name = iosAppTests;
+			packageProductDependencies = (
+				C182C8803AF8EF2C749A7768 /* NearbyConnections */,
+			);
 			productName = iosAppTests;
 			productReference = 05FF3A4EA9BD864EEDB01386 /* iosAppTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
@@ -144,6 +175,9 @@
 				Base,
 			);
 			mainGroup = FBBEAA6BB573D7F67A7E5ACD;
+			packageReferences = (
+				A47902929FE9A72F3EF7468D /* XCRemoteSwiftPackageReference "nearby" */,
+			);
 			productRefGroup = E812D5C97BAC957EBC4E507D /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -201,6 +235,8 @@
 			files = (
 				1CCB90C20F0D9E5F5899461D /* RandomPicApp.swift in Sources */,
 				46242A956E7C0CF59B75082A /* ContentView.swift in Sources */,
+				657FABCFD9C64994355235B8 /* Bytes.swift in Sources */,
+				9A4CA9AF5305D3924814A5A3 /* NearbyConnectionsClient.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -209,6 +245,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				8657FB2319ED1BC4122C13BC /* ProtocolVectorsTests.swift in Sources */,
+				B2ABB25A33FC49CF8D5877F1 /* NearbyConnectionsClientTests.swift in Sources */,
+				B4BD88C929754E0CFCA6194D /* Bytes.swift in Sources */,
+				5ADE7DC0C55B3C215562C805 /* NearbyConnectionsClient.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -274,7 +313,10 @@
 					Shared,
 				);
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = iosApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = RandomPic;
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "RandomPic uses Bluetooth to find the phones of the other players in the room.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "RandomPic uses the local network to play with the phones in the room and to send them the photos of the game.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -301,7 +343,10 @@
 					Shared,
 				);
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = iosApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = RandomPic;
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "RandomPic uses Bluetooth to find the phones of the other players in the room.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "RandomPic uses the local network to play with the phones in the room and to send them the photos of the game.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -382,6 +427,30 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		A47902929FE9A72F3EF7468D /* XCRemoteSwiftPackageReference "nearby" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/nearby";
+			requirement = {
+				kind = revision;
+				revision = ab274aefceba1e9b35253ad9edeeb07ec46e9554;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		97E9F2F001A4B5AC7CD4304F /* NearbyConnections */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A47902929FE9A72F3EF7468D /* XCRemoteSwiftPackageReference "nearby" */;
+			productName = NearbyConnections;
+		};
+		C182C8803AF8EF2C749A7768 /* NearbyConnections */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A47902929FE9A72F3EF7468D /* XCRemoteSwiftPackageReference "nearby" */;
+			productName = NearbyConnections;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 16D3215FBC5D52FA575E8F67 /* Project object */;
 }
