@@ -35,7 +35,14 @@ une interface native.
 
 - Les tests de la logique et les simulations de parties tournent sur la JVM, donc dans le conteneur
   d'un agent et en CI Linux, sans émulateur.
-- L'outillage KMP côté iOS (framework `shared`, intégration Xcode) est à mettre en place en M2.
+- Côté iOS (issue #40) : cibles `iosArm64` (iPhone) et `iosSimulatorArm64` (simulateur sur Mac
+  Apple Silicon), qui produisent un framework statique `Shared` à intégrer dans Xcode. Pas de cible
+  `iosX64` : le Mac du porteur du projet et les runners macOS de GitHub sont en Apple Silicon.
+  Les tâches iOS ne tournent que sur macOS ; sous Linux, Gradle les saute avec un avertissement.
+- Avec une cible non JVM, `compileCommonMainKotlinMetadata` compile `commonMain` sans la
+  bibliothèque Java : une API JVM y échoue désormais à la compilation, même sous Linux.
+- Les tests de `commonTest` tournent aussi sur le simulateur iOS. Ils lisent `protocol/vectors/`
+  par des appels POSIX (`nativeTest`), avec le chemin du repo passé par Gradle.
 - Un changement de protocole se fait en une seule PR, dans un seul repo.
 
 ## Options écartées

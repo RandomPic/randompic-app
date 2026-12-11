@@ -44,6 +44,9 @@ Prérequis : JDK 21 ou plus récent (Robolectric l'exige pour le SDK 36 des capt
 |---|---|
 | Tests de `shared/` sur la JVM | `./gradlew :shared:jvmTest` |
 | Tests de `shared/` pour la cible Android (sur la JVM) | `./gradlew :shared:testAndroidHostTest` |
+| Vérifier sous Linux que `commonMain` n'utilise aucune API JVM | `./gradlew :shared:compileCommonMainKotlinMetadata` |
+| Tests de `shared/` sur le simulateur iOS (macOS seulement) | `./gradlew :shared:iosSimulatorArm64Test` |
+| Framework iOS pour Xcode (macOS seulement) | `./gradlew :shared:linkDebugFrameworkIosSimulatorArm64` |
 | Tests unitaires Android | `./gradlew :androidApp:testDebugUnitTest` |
 | Enregistrer les captures d'écran de référence | `./gradlew :androidApp:testDebugUnitTest -PrecordScreenshots` |
 | Lint Android | `./gradlew :androidApp:lintDebug` |

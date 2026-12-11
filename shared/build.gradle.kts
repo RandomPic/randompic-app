@@ -1,9 +1,9 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 
 // Shared Kotlin Multiplatform module (decision D3): game model, engine, modes,
 // network protocol, session controllers and diagnostics. No platform API here:
 // platform services are declared as interfaces and implemented by each app.
-// iOS targets are added in M2.
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
@@ -32,6 +32,15 @@ kotlin {
         }
     }
 
+    // iOS (issue #40): iPhones, and the simulator on Apple Silicon Macs. Kotlin/Native builds
+    // Apple targets only on macOS; on Linux, Gradle skips their tasks with a warning.
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "Shared"
+            isStatic = true
+        }
+    }
+
     sourceSets {
         commonMain.dependencies {
             implementation(libs.kotlinx.coroutines.core)
@@ -46,12 +55,21 @@ kotlin {
 
 // The tests read files outside this module: the protocol vectors (issue #12) and the test
 // photo corpus (issue #77). Declare them as inputs, so that a change there runs the tests
-// again instead of reusing an up-to-date or cached result.
-tasks.withType<Test>().configureEach {
+// again instead of reusing an up-to-date or cached result. AbstractTestTask covers the JVM,
+// Android host and iOS test tasks.
+tasks.withType<AbstractTestTask>().configureEach {
     inputs.dir(rootProject.layout.projectDirectory.dir("protocol/vectors"))
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("protocolVectors")
     inputs.files(rootProject.layout.projectDirectory.files("testdata").asFileTree)
         .withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("testData")
+}
+
+// The iOS tests find protocol/vectors through this variable (ProtocolVectorFiles.native.kt).
+// `simctl spawn` passes a variable to the simulator only with the SIMCTL_CHILD_ prefix.
+tasks.withType<KotlinNativeTest>().configureEach {
+    val repositoryRoot = rootProject.layout.projectDirectory.asFile.absolutePath
+    environment("RANDOMPIC_REPO_ROOT", repositoryRoot)
+    environment("SIMCTL_CHILD_RANDOMPIC_REPO_ROOT", repositoryRoot)
 }

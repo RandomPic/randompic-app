@@ -16,7 +16,7 @@ décision D3).
 
 | Dossier | Contenu |
 |---|---|
-| `shared/` | Module Kotlin Multiplatform : modèle, moteur de jeu, modes, protocole réseau, contrôleurs de session, diagnostics, faux transport. Cibles JVM et Android (iOS en M2). |
+| `shared/` | Module Kotlin Multiplatform : modèle, moteur de jeu, modes, protocole réseau, contrôleurs de session, diagnostics, faux transport. Cibles JVM, Android et iOS (framework `Shared`). |
 | `androidApp/` | Application Android (Kotlin, Jetpack Compose), `applicationId` `com.randompic`. |
 | `iosApp/` | Application iOS (Swift, SwiftUI), à partir de M2. |
 | `protocol/vectors/` | Vecteurs de test du protocole, partagés par les deux applis. |
