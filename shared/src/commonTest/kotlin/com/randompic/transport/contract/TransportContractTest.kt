@@ -344,7 +344,12 @@ abstract class TransportContractTest {
     // --- Fixture -------------------------------------------------------------------------------
 
     private fun contract(body: suspend Fixture.() -> Unit): TestResult = runTest {
-        Fixture(this, newRoom(this)).body()
+        val room = newRoom(this)
+        try {
+            Fixture(this, room).body()
+        } finally {
+            room.close()
+        }
     }
 
     private val hello = NetMessage.Hello("p1", "Bob", isHost = false)
