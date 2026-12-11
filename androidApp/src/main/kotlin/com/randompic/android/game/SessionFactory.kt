@@ -1,7 +1,7 @@
 package com.randompic.android.game
 
 import android.content.Context
-import com.randompic.android.transport.NearbySessionTransport
+import com.randompic.transport.nearby.NearbySessionTransport
 import com.randompic.android.transport.nearbySessionTransport
 import com.randompic.android.transport.receivedMediaAssembler
 import com.randompic.session.ClientSession

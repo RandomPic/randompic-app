@@ -1,14 +1,13 @@
-package com.randompic.android.transport
-
-import java.io.InputStream
+package com.randompic.transport.nearby
 
 /**
  * The slice of Nearby Connections that [NearbySessionTransport] uses, in plain Kotlin types.
  *
- * Play services classes (`ConnectionsClient`, `Payload`, `PayloadTransferUpdate`) cannot be built
- * in a JVM unit test, and the radio cannot be used on an emulator. Behind this interface the whole
- * transport logic runs on the JVM against a simulated radio; only [GmsNearbyClient], a thin
- * one-to-one adapter, needs a device.
+ * Nearby's classes (Play services' `ConnectionsClient` and `Payload` on Android, the
+ * `ConnectionManager` of the Swift SDK on iOS) cannot be built in a unit test, and the radio
+ * cannot be used on an emulator or a simulator. Behind this interface the whole transport logic
+ * is shared by both apps and runs in tests against a simulated radio; only each app's adapter, a
+ * thin one-to-one translation, needs a device (`GmsNearbyClient` on Android).
  *
  * Every call returns at once. A call Nearby refuses reports through its `onFailure`, with a
  * detail that names the Nearby status code (for example `MISSING_PERMISSION_BLUETOOTH (8032)`).
@@ -50,10 +49,12 @@ sealed interface ConnectionOutcome {
 
 enum class TransferStatus { IN_PROGRESS, SUCCESS, FAILURE, CANCELED }
 
-/** A photo being received. Its bytes are only complete once its transfer reports [TransferStatus.SUCCESS]. */
+/**
+ * A photo being received. Its bytes are only complete once its transfer reports
+ * [TransferStatus.SUCCESS]; the app's [ReceivedMediaFiles] then copies them, since it is the one
+ * that knows how its own client gives them.
+ */
 interface IncomingFile {
-    /** Opens the received bytes, or returns null when no platform accessor works. */
-    fun openStream(): InputStream?
     fun close()
 }
 
@@ -63,7 +64,7 @@ interface OutgoingFile {
     fun close()
 }
 
-/** Nearby's callbacks. Nearby calls them on the main thread. */
+/** Nearby's callbacks. Nearby calls them on its own thread (the main thread on Android). */
 interface NearbyListener {
     fun onEndpointFound(endpointId: String, endpointName: String)
     fun onEndpointLost(endpointId: String)

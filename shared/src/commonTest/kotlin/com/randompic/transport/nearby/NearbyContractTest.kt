@@ -1,24 +1,17 @@
-package com.randompic.android.transport
+package com.randompic.transport.nearby
 
 import com.randompic.transport.contract.ContractPhone
 import com.randompic.transport.contract.TransportContractRoom
 import com.randompic.transport.contract.TransportContractTest
-import java.io.File
-import java.nio.file.Files
 import kotlinx.coroutines.test.TestScope
 
-/**
- * The contract of ADR 0003 against [NearbySessionTransport] over [FakeNearbyRadio], on the JVM.
- * The suite's sources come from `shared/src/commonTest/.../transport/contract/` (see
- * `androidApp/build.gradle.kts`).
- */
+/** The contract of ADR 0003 against [NearbySessionTransport] over [FakeNearbyRadio]. */
 class NearbyContractTest : TransportContractTest() {
 
     override fun newRoom(scope: TestScope): TransportContractRoom = NearbyRoom(scope)
 
     private class NearbyRoom(private val scope: TestScope) : TransportContractRoom {
         private val radio = FakeNearbyRadio()
-        private val root: File = Files.createTempDirectory("nearby-contract").toFile().apply { deleteOnExit() }
 
         override fun newPhone(name: String): ContractPhone = NearbyPhone(name)
 
@@ -30,11 +23,12 @@ class NearbyContractTest : TransportContractTest() {
 
         private inner class NearbyPhone(val name: String) : ContractPhone {
             lateinit var client: FakeNearbyClient
+            private val files = InMemoryMediaFiles("received-$name")
             private var photos = 0
 
             override val transport = NearbySessionTransport(
-                newClient = { listener -> radio.newClient(name)(listener).also { client = it } },
-                assembler = MediaPayloadAssembler(File(root, name)) { it.toURI().toString() },
+                newClient = { listener -> radio.newClient(name)(listener).also { client = it; it.readReceived = files::bytesAt } },
+                assembler = MediaPayloadAssembler(files),
                 scope = scope
             )
 
@@ -43,8 +37,7 @@ class NearbyContractTest : TransportContractTest() {
 
             override fun missingPhotoUri() = "content://media/photo/missing"
 
-            override fun readReceived(localUri: String): ByteArray? =
-                File(java.net.URI(localUri)).takeIf { it.isFile }?.readBytes()
+            override fun readReceived(localUri: String): ByteArray? = files.bytesAt(localUri)
         }
     }
 }

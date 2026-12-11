@@ -1,9 +1,4 @@
-package com.randompic.android.transport
-
-import java.io.ByteArrayInputStream
-import java.io.File
-import java.io.InputStream
-import java.net.URI
+package com.randompic.transport.nearby
 
 /**
  * Nearby Connections simulated in memory, after its documented behavior: discovery by service id
@@ -178,8 +173,11 @@ class FakeNearbyClient internal constructor(
     internal val connected = mutableSetOf<String>()
     internal val heldBytes = mutableListOf<() -> Unit>()
 
-    /** Readable photos of this phone: uri -> bytes. `file://` URIs of real files are read too. */
+    /** Readable photos of this phone: uri -> bytes. */
     val photos = mutableMapOf<String, ByteArray>()
+
+    /** Reads a photo this phone received, so that it can send it on (the host relays photos). */
+    var readReceived: (String) -> ByteArray? = { null }
 
     override fun startAdvertising(name: String, serviceId: String, strategy: NearbyStrategy, onFailure: (String) -> Unit) {
         if (advertisingName != null) return onFailure("STATUS_ALREADY_ADVERTISING (8001)")
@@ -223,7 +221,7 @@ class FakeNearbyClient internal constructor(
     }
 
     override fun openFile(uri: String): OutgoingFile? {
-        val bytes = photos[uri] ?: runCatching { File(URI(uri)).readBytes() }.getOrNull() ?: return null
+        val bytes = photos[uri] ?: readReceived(uri) ?: return null
         return FakeOutgoingFile(radio.newPayloadId(), bytes)
     }
 
@@ -262,11 +260,13 @@ class FakeOutgoingFile(override val payloadId: Long, val bytes: ByteArray) : Out
     }
 }
 
-class FakeIncomingFile(private val bytes: ByteArray?) : IncomingFile {
+/**
+ * A received file as [InMemoryMediaFiles] copies it. Null [bytes] is a file no accessor can read;
+ * [cutAfter] is a link that drops after that many bytes, mid-copy.
+ */
+class FakeIncomingFile(val bytes: ByteArray?, val cutAfter: Int? = null) : IncomingFile {
     var closed = false
         private set
-
-    override fun openStream(): InputStream? = bytes?.let(::ByteArrayInputStream)
 
     override fun close() {
         closed = true

@@ -1,4 +1,4 @@
-package com.randompic.android.transport
+package com.randompic.transport.nearby
 
 import com.randompic.diagnostics.DiagnosticEvent
 import com.randompic.diagnostics.DiagnosticLog
@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.concurrent.ConcurrentHashMap
+import kotlin.concurrent.Volatile
 
 /**
  * One service id for the whole app. Advertiser and discoverer must pass byte-identical values or
@@ -51,9 +51,11 @@ val DEFAULT_NEARBY_STRATEGY = NearbyStrategy.P2P_STAR
  * [IncomingMediaFilter] refuses as soon as the header arrives, and one larger than [MAX_MEDIA_BYTES] as soon
  * as Nearby gives its size; it asks the filter again once the file is bound (issue #22).
  *
- * All Nearby access goes through [NearbyClient], so this class runs on the JVM against a simulated
- * radio. [scope] runs the copy of received files and their deletion, off the main thread.
- * Thread-safe: Nearby calls back on the main thread, the controller calls from its own.
+ * Shared by both apps (issue #43): Android gives it a Play services client, iOS one over the
+ * Nearby Connections Swift SDK. All Nearby access goes through [NearbyClient], so this class runs
+ * in tests against a simulated radio. [scope] runs the copy of received files and their deletion,
+ * off Nearby's thread. Thread-safe: Nearby calls back on its own thread, the controller calls
+ * from another; one reentrant lock guards the bookkeeping.
  */
 class NearbySessionTransport(
     newClient: (NearbyListener) -> NearbyClient,
@@ -72,25 +74,28 @@ class NearbySessionTransport(
     private val connected = MutableStateFlow<List<String>>(emptyList())
     override val connectedEndpoints: StateFlow<List<String>> = connected.asStateFlow()
 
+    /** Guards every collection below, so that each callback sees and leaves them consistent. */
+    private val lock = newReentrantLock()
+
     /** Endpoints between onConnectionInitiated and their result. */
-    private val handshakes = ConcurrentHashMap.newKeySet<String>()
+    private val handshakes = HashSet<String>()
 
     /** payloadId -> incoming file, until its transfer ends. */
-    private val incomingFiles = ConcurrentHashMap<Long, Incoming>()
+    private val incomingFiles = HashMap<Long, Incoming>()
 
     /** payloadId -> photo being sent, until every recipient's transfer ends. */
-    private val outgoingFiles = ConcurrentHashMap<Long, OutgoingSend>()
+    private val outgoingFiles = HashMap<Long, OutgoingSend>()
 
     /** (endpointId, payloadId) -> diagnostics of a file transfer in progress. */
-    private val transfers = ConcurrentHashMap<Pair<String, Long>, Transfer>()
+    private val transfers = HashMap<Pair<String, Long>, Transfer>()
 
-    private val peerIndices = ConcurrentHashMap<String, Int>()
+    private val peerIndices = HashMap<String, Int>()
 
     @Volatile
     private var mediaFilter: IncomingMediaFilter = IncomingMediaFilter.AcceptAll
 
     /** Files refused from their header before Nearby announced them: cancelled when they start. */
-    private val refusedPayloads = ConcurrentHashMap.newKeySet<Long>()
+    private val refusedPayloads = HashSet<Long>()
 
     private class Incoming(val endpointId: String, val file: IncomingFile)
 
@@ -129,24 +134,24 @@ class NearbySessionTransport(
         client.sendBytes(targets, ProtocolCodec.encode(message), onFailure(TransportOperation.BROADCAST))
     }
 
-    override fun sendMedia(endpointIds: List<String>, mediaId: String, uri: String) {
-        if (endpointIds.isEmpty()) return
+    override fun sendMedia(endpointIds: List<String>, mediaId: String, uri: String): Unit = lock.withLock {
+        if (endpointIds.isEmpty()) return@withLock
         // The photo may have left the gallery since it was imported: report it, do not throw.
         val file = runCatching { client.openFile(uri) }.getOrNull()
-            ?: return fail(TransportOperation.SEND_MEDIA, "cannot read the photo", mediaId = mediaId)
-        outgoingFiles[file.payloadId] = OutgoingSend(mediaId, file, ConcurrentHashMap.newKeySet<String>().apply { addAll(endpointIds) })
+            ?: return@withLock fail(TransportOperation.SEND_MEDIA, "cannot read the photo", mediaId = mediaId)
+        outgoingFiles[file.payloadId] = OutgoingSend(mediaId, file, endpointIds.toMutableSet())
         // The header goes first so the receiver can bind the file to the photo.
         val header = ProtocolCodec.encode(NetMessage.MediaHeader(mediaId, file.payloadId))
         client.sendBytes(endpointIds, header) { detail ->
             fail(TransportOperation.SEND_MEDIA, detail, mediaId = mediaId)
         }
         client.sendFile(endpointIds, file) { detail ->
-            outgoingFiles.remove(file.payloadId)?.file?.close()
+            lock.withLock { outgoingFiles.remove(file.payloadId) }?.file?.close()
             fail(TransportOperation.SEND_MEDIA, detail, mediaId = mediaId)
         }
     }
 
-    override fun disconnect() {
+    override fun disconnect(): Unit = lock.withLock {
         // Cleared first: the callbacks Nearby may still deliver for these endpoints are then ignored.
         handshakes.clear()
         connected.value = emptyList()
@@ -182,15 +187,15 @@ class NearbySessionTransport(
 
         override fun onEndpointLost(endpointId: String) = emit(TransportEvent.EndpointLost(endpointId))
 
-        override fun onConnectionInitiated(endpointId: String, endpointName: String, authenticationDigits: String) {
+        override fun onConnectionInitiated(endpointId: String, endpointName: String, authenticationDigits: String): Unit = lock.withLock {
             handshakes += endpointId
             // Deliberately not accepted here: the users compare the digits on both screens first.
             emit(TransportEvent.ConnectionRequested(PendingConnection(endpointId, endpointName, authenticationDigits)))
         }
 
-        override fun onConnectionResult(endpointId: String, outcome: ConnectionOutcome) {
+        override fun onConnectionResult(endpointId: String, outcome: ConnectionOutcome): Unit = lock.withLock {
             // A result for a handshake dropped by disconnect() is stale.
-            if (!handshakes.remove(endpointId)) return
+            if (!handshakes.remove(endpointId)) return@withLock
             when (outcome) {
                 ConnectionOutcome.Accepted -> {
                     connected.update { if (endpointId in it) it else it + endpointId }
@@ -208,7 +213,7 @@ class NearbySessionTransport(
             }
         }
 
-        override fun onDisconnected(endpointId: String) {
+        override fun onDisconnected(endpointId: String): Unit = lock.withLock {
             when {
                 removeConnected(endpointId) -> {
                     failTransfersWith(endpointId)
@@ -221,11 +226,11 @@ class NearbySessionTransport(
             }
         }
 
-        override fun onBytesReceived(endpointId: String, bytes: ByteArray) {
+        override fun onBytesReceived(endpointId: String, bytes: ByteArray): Unit = lock.withLock {
             val message = ProtocolCodec.decode(bytes)
             if (message == null) {
                 log("Dropped an undecodable or other-version message from $endpointId")
-                return
+                return@withLock
             }
             when (message) {
                 is NetMessage.MediaHeader -> onMediaHeader(endpointId, message)
@@ -239,21 +244,21 @@ class NearbySessionTransport(
             }
         }
 
-        override fun onFileReceived(endpointId: String, payloadId: Long, file: IncomingFile) {
+        override fun onFileReceived(endpointId: String, payloadId: Long, file: IncomingFile): Unit = lock.withLock {
             if (refusedPayloads.remove(payloadId)) {
                 file.close()
                 client.cancelPayload(payloadId)
-                return
+                return@withLock
             }
             incomingFiles[payloadId] = Incoming(endpointId, file)
         }
 
-        override fun onTransferUpdate(endpointId: String, payloadId: Long, status: TransferStatus, totalBytes: Long) {
+        override fun onTransferUpdate(endpointId: String, payloadId: Long, status: TransferStatus, totalBytes: Long): Unit = lock.withLock {
             val incoming = incomingFiles.containsKey(payloadId)
             val outgoing = outgoingFiles[payloadId]
-            if (!incoming && outgoing == null) return // a message's bytes, or a transfer dropped by disconnect()
+            if (!incoming && outgoing == null) return@withLock // a message's bytes, or a transfer dropped by disconnect()
             if (incoming && totalBytes > MAX_MEDIA_BYTES) {
-                return refuse(endpointId, payloadId, assembler.pendingMediaId(payloadId), "file too large: $totalBytes bytes")
+                return@withLock refuse(endpointId, payloadId, assembler.pendingMediaId(payloadId), "file too large: $totalBytes bytes")
             }
 
             val key = endpointId to payloadId
@@ -265,19 +270,19 @@ class NearbySessionTransport(
                     }
                 }
             }
-            if (status == TransferStatus.IN_PROGRESS) return
+            if (status == TransferStatus.IN_PROGRESS) return@withLock
             transfers.remove(key)
             val succeeded = status == TransferStatus.SUCCESS
             recordTransferEnd(transfer, status)
 
             if (outgoing != null) {
                 // Already failed when the peer left, if it did.
-                if (!outgoing.remaining.remove(endpointId)) return
+                if (!outgoing.remaining.remove(endpointId)) return@withLock
                 if (outgoing.remaining.isEmpty()) outgoingFiles.remove(payloadId)?.file?.close()
                 if (!succeeded) fail(TransportOperation.SEND_MEDIA, "transfer $status", endpointId, outgoing.mediaId)
-                return
+                return@withLock
             }
-            val file = incomingFiles.remove(payloadId)?.file ?: return
+            val file = incomingFiles.remove(payloadId)?.file ?: return@withLock
             if (succeeded) {
                 scope.launch { completeIncomingFile(endpointId, payloadId, file) }
             } else {
@@ -291,7 +296,7 @@ class NearbySessionTransport(
 
     private fun completeIncomingFile(endpointId: String, payloadId: Long, file: IncomingFile) {
         try {
-            when (val result = assembler.onFileComplete(payloadId) { file.openStream() }) {
+            when (val result = assembler.onFileComplete(payloadId, file)) {
                 is Assembled.Bound -> deliver(endpointId, result.mediaId, result.localUri)
                 is Assembled.Orphan -> Unit // claimed when its header arrives
                 is Assembled.Failed -> {
@@ -307,16 +312,16 @@ class NearbySessionTransport(
 
     // --- Incoming photos (issue #22) ------------------------------------------------------------
 
-    private fun onMediaHeader(endpointId: String, header: NetMessage.MediaHeader) {
+    private fun onMediaHeader(endpointId: String, header: NetMessage.MediaHeader): Unit = lock.withLock {
         if (!mediaFilter.accepts(endpointId, header.mediaId)) {
-            return refuse(endpointId, header.payloadId, header.mediaId, "file not expected")
+            return@withLock refuse(endpointId, header.payloadId, header.mediaId, "file not expected")
         }
         // The file may already be here: the header claims it.
         assembler.onHeader(header.mediaId, header.payloadId)?.let { uri -> deliver(endpointId, header.mediaId, uri) }
     }
 
     /** Cancels an unwanted file wherever it is: not started yet, in flight, or parked unclaimed. */
-    private fun refuse(endpointId: String, payloadId: Long, mediaId: String?, reason: String) {
+    private fun refuse(endpointId: String, payloadId: Long, mediaId: String?, reason: String): Unit = lock.withLock {
         val incoming = incomingFiles.remove(payloadId)
         if (incoming == null) {
             refusedPayloads += payloadId
@@ -346,7 +351,7 @@ class NearbySessionTransport(
      * for a file in flight when its endpoint disconnects, so the controller would otherwise wait
      * for a photo that will never come (contract of ADR 0003, issue #74).
      */
-    private fun failTransfersWith(endpointId: String) {
+    private fun failTransfersWith(endpointId: String): Unit = lock.withLock {
         transfers.keys.removeAll { it.first == endpointId }
         incomingFiles.filterValues { it.endpointId == endpointId }.keys.forEach { payloadId ->
             val incoming = incomingFiles.remove(payloadId) ?: return@forEach
@@ -378,7 +383,7 @@ class NearbySessionTransport(
         diagnostics.record { at -> DiagnosticEvent.PeerDisconnected(at, peerIndexOf(endpointId), reason) }
 
     /** A stable small number per peer for diagnostics, which never hold endpoint ids. */
-    private fun peerIndexOf(endpointId: String): Int = peerIndices.computeIfAbsent(endpointId) { peerIndices.size }
+    private fun peerIndexOf(endpointId: String): Int = lock.withLock { peerIndices.getOrPut(endpointId) { peerIndices.size } }
 
     private fun removeConnected(endpointId: String): Boolean {
         while (true) {
