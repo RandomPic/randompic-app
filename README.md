@@ -18,7 +18,7 @@ décision D3).
 |---|---|
 | `shared/` | Module Kotlin Multiplatform : modèle, moteur de jeu, modes, protocole réseau, contrôleurs de session, diagnostics, faux transport. Cibles JVM, Android et iOS (framework `Shared`). |
 | `androidApp/` | Application Android (Kotlin, Jetpack Compose), `applicationId` `com.randompic`. |
-| `iosApp/` | Application iOS (Swift, SwiftUI), à partir de M2. |
+| `iosApp/` | Application iOS (Swift, SwiftUI), projet Xcode `iosApp.xcodeproj` ([ADR 0011](docs/adr/0011-projet-xcode-ios.md)). |
 | `protocol/vectors/` | Vecteurs de test du protocole, partagés par les deux applis. |
 | `tools/report-worker/` | Worker des bug reports (décision D4). |
 | `docs/adr/` | Décisions d'architecture. |
