@@ -1,0 +1,83 @@
+# iOS CI for RandomPic (issue #41).
+#
+# Budget: a macOS minute counts about 10 Linux minutes against the 2,000 monthly minutes of a
+# private repository. This workflow therefore runs only on the pull requests that change what
+# iOS builds: the common and Apple source sets of shared/, the protocol vectors and game
+# transcripts the tests replay, iosApp/, the build files, or this workflow and its script. A change to the JVM or
+# Android side of shared/ (jvmTest, androidMain, androidHostTest) does not start it.
+#
+# It runs scripts/test-ios.sh, which a Mac runs the same way. The Kotlin/Native toolchain
+# (~/.konan, several hundred MB) is cached per Kotlin version, so only the first run downloads it.
+#
+# The merge workflow listens to this workflow (workflow_run): keep its name in sync there.
+
+name: iOS CI
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'shared/src/commonMain/**'
+      - 'shared/src/commonTest/**'
+      - 'shared/src/native*/**'
+      - 'shared/src/apple*/**'
+      - 'shared/src/ios*/**'
+      - 'shared/build.gradle.kts'
+      - 'protocol/**'
+      - 'iosApp/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'scripts/test-ios.sh'
+      - '.github/workflows/ci-ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  ios:
+    name: ios
+    # Apple Silicon, like the project owner's Mac: the simulator tests run arm64 natively.
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Cache the Kotlin/Native toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: iOS tests and framework
+        run: scripts/test-ios.sh
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-test-reports
+          path: '**/build/reports/tests/**'
+          if-no-files-found: ignore
+          retention-days: 7
