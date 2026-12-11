@@ -35,13 +35,15 @@ actual fun readProtocolVectorFiles(directory: String): Map<String, String> {
 
 private fun candidateRoots(): Sequence<String> = sequence {
     getenv(REPO_ROOT_VARIABLE)?.toKString()?.takeIf { it.isNotEmpty() }?.let { yield(it) }
-    var current: String? = workingDirectory()
-    while (current != null) {
+    var current = workingDirectory() ?: return@sequence
+    while (current.isNotEmpty()) {
         yield(current)
-        current = current.substringBeforeLast('/', missingDelimiterValue = "")
-            .takeIf { it.isNotEmpty() && it != current }
+        current = parentOf(current)
     }
 }
+
+/** `/a/b` gives `/a`, and `/a` gives an empty string: the walk stops below the root. */
+private fun parentOf(path: String): String = path.substringBeforeLast('/', missingDelimiterValue = "")
 
 private fun workingDirectory(): String? = memScoped {
     val buffer = allocArray<ByteVar>(PATH_BUFFER_SIZE)
@@ -72,7 +74,7 @@ private fun readText(path: String): String {
         val bytes = mutableListOf<ByteArray>()
         val chunk = ByteArray(CHUNK_SIZE)
         while (true) {
-            val read = chunk.usePinned { fread(it.addressOf(0), 1u, CHUNK_SIZE.convert(), file) }
+            val read = chunk.usePinned { fread(it.addressOf(0), 1.convert(), CHUNK_SIZE.convert(), file) }
             if (read.toInt() == 0) break
             bytes += chunk.copyOf(read.toInt())
         }
