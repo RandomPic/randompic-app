@@ -87,3 +87,6 @@ private fun readText(path: String): String {
 private const val REPO_ROOT_VARIABLE = "RANDOMPIC_REPO_ROOT"
 private const val PATH_BUFFER_SIZE = 4096
 private const val CHUNK_SIZE = 8192
+
+/** iOS tests do not write files: the JVM tests write the same transcript. */
+actual fun saveActualTranscript(name: String, text: String): String? = null
