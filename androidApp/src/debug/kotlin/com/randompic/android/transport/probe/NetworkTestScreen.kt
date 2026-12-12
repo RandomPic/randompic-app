@@ -79,7 +79,7 @@ fun NetworkTestScreen(
                     Button(onClick = onJoin, enabled = name.isNotBlank(), modifier = Modifier.testTag("probe_join")) { Text("Join") }
                 }
             } else {
-                Text(if (state.role == NetworkProbe.Role.HOST) "Hosting: waiting for a guest" else "Joining")
+                Text(statusLine(state))
                 OutlinedButton(onClick = onStop, modifier = Modifier.testTag("probe_stop")) { Text("Stop") }
             }
 
@@ -123,5 +123,15 @@ fun NetworkTestScreen(
                 }
             }
         }
+    }
+}
+
+/** What the phone is doing: hosting or joining, and whether a peer is connected yet. */
+internal fun statusLine(state: NetworkProbe.State): String {
+    val role = if (state.role == NetworkProbe.Role.HOST) "Hosting" else "Joining"
+    return when {
+        state.peer != null -> "$role: connected"
+        state.role == NetworkProbe.Role.HOST -> "$role: waiting for a guest"
+        else -> "$role: looking for hosts"
     }
 }

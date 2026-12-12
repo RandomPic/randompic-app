@@ -157,7 +157,7 @@ struct NetworkTestView: View {
                     }
                     .disabled(model.name.isEmpty)
                 } else {
-                    Text(state.role == NetworkProbeRole.host ? "Hosting: waiting for a guest" : "Joining")
+                    Text(statusLine(state))
                     Button("Stop", role: .destructive) { model.stop() }
                 }
             }
@@ -204,5 +204,12 @@ struct NetworkTestView: View {
         .navigationTitle("Network test")
         .onDisappear { model.release() }
     }
+}
+
+/// What the phone is doing: hosting or joining, and whether a peer is connected yet.
+func statusLine(_ state: NetworkProbeState) -> String {
+    let role = state.role == NetworkProbeRole.host ? "Hosting" : "Joining"
+    if state.peer != nil { return "\(role): connected" }
+    return state.role == NetworkProbeRole.host ? "\(role): waiting for a guest" : "\(role): looking for hosts"
 }
 #endif
