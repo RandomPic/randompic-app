@@ -47,6 +47,7 @@ final class LanTransportTests: XCTestCase {
         let sealed = crypto.seal(key: key, nonce: nonce, plaintext_: Data("photo".utf8))
 
         XCTAssertEqual(crypto.unseal(key: key, nonce: nonce, sealed: sealed), Data("photo".utf8))
+        XCTAssertEqual(sealed.startIndex, 0)
         var changed = sealed
         changed[0] ^= 1
         XCTAssertNil(crypto.unseal(key: key, nonce: nonce, sealed: changed))
