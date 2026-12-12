@@ -23,14 +23,16 @@ trap cleanup EXIT
 adb uninstall "$package" > /dev/null 2>&1 || true
 adb install "$apk"
 # Only what this run logs counts. Clearing the logs fails on some images (API 26: "failed to clear
-# the 'main' log"), so the logs are read from the device's time at start instead.
+# the 'main' log"), so the logs are read from the device's time at start instead. adb quotes each
+# argument of `adb logcat` for the device's shell itself: quotes added here would reach logcat
+# ("-t ''12-11 20:54:23.000'' not in time format", CI run 48870856336).
 since=$(adb shell date +"'%m-%d %H:%M:%S.000'" | tr -d '\r')
 [ -n "$since" ] || { echo "Could not read the device's time" >&2; exit 1; }
 adb shell am start -W -n "$package/$activity"
 sleep "$wait_seconds"
 
 status=0
-crash_log=$(adb logcat -b crash -d -t "'$since'")
+crash_log=$(adb logcat -b crash -d -t "$since")
 crashes=$(printf '%s\n' "$crash_log" | grep -v -e '^--------- beginning of' -e '^$' || true)
 if [ -n "$crashes" ]; then
   echo "The minified build crashed:"
@@ -48,7 +50,7 @@ if ! printf '%s\n' "$resumed" | grep -q "$package/"; then
 fi
 if [ "$status" -ne 0 ]; then
   echo "Errors logged during the run:"
-  adb logcat -d -t "'$since'" '*:E' | tail -200
+  adb logcat -d -t "$since" '*:E' | tail -200
   exit 1
 fi
 echo "The minified build started and stayed up for ${wait_seconds} s."
