@@ -12,7 +12,7 @@ struct RevealView: View {
         ScreenBackground {
             VStack(spacing: 0) {
                 Text("It was…").font(.title2).foregroundStyle(Palette.textSecondary).padding(.vertical, 16)
-                Text("\(ownerName)’s photo!").font(.system(size: 40, weight: .bold)).multilineTextAlignment(.center)
+                Text("\(ownerName)’s photo!").bigTitle(size: 40).multilineTextAlignment(.center)
                 Spacer().frame(height: 32)
                 RoundPhotoView(uri: photoURI, label: "Revealed photo")
                 Spacer().frame(height: 48)
@@ -49,7 +49,7 @@ struct ScoreView: View {
     var body: some View {
         ScreenBackground {
             VStack(spacing: 0) {
-                Text("Final Scores").font(.system(size: 40, weight: .bold)).padding(.top, 32).padding(.bottom, 48)
+                Text("Final Scores").bigTitle(size: 40).padding(.top, 32).padding(.bottom, 48)
                 Scrolling {
                     VStack(spacing: 12) {
                         ForEach(Array(ranked.enumerated()), id: \.element.id) { index, player in
@@ -83,7 +83,7 @@ struct ConnectionConfirmView: View {
             Color.black.opacity(0.6).ignoresSafeArea()
             VStack(spacing: 16) {
                 Text("Connect to \(phoneName)?").font(.title3.bold())
-                Text(code).font(.system(size: 40, weight: .bold)).kerning(8).foregroundStyle(Palette.secondary)
+                Text(code).kerning(8).bigTitle(size: 40).foregroundStyle(Palette.secondary)
                     .accessibilityIdentifier("connection_code")
                 Text("Check that this code matches the one shown on the other phone. Only accept if it does — the connection will share your selected photos.")
                     .font(.subheadline).foregroundStyle(Palette.textSecondary).multilineTextAlignment(.center)

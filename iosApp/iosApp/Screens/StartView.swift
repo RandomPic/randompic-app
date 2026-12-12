@@ -47,7 +47,7 @@ struct StartView<Extra: View>: View {
         ScreenBackground {
             VStack(spacing: 0) {
                 Spacer()
-                Text("RandomPic").font(.system(size: 52, weight: .bold)).padding(.bottom, 8)
+                Text("RandomPic").bigTitle(size: 52).padding(.bottom, 8)
                 Text("Discover who took that photo!").font(.headline).foregroundStyle(Palette.textSecondary)
                     .padding(.bottom, 48)
                 if connecting {

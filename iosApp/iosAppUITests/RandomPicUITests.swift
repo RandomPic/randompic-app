@@ -21,6 +21,18 @@ final class RandomPicUITests: XCTestCase {
         app.terminate()
     }
 
+    /// Without a Mac, the CI log is all there is to read: the first failure of a test prints the
+    /// simulator's screen there (in base64, like the screenshot tests) and the app's elements.
+    override func record(_ issue: XCTIssue) {
+        if !printedTheScreen {
+            printedTheScreen = true
+            printScreen()
+        }
+        super.record(issue)
+    }
+
+    private var printedTheScreen = false
+
     // MARK: - First launch (audit S9)
 
     func testNoGameBeforeThePlayerHasChosenAName() {
@@ -45,8 +57,7 @@ final class RandomPicUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["0 photos"].exists, "no photo before the import")
 
         app.buttons["import_photos"].tap()
-        let explanation = app.alerts["Bring your photos"]
-        XCTAssertTrue(explanation.waitForExistence(timeout: 10), "the app explains before the system asks")
+        let explanation = explanationAlert()
         XCTAssertTrue(explanation.buttons["Pick photos myself"].exists, "the picker stays one tap away")
         explanation.buttons["Allow access"].tap()
 
@@ -60,13 +71,13 @@ final class RandomPicUITests: XCTestCase {
         openLobby()
 
         app.buttons["import_photos"].tap()
-        let explanation = app.alerts["Bring your photos"]
-        XCTAssertTrue(explanation.waitForExistence(timeout: 10))
+        let explanation = explanationAlert()
         explanation.buttons["Allow access"].tap()
         systemButton(labelled: "Don").tap() // "Don't Allow", with a typographic apostrophe.
 
-        XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 20), "the system picker opens instead")
-        app.buttons["Cancel"].tap()
+        let close = pickerCloseButton()
+        XCTAssertTrue(close.waitForExistence(timeout: 20), "the system picker opens instead")
+        close.tap()
         XCTAssertTrue(app.staticTexts["0 photos"].waitForExistence(timeout: 10), "nothing imported without a choice")
     }
 
@@ -75,13 +86,13 @@ final class RandomPicUITests: XCTestCase {
         openLobby()
 
         app.buttons["import_photos"].tap()
-        let explanation = app.alerts["Bring your photos"]
-        XCTAssertTrue(explanation.waitForExistence(timeout: 10))
+        let explanation = explanationAlert()
         explanation.buttons["Pick photos myself"].tap()
 
-        XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 20), "the system picker opens")
+        let close = pickerCloseButton()
+        XCTAssertTrue(close.waitForExistence(timeout: 20), "the system picker opens")
         XCTAssertFalse(springboard.alerts.firstMatch.exists, "and the system never asked for the library")
-        app.buttons["Cancel"].tap()
+        close.tap()
     }
 
     // MARK: - Accessibility (issue #52)
@@ -90,18 +101,33 @@ final class RandomPicUITests: XCTestCase {
         guard #available(iOS 17.0, *) else {
             return XCTFail("the audit needs an iOS 17 simulator or newer")
         }
+        var issues: [String] = []
         app.launch()
         XCTAssertTrue(app.buttons["host_game"].waitForExistence(timeout: 60))
-        try app.performAccessibilityAudit()
+        try audit("start", into: &issues)
 
         enterName("Alex")
         app.buttons["simulated_game_3"].tap()
         XCTAssertTrue(app.buttons["import_photos"].waitForExistence(timeout: 30))
-        try app.performAccessibilityAudit()
+        try audit("lobby", into: &issues)
 
         app.buttons["photo_filters"].tap()
         XCTAssertTrue(app.buttons["filters_done"].waitForExistence(timeout: 10))
-        try app.performAccessibilityAudit()
+        try audit("filters", into: &issues)
+
+        XCTAssertTrue(issues.isEmpty, "accessibility issues:\n" + issues.joined(separator: "\n"))
+    }
+
+    /// Audits the screen on display and keeps its issues, so that one run lists those of every screen.
+    @available(iOS 17.0, *)
+    private func audit(_ screen: String, into issues: inout [String]) throws {
+        var found: [String] = []
+        try app.performAccessibilityAudit { issue in
+            let element = issue.element.map { "\($0.elementType.rawValue) \"\($0.label)\" \($0.identifier)" } ?? "no element"
+            found.append("\(screen): \(issue.compactDescription) (\(element)): \(issue.detailedDescription)")
+            return true // Kept here, and failed once all the screens are audited.
+        }
+        issues += found
     }
 
     // MARK: - Helpers
@@ -123,11 +149,39 @@ final class RandomPicUITests: XCTestCase {
         XCTAssertTrue(app.buttons["import_photos"].waitForExistence(timeout: 30), "the lobby")
     }
 
+    /// The app's own explanation, before the system's question (decision D1).
+    private func explanationAlert() -> XCUIElement {
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "the app explains before the system asks")
+        XCTAssertTrue(alert.staticTexts["Bring your photos"].exists)
+        return alert
+    }
+
+    /// The button that closes the system's photo picker without a photo.
+    private func pickerCloseButton() -> XCUIElement {
+        let names = ["Cancel", "Close"]
+        return app.buttons.matching(NSPredicate(format: "label IN %@ OR identifier IN %@", names, names)).firstMatch
+    }
+
     /// A button of the system's own question about the photos, which iOS draws outside the app.
     private func systemButton(labelled prefix: String) -> XCUIElement {
         let button = springboard.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", prefix)).firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 20), "the system asks: \(springboard.debugDescription)")
         return button
+    }
+
+    private func printScreen() {
+        let test = name.split(separator: " ").last.map { String($0.dropLast()) } ?? "test"
+        let encoded = XCUIScreen.main.screenshot().pngRepresentation.base64EncodedString()
+        print("BEGIN-IOS-SCREENSHOT ui_\(test)")
+        var start = encoded.startIndex
+        while start < encoded.endIndex {
+            let end = encoded.index(start, offsetBy: 4_000, limitedBy: encoded.endIndex) ?? encoded.endIndex
+            print(encoded[start..<end])
+            start = end
+        }
+        print("END-IOS-SCREENSHOT")
+        print("BEGIN-APP-ELEMENTS ui_\(test)\n\(app.debugDescription)\nEND-APP-ELEMENTS")
     }
 
     private func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
