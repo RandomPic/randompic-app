@@ -1,0 +1,166 @@
+# CodeQL analysis of RandomPic, in advanced setup (issue #159).
+#
+# GitHub's default setup cannot build the iOS app: its Swift autobuild runs `xcodebuild -target`,
+# which does not build the Swift packages of Google's Nearby SDK. This workflow replaces it for
+# every language, because GitHub refuses the uploads of an advanced workflow while the default
+# setup is enabled: disable the default setup (Settings > Code security > CodeQL analysis) when
+# merging it.
+#
+# - actions, javascript-typescript (the bug report relay), python (scripts): no build, on Linux.
+# - swift: on macOS, after the build scripts/test-ios.sh does (scheme iosApp, packages at the
+#   commits of Package.resolved; the app's build phase compiles the Shared framework with Gradle).
+#   A macOS job takes about 20 minutes: on pull requests and pushes it runs only when what iOS
+#   builds changes, with the paths of ci-ios.yml.
+#
+# The merge workflow listens to this workflow (workflow_run): keep its name in sync there.
+
+name: CodeQL
+
+on:
+  pull_request:
+    branches: [dev]
+  push:
+    branches: [dev]
+  schedule:
+    # Every Monday at 04:41 UTC: everything, Swift included.
+    - cron: '41 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  changes:
+    name: Detect iOS changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      swift: ${{ steps.filter.outputs.swift }}
+    steps:
+      - name: Classify changed files
+        id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
+              --jq '.[].filename' > files.txt
+          elif [ "$EVENT" = "push" ] && [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$AFTER?per_page=100" \
+              --jq '.files[].filename' > files.txt
+          else
+            echo "Event $EVENT: analyze Swift."
+            echo "swift=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Changed files:"
+          cat files.txt
+          swift=false
+          if grep -E '^iosApp/|^shared/src/(common|native|apple|ios)[^/]*/|^shared/build\.gradle\.kts$|^build\.gradle\.kts$|^settings\.gradle\.kts$|^gradle\.properties$|^gradle/|^\.github/workflows/codeql\.yml$' \
+              files.txt > /dev/null; then
+            swift=true
+          fi
+          echo "swift=$swift"
+          echo "swift=$swift" >> "$GITHUB_OUTPUT"
+
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, javascript-typescript, python]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: /language:${{ matrix.language }}
+
+  swift:
+    name: Analyze (swift)
+    needs: changes
+    if: needs.changes.outputs.swift == 'true'
+    # Apple Silicon, like ci-ios.yml.
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Cache the Kotlin/Native toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: swift
+          build-mode: manual
+
+      - name: Build the iOS app
+        run: |
+          # Swift packages at the commits of Package.resolved, as scripts/test-ios.sh does, once
+          # the project has packages (issue #43).
+          pinned=()
+          if [ -f iosApp/iosApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved ]; then
+            pinned=(-onlyUsePackageVersionsFromResolvedFile)
+          fi
+          xcodebuild build \
+            -project iosApp/iosApp.xcodeproj \
+            "${pinned[@]}" \
+            -scheme iosApp \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath iosApp/build \
+            CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: /language:swift
