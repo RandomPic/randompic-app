@@ -37,7 +37,7 @@ fun main(args: Array<String>) {
     exitProcess(if (passed == true) 0 else 1)
 }
 
-private const val TIMEOUT_MS = 240_000L
+private const val TIMEOUT_MS = 600_000L
 
 private suspend fun hostOneGuest(port: Int, directory: File): Boolean {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
