@@ -109,7 +109,9 @@ struct StartView<Extra: View>: View {
             }
             .padding(.bottom, 8)
             Button("HOST GAME", action: onHost).buttonStyle(GameButtonStyle()).disabled(!hasName)
+                .accessibilityIdentifier("host_game")
             Button("JOIN GAME", action: onJoin).buttonStyle(GameButtonStyle(filled: false)).disabled(!hasName)
+                .accessibilityIdentifier("join_game")
             extra
         }
         .padding(.horizontal, 16)
