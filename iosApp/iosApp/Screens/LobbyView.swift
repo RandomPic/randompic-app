@@ -28,6 +28,8 @@ struct LobbyView: View {
     let onModeSelected: (String) -> Void
     let onMinimumChanged: (Int) -> Void
     let onLeave: () -> Void
+    /// Brings this player's photos: from the library, or the picker (decision D1).
+    let onImport: () -> Void
     @Environment(\.drawnAsImage) var drawnAsImage
 
     /// How far each tap on − or + moves the minimum, within `minimumRange`.
@@ -64,6 +66,9 @@ struct LobbyView: View {
                     }
                 }
                 Spacer(minLength: 24)
+                Button("IMPORT PHOTOS", action: onImport).buttonStyle(GameButtonStyle(filled: false))
+                    .accessibilityIdentifier("import_photos")
+                    .padding(.bottom, 16)
                 if isHost {
                     Button("START GAME", action: onStart).buttonStyle(GameButtonStyle()).disabled(!canStart)
                         .accessibilityIdentifier("start_game")

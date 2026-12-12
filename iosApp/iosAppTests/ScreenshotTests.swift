@@ -95,7 +95,7 @@ final class ScreenshotTests: XCTestCase {
     private func lobby(isHost: Bool) -> LobbyView {
         LobbyView(
             players: players, isHost: isHost, modeName: "Competitive", modeNames: ["Casual", "Competitive", "Champion"],
-            minimum: 20, canStart: false, onStart: {}, onModeSelected: { _ in }, onMinimumChanged: { _ in }, onLeave: {}
+            minimum: 20, canStart: false, onStart: {}, onModeSelected: { _ in }, onMinimumChanged: { _ in }, onLeave: {}, onImport: {}
         )
     }
 

@@ -1,5 +1,9 @@
+import CryptoKit
 import Foundation
+import Photos
+import PhotosUI
 import Shared
+import SwiftUI
 
 /// The game screens' state (issue #47): the shared `GameController` (ADR 0014), observed from
 /// SwiftUI. The screens call the controller for every tap; it holds every rule.
@@ -7,10 +11,13 @@ import Shared
 final class GameModel: ObservableObject {
     @Published private(set) var state: GameUiState
     let controller: GameController
+    /// Where the picker's photos wait to be prepared; none in tests that pick nothing.
+    private let pickedDirectory: URL?
     private var watcher: Stoppable?
 
-    init(controller: GameController) {
+    init(controller: GameController, pickedDirectory: URL? = nil) {
         self.controller = controller
+        self.pickedDirectory = pickedDirectory
         state = controller.currentUiState
         watcher = controller.watchUiState { [weak self] state in
             // Called on the main thread already; the Task tells Swift so (iOS 16 has no assumeIsolated).
@@ -23,6 +30,46 @@ final class GameModel: ObservableObject {
         watcher?.stop()
         watcher = nil
         controller.close()
+    }
+
+    // MARK: - Import (decision D1, issue #48)
+
+    /// What the lobby's import button does, from what the player shares of the library today.
+    func importRoute() -> ImportRoute {
+        ImportRoute(PHPhotoLibrary.authorizationStatus(for: .readWrite))
+    }
+
+    /// Asks the system for the library, after the app has said why. A refusal goes to the picker.
+    func askForLibrary() async -> ImportRoute {
+        let route = ImportRoute(await PHPhotoLibrary.requestAuthorization(for: .readWrite))
+        return route == .explain ? .picker : route
+    }
+
+    /// Draws the photos the player still needs from the library, through the player's filters.
+    func importFromLibrary(access: MediaAccess) {
+        controller.importFromGallery(source: IosMediaKt.iosMediaSource(swift: PhotoLibrarySource(access: access)))
+    }
+
+    /// Brings the photos picked in the system picker. Each is copied to the app's caches under a
+    /// name drawn from the picker's identifier, so that a photo picked twice counts once; the
+    /// preparer deletes the copy once it has made the one the game sends.
+    func importPicked(_ items: [PhotosPickerItem]) async {
+        guard let pickedDirectory else { return }
+        var uris: [String] = []
+        for item in items {
+            guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
+            try? FileManager.default.createDirectory(at: pickedDirectory, withIntermediateDirectories: true)
+            let url = pickedDirectory.appendingPathComponent(Self.pickedName(item.itemIdentifier))
+            guard (try? data.write(to: url)) != nil else { continue }
+            uris.append(url.absoluteString)
+        }
+        if !uris.isEmpty { controller.importPhotos(uris: uris) }
+    }
+
+    /// A file name for a picked photo: the same for the same photo, and nothing of its identifier.
+    static func pickedName(_ itemIdentifier: String?) -> String {
+        guard let itemIdentifier else { return UUID().uuidString }
+        return SHA256.hash(data: Data(itemIdentifier.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     /// The app's model: Nearby for real games (as on Android until decision D2 is shipped, #51),
@@ -48,13 +95,16 @@ final class GameModel: ObservableObject {
         #else
         let simulated: SimulatedGames? = nil
         #endif
+        let preparer = PhotoPreparer(directory: PhotoPreparer.appDirectory)
+        // Copies left by a session that the system killed go too.
+        preparer.clear()
         let controller = IosGameKt.iosGameController(
             players: UserDefaultsPlayerStore(),
             sessions: sessions,
-            preparer: PhotoPreparer(),
+            preparer: preparer,
             simulatedGames: simulated
         )
-        return GameModel(controller: controller)
+        return GameModel(controller: controller, pickedDirectory: preparer.pickedDirectory)
     }
 }
 
@@ -65,7 +115,7 @@ final class UserDefaultsPlayerStore: NSObject, LocalPlayerStore {
     private static let idKey = "player_id"
     private static let nameKey = "display_name"
 
-    /// Kept for this launch only until the gallery import arrives (#48).
+    /// The default filters, for this launch only, until the filter settings come (#48, part 2).
     var importFilters: ImportFilters = IosGameKt.defaultImportFilters()
 
     init(defaults: UserDefaults = .standard) {
@@ -85,13 +135,3 @@ final class UserDefaultsPlayerStore: NSObject, LocalPlayerStore {
     }
 }
 
-/// Prepares the photos the player brings (audit S5). The import comes with #48 and the metadata
-/// stripping with #50: until then the lobby has no import button, so nothing calls `prepare`,
-/// and it would refuse the photo rather than send it unprepared.
-final class PhotoPreparer: NSObject, SwiftPhotoPreparer {
-    func prepare(sourceUri: String, onPrepared: @escaping (String?) -> Void) {
-        onPrepared(nil)
-    }
-
-    func clear() {}
-}

@@ -7,6 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A81A02BAD9BC98A6E924D738 /* PhotoImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 550BE6977F0A431BCACF040D /* PhotoImportTests.swift */; };
+		69406698DF8D9503B33CB2BC /* PhotoPreparer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5345AE1DBE864B1AF44260DA /* PhotoPreparer.swift */; };
+		B0FC3025A31FFA0AB14CB1DA /* PhotoPreparer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5345AE1DBE864B1AF44260DA /* PhotoPreparer.swift */; };
+		8DE6F8203057EA5858D01F71 /* PhotoLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4599576F46704482A3A23D1 /* PhotoLibrary.swift */; };
+		A34FF8A3B7EA3656D1D2D55F /* PhotoLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4599576F46704482A3A23D1 /* PhotoLibrary.swift */; };
 		1CCB90C20F0D9E5F5899461D /* RandomPicApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 675C1A0D3E6876EF5BA064E2 /* RandomPicApp.swift */; };
 		46242A956E7C0CF59B75082A /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6ECAC02B913556DF029E5606 /* ContentView.swift */; };
 		8657FB2319ED1BC4122C13BC /* ProtocolVectorsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ADC1A19BC67D93F07AD02D4 /* ProtocolVectorsTests.swift */; };
@@ -60,6 +65,9 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		550BE6977F0A431BCACF040D /* PhotoImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoImportTests.swift; sourceTree = "<group>"; };
+		5345AE1DBE864B1AF44260DA /* PhotoPreparer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoPreparer.swift; sourceTree = "<group>"; };
+		A4599576F46704482A3A23D1 /* PhotoLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoLibrary.swift; sourceTree = "<group>"; };
 		1FECFB89D656AE6DA4635A2F /* iosApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = iosApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		05FF3A4EA9BD864EEDB01386 /* iosAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = iosAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		675C1A0D3E6876EF5BA064E2 /* RandomPicApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RandomPicApp.swift; sourceTree = "<group>"; };
@@ -109,6 +117,15 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		8CA49FC5CA5233B7A2DF8C12 /* Media */ = {
+			isa = PBXGroup;
+			children = (
+				5345AE1DBE864B1AF44260DA /* PhotoPreparer.swift */,
+				A4599576F46704482A3A23D1 /* PhotoLibrary.swift */,
+			);
+			path = Media;
+			sourceTree = "<group>";
+		};
 		FBBEAA6BB573D7F67A7E5ACD = {
 			isa = PBXGroup;
 			children = (
@@ -131,6 +148,7 @@
 		52496ECDBBA5E00F2DF30E69 /* iosApp */ = {
 			isa = PBXGroup;
 			children = (
+				8CA49FC5CA5233B7A2DF8C12 /* Media */,
 				8A8FFE4F75ECE502244E6F97 /* Screens */,
 				1837A012F72771F62586D03B /* Game */,
 				675C1A0D3E6876EF5BA064E2 /* RandomPicApp.swift */,
@@ -146,6 +164,7 @@
 		E952F02BB3F4665308C25D7C /* iosAppTests */ = {
 			isa = PBXGroup;
 			children = (
+				550BE6977F0A431BCACF040D /* PhotoImportTests.swift */,
 				1E3A9833A1AC0EB7FE3CEEB9 /* Screenshots */,
 				CA4DE2EBA094094A0E187FFE /* ScreenshotTests.swift */,
 				7A2A92837D143F3157062174 /* GameModelTests.swift */,
@@ -337,6 +356,8 @@
 				A83108232F85D854FA87BB68 /* RevealView.swift in Sources */,
 				01080D335439ECD37274917D /* GameRootView.swift in Sources */,
 				B837E7D83BC2527C197F017D /* SimulatedGame.swift in Sources */,
+				A34FF8A3B7EA3656D1D2D55F /* PhotoLibrary.swift in Sources */,
+				B0FC3025A31FFA0AB14CB1DA /* PhotoPreparer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -364,6 +385,9 @@
 				EBF523A7A9D5C0E2BC8A2FF8 /* SimulatedGame.swift in Sources */,
 				96389A492EF9E82CBE5A8922 /* GameModelTests.swift in Sources */,
 				13888331FA424AC359EA5719 /* ScreenshotTests.swift in Sources */,
+				8DE6F8203057EA5858D01F71 /* PhotoLibrary.swift in Sources */,
+				69406698DF8D9503B33CB2BC /* PhotoPreparer.swift in Sources */,
+				A81A02BAD9BC98A6E924D738 /* PhotoImportTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -433,6 +457,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = RandomPic;
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "RandomPic uses Bluetooth to find the phones of the other players in the room.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "RandomPic uses the local network to play with the phones in the room and to send them the photos of the game.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "RandomPic draws photos from your library at random for the game. They are only sent to the phones of the players in the room.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
@@ -463,6 +488,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = RandomPic;
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "RandomPic uses Bluetooth to find the phones of the other players in the room.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "RandomPic uses the local network to play with the phones in the room and to send them the photos of the game.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "RandomPic draws photos from your library at random for the game. They are only sent to the phones of the players in the room.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;

@@ -1,0 +1,209 @@
+#if DEBUG
+import ImageIO
+import Photos
+import Shared
+import UniformTypeIdentifiers
+import XCTest
+
+/// The photo import of the iOS app (issue #48, decision D1): how it reads the library, and the
+/// prepared copy that is the only thing to leave the phone (audit S5).
+@MainActor
+final class PhotoImportTests: XCTestCase {
+
+    private var directory: URL!
+
+    override func setUp() {
+        directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    // MARK: - Access and library
+
+    func testTheImportFollowsWhatThePlayerShares() {
+        XCTAssertEqual(ImportRoute(.authorized), .library(.full))
+        XCTAssertEqual(ImportRoute(.limited), .library(.limited))
+        XCTAssertEqual(ImportRoute(.notDetermined), .explain, "the app says why before the system asks")
+        XCTAssertEqual(ImportRoute(.denied), .picker)
+        XCTAssertEqual(ImportRoute(.restricted), .picker)
+    }
+
+    func testALibraryPhotoIsAddressedByItsIdentifierAlone() {
+        let id = "8C1B2C64-6E50-4B57-9F4B-0C2B5B1D2E7A/L0/001"
+        let uri = LibraryPhotoURI.of(localIdentifier: id)
+        XCTAssertTrue(uri.hasPrefix("photos-asset:"))
+        XCTAssertFalse(uri.dropFirst("photos-asset:".count).contains("/"), uri)
+        XCTAssertEqual(LibraryPhotoURI.localIdentifier(of: uri), id)
+        XCTAssertNil(LibraryPhotoURI.localIdentifier(of: "file:///tmp/a.jpg"))
+    }
+
+    func testTheFiltersReadTheLibrarysDatesAlbumsAndMarks() {
+        let taken = Date(timeIntervalSince1970: 1_700_000_000)
+        let edited = Date(timeIntervalSince1970: 1_700_000_500)
+        let photo = photoInfo(localIdentifier: "a/L0/001", createdAt: taken, modifiedAt: edited, album: "Holidays", isScreenshot: true, isSelfie: true)
+        XCTAssertEqual(photo.id, "a/L0/001")
+        XCTAssertEqual(photo.takenAtMs?.int64Value, 1_700_000_000_000)
+        XCTAssertEqual(photo.modifiedAtMs, 1_700_000_500_000)
+        XCTAssertEqual(photo.album, "Holidays")
+        XCTAssertTrue(photo.isScreenshot)
+        XCTAssertTrue(photo.isSelfie)
+
+        let neverEdited = photoInfo(localIdentifier: "b", createdAt: taken, modifiedAt: nil, album: nil, isScreenshot: false, isSelfie: false)
+        XCTAssertEqual(neverEdited.modifiedAtMs, 1_700_000_000_000, "as old as it was taken")
+        XCTAssertNil(neverEdited.album)
+    }
+
+    func testAPickedPhotoKeepsTheSameNameAndNothingOfItsIdentifier() {
+        let name = GameModel.pickedName("8C1B2C64/L0/001")
+        XCTAssertEqual(name, GameModel.pickedName("8C1B2C64/L0/001"))
+        XCTAssertNotEqual(name, GameModel.pickedName("8C1B2C64/L0/002"))
+        XCTAssertFalse(name.contains("8C1B2C64"))
+        XCTAssertNotEqual(GameModel.pickedName(nil), GameModel.pickedName(nil))
+    }
+
+    // MARK: - Prepared copy (audit S5)
+
+    func testThePreparedCopyIsUprightSmallerAndWithoutMetadata() throws {
+        // A camera photo lying on its side (orientation 6), with a place, a camera and a date.
+        let original = directory.appendingPathComponent("camera.jpg")
+        try writeJPEG(to: original, width: 4000, height: 3000, properties: [
+            kCGImagePropertyOrientation: 6,
+            kCGImagePropertyGPSDictionary: [
+                kCGImagePropertyGPSLatitude: 48.8584, kCGImagePropertyGPSLatitudeRef: "N",
+                kCGImagePropertyGPSLongitude: 2.2945, kCGImagePropertyGPSLongitudeRef: "E",
+            ] as [CFString: Any],
+            kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFMake: "TestCam", kCGImagePropertyTIFFModel: "One"],
+            kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: "2026:12:12 10:00:00"],
+        ])
+        XCTAssertNotNil(properties(of: original)[kCGImagePropertyGPSDictionary], "the test photo has a place")
+
+        let preparer = PhotoPreparer(directory: directory.appendingPathComponent("prepared"))
+        let uri = try XCTUnwrap(preparer.prepareNow(original.absoluteString))
+        let copy = try XCTUnwrap(URL(string: uri))
+
+        let found = properties(of: copy)
+        XCTAssertEqual(found[kCGImagePropertyPixelWidth] as? Int, 1200, "turned upright, then scaled")
+        XCTAssertEqual(found[kCGImagePropertyPixelHeight] as? Int, 1600)
+        XCTAssertNil(found[kCGImagePropertyGPSDictionary], "no place")
+        let tiff = found[kCGImagePropertyTIFFDictionary] as? [CFString: Any]
+        XCTAssertNil(tiff?[kCGImagePropertyTIFFMake], "no camera")
+        XCTAssertNil(tiff?[kCGImagePropertyTIFFModel])
+        let exif = found[kCGImagePropertyExifDictionary] as? [CFString: Any]
+        XCTAssertNil(exif?[kCGImagePropertyExifDateTimeOriginal], "no date")
+        XCTAssertTrue([nil, 1].contains(found[kCGImagePropertyOrientation] as? Int), "no orientation left to apply")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: original.path), "the player's own photo stays")
+    }
+
+    func testAPickedPhotoIsDeletedOnceItsCopyIsMade() throws {
+        let preparer = PhotoPreparer(directory: directory.appendingPathComponent("prepared"))
+        try FileManager.default.createDirectory(at: preparer.pickedDirectory, withIntermediateDirectories: true)
+        let picked = preparer.pickedDirectory.appendingPathComponent("picked.jpg")
+        try writeJPEG(to: picked, width: 800, height: 600)
+
+        let uri = try XCTUnwrap(preparer.prepareNow(picked.absoluteString))
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: picked.path))
+        let copy = try XCTUnwrap(URL(string: uri))
+        XCTAssertEqual(properties(of: copy)[kCGImagePropertyPixelWidth] as? Int, 800, "never scaled up")
+        preparer.clear()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path), "the copies go with the session")
+    }
+
+    func testWhatIsNotAPhotoIsLeftOut() throws {
+        let preparer = PhotoPreparer(directory: directory.appendingPathComponent("prepared"))
+        let text = directory.appendingPathComponent("notes.jpg")
+        try Data("not a photo".utf8).write(to: text)
+        XCTAssertNil(preparer.prepareNow(text.absoluteString))
+        XCTAssertNil(preparer.prepareNow(directory.appendingPathComponent("gone.jpg").absoluteString))
+        XCTAssertNil(preparer.prepareNow("https://example.com/a.jpg"), "never from the network")
+    }
+
+    // MARK: - The whole import
+
+    func testTheLibraryImportDrawsThroughTheFiltersAndSendsOnlyPreparedCopies() async throws {
+        let players = UserDefaultsPlayerStore(defaults: UserDefaults(suiteName: "PhotoImportTests-\(UUID().uuidString)")!)
+        let preparer = PhotoPreparer(directory: directory.appendingPathComponent("prepared"))
+        let controller = IosGameKt.iosGameController(
+            players: players,
+            sessions: IosSessionFactory(newTransport: { fatalError("no radio in these tests") }),
+            preparer: preparer,
+            simulatedGames: IosGameKt.iosSimulatedGames(
+                files: SimulatedGameFiles(directory: directory.appendingPathComponent("received")),
+                sampleImages: DrawnSampleImages()
+            )
+        )
+        let game = GameModel(controller: controller)
+        defer { game.release() }
+        controller.setDisplayName(name: "Tester")
+        controller.hostSimulatedGame(simulatedPlayers: 2)
+        _ = try await until("the lobby") { controller.currentUiState.session }
+
+        // Three photos in the library, one of them a screenshot, which the default filters leave out.
+        var library: [PhotoInfo] = []
+        for index in 0..<3 {
+            let url = directory.appendingPathComponent("library-\(index).jpg")
+            try writeJPEG(to: url, width: 1000, height: 750)
+            library.append(PhotoInfo(
+                id: "photo-\(index)", uri: url.absoluteString, takenAtMs: nil, modifiedAtMs: 0,
+                album: nil, isScreenshot: index == 2, isSelfie: false
+            ))
+        }
+        controller.importFromGallery(source: IosMediaKt.iosMediaSource(swift: FixedLibrary(photos: library)))
+
+        let imported = try await until("the photos in the lobby") {
+            game.state.session?.manifestSizes[players.playerId].flatMap { $0.intValue == 2 ? $0 : nil }
+        }
+        XCTAssertEqual(imported.intValue, 2)
+        XCTAssertTrue(game.state.error is GameErrorGalleryShort, "fewer photos than the minimum is said")
+        let copies = try FileManager.default.contentsOfDirectory(atPath: directory.appendingPathComponent("prepared").path)
+        XCTAssertEqual(copies.filter { $0.hasSuffix(".jpg") }.count, 2, "only prepared copies are offered")
+    }
+
+    // MARK: - Helpers
+
+    private func writeJPEG(to url: URL, width: Int, height: Int, properties: [CFString: Any] = [:]) throws {
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+        context.setFillColor(red: 0.2, green: 0.5, blue: 0.8, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        let image = try XCTUnwrap(context.makeImage())
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, properties as CFDictionary)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+    }
+
+    private func properties(of url: URL) -> [CFString: Any] {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return [:] }
+        return CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
+    }
+
+    private func until<T>(_ what: String, timeout: TimeInterval = 30, _ value: () -> T?) async throws -> T {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if let found = value() { return found }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTFail("waited \(Int(timeout)) s for \(what)")
+        throw CancellationError()
+    }
+}
+
+/// A library of fixed photos, read from files.
+private final class FixedLibrary: NSObject, SwiftMediaSource {
+    let photos: [PhotoInfo]
+    let access = MediaAccess.full
+
+    init(photos: [PhotoInfo]) {
+        self.photos = photos
+    }
+
+    func listPhotos(onListed: @escaping ([PhotoInfo]) -> Void) {
+        DispatchQueue.global().async { onListed(self.photos) }
+    }
+}
+#endif
