@@ -5,18 +5,18 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.randompic.android.transport.NearbyPermissions
 import com.randompic.android.transport.lanSessionTransport
 import com.randompic.android.transport.nearbySessionTransport
+import com.randompic.android.ui.rememberNearbyPermissionGate
 import com.randompic.android.ui.theme.RandomPicTheme
 import com.randompic.transport.SessionTransport
 import com.randompic.transport.probe.NetworkProbe
@@ -35,14 +35,14 @@ class NetworkTestActivity : ComponentActivity() {
 
     private val viewModel by lazy { ViewModelProvider(this)[NetworkTestViewModel::class.java] }
 
-    private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
-
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // Nearby needs them; the local Wi-Fi transport does not. Asked once, on opening.
-        if (!NearbyPermissions.allGranted(this)) permissions.launch(NearbyPermissions.runtimePermissions().toTypedArray())
         setContent {
+            // Nearby needs its permissions; the local Wi-Fi transport does not.
+            val nearbyGate = rememberNearbyPermissionGate(onDenied = {
+                Toast.makeText(this, "Nearby needs these permissions", Toast.LENGTH_LONG).show()
+            })
             val transport by viewModel.transport.collectAsState()
             val name by viewModel.name.collectAsState()
             val photoBytes by viewModel.photoBytes.collectAsState()
@@ -56,8 +56,8 @@ class NetworkTestActivity : ComponentActivity() {
                     photoBytes = photoBytes,
                     onTransportChange = viewModel::selectTransport,
                     onNameChange = { viewModel.name.value = it },
-                    onHost = { probe.host(name) },
-                    onJoin = { probe.join(name) },
+                    onHost = { withPermissions(transport, nearbyGate) { probe.host(name) } },
+                    onJoin = { withPermissions(transport, nearbyGate) { probe.join(name) } },
                     onConnect = probe::connect,
                     onSendPhoto = viewModel::sendPhoto,
                     onStop = probe::stop
@@ -66,6 +66,9 @@ class NetworkTestActivity : ComponentActivity() {
         }
     }
 }
+
+private fun withPermissions(transport: ProbeTransport, nearbyGate: (() -> Unit) -> Unit, action: () -> Unit) =
+    if (transport == ProbeTransport.NEARBY) nearbyGate(action) else action()
 
 /** Keeps the transport and the probe across rotations; releases them when the screen is closed. */
 class NetworkTestViewModel(application: Application) : AndroidViewModel(application) {
