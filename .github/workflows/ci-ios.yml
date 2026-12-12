@@ -24,6 +24,7 @@ on:
       - 'shared/src/ios*/**'
       # The JVM peer that the iOS cross-platform test joins (issue #44).
       - 'shared/src/jvmMain/kotlin/com/randompic/transport/tcp/**'
+      - 'shared/src/jvmAndAndroidMain/**'
       - 'shared/build.gradle.kts'
       - 'protocol/**'
       - 'iosApp/**'

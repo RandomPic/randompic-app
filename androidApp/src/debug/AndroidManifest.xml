@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug builds only, until decision D2 is made: the local TCP transport (issue #44, option c of D2)
+  opens sockets to the other phones of the room, which needs INTERNET even on the local network.
+  The release build keeps its permissions (release-permissions.txt) until D2 picks this option.
+  With targetSdk 37, Android 17's local network protection will also need ACCESS_LOCAL_NETWORK,
+  unless the app only connects to addresses that NSD resolved.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application>
+        <!-- The network test of checkpoint 2 (issue #156), opened from the start screen. -->
+        <activity
+            android:name=".transport.probe.NetworkTestActivity"
+            android:exported="false"
+            android:label="@string/network_test" />
+    </application>
+
+</manifest>

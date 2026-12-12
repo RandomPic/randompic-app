@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 
 // Shared Kotlin Multiplatform module (decision D3): game model, engine, modes,
@@ -11,6 +12,18 @@ plugins {
 }
 
 kotlin {
+    // The default source set tree, plus jvmAndAndroidMain: the JDK socket and crypto code of the
+    // local TCP transport (issue #44), shared by the JVM test peer and the Android app.
+    applyDefaultHierarchyTemplate {
+        common {
+            group("jvmAndAndroid") {
+                withJvm()
+                // withAndroidTarget() misses the target of the Android KMP library plugin.
+                withCompilations { it.target.platformType == KotlinPlatformType.androidJvm }
+            }
+        }
+    }
+
     jvm {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
