@@ -94,7 +94,7 @@ final class GameModelTests: XCTestCase {
 
         game.controller.startGame()
         var rounds = 0
-        while try await until("the next round", { game.state.session.map { $0.state == .lobby ? nil : $0.state } }) == .inRound {
+        while try await until("the next round", { game.state.session.flatMap { $0.state == .lobby ? nil : $0.state } }) == .inRound {
             // The photo arrives from its owner's phone and decodes at screen size.
             let uri = try await until("round \(rounds + 1)'s photo") { game.state.currentRoundUri }
             let photo = await RoundPhotoView.load(uri)
