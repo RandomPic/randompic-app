@@ -42,6 +42,8 @@ android {
     sourceSets.getByName("test").kotlin.directories += "src/testShared/kotlin"
     sourceSets.getByName("androidTest").kotlin.directories += "src/testShared/kotlin"
     sourceSets.getByName("androidTest").assets.directories += "../testdata"
+    // The protocol vectors (issue #12), replayed on the device; on the minified build too (#82).
+    sourceSets.getByName("androidTest").assets.directories += "../protocol"
 
     // Decision D1: `-PpickerOnly` builds the app without any gallery permission, in case Google
     // Play refuses READ_MEDIA_IMAGES; the import then uses the system picker alone.
@@ -68,8 +70,14 @@ android {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "release"
+            // Keeps the codec entry points that the instrumented tests call (see the file).
+            proguardFile("proguard-minified-tests.pro")
         }
     }
+
+    // `-PandroidTestBuildType=minified` runs the instrumented tests against the minified build,
+    // to catch what R8 breaks at run time (issue #82). Debug otherwise.
+    testBuildType = providers.gradleProperty("androidTestBuildType").getOrElse("debug")
 
     // Same code as release: the release twins of the debug-only files.
     sourceSets.getByName("minified").kotlin.directories += "src/release/kotlin"
@@ -181,6 +189,7 @@ val printClassifierReport = tasks.register("printClassifierReport") {
 }
 tasks.configureEach {
     if (name == "connectedDebugAndroidTest") finalizedBy(printConnectedTestFailures, printClassifierReport)
+    if (name == "connectedMinifiedAndroidTest") finalizedBy(printConnectedTestFailures)
 }
 
 // Release checks (issue #82), run by every assembleRelease, so by the CI on each pull request:
