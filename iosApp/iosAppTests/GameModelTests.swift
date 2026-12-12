@@ -67,19 +67,28 @@ final class GameModelTests: XCTestCase {
         game.controller.setDisplayName(name: "Tester")
         game.controller.hostSimulatedGame(simulatedPlayers: 2)
 
-        // Each simulated player asks to join, one code at a time.
+        // Each simulated player asks to join, one code at a time: the next one may ask as soon as
+        // the previous one is accepted.
+        var accepted: [String] = []
         for player in 1...2 {
-            let pending = try await until("player \(player)'s code") { game.state.pendingConnection }
+            let pending = try await until("player \(player)'s code") {
+                game.state.pendingConnection.flatMap { accepted.contains($0.endpointId) ? nil : $0 }
+            }
             XCTAssertEqual(pending.authenticationDigits.count, 4)
+            accepted.append(pending.endpointId)
             game.controller.acceptConnection()
-            _ = try await until("player \(player) joins") { game.state.pendingConnection == nil ? true : nil }
         }
         // The host brings a photo of their own, as the import does (#48).
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let gallery = directory.appendingPathComponent("gallery.jpg")
         try DrawnSampleImages().image(playerName: "Tester", playerIndex: 0, photoIndex: 0).data().write(to: gallery)
         game.controller.importPhotos(uris: [gallery.absoluteString])
-        let lobby = try await until("a game that can start") { game.state.canStart ? game.state.session : nil }
+        let lobby = try await until("everyone's photos in the lobby") {
+            game.state.session.flatMap { session in
+                session.players.count == 3 && session.pickPool.count == 7 && game.state.pendingConnection == nil ? session : nil
+            }
+        }
+        XCTAssertTrue(game.state.canStart)
         XCTAssertEqual(lobby.players.map(\.displayName), ["Tester", "Ana (sim)", "Ben (sim)"])
         XCTAssertEqual(lobby.manifestSizes["simulated-1"]?.intValue, 3)
 

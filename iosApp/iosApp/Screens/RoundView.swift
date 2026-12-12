@@ -83,17 +83,19 @@ struct RoundPhotoView: View {
     @Environment(\.drawnAsImage) var drawnAsImage
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 24).fill(Palette.surfaceVariant)
-            // Drawn into an image, the view has no time to load: it decodes at once.
-            if let image = image ?? (drawnAsImage ? Self.decode(uri) : nil) {
-                Image(uiImage: image).resizable().scaledToFill().accessibilityLabel(label)
-            } else {
-                Text("Loading photo…").font(.subheadline)
+        // The card sets the size; the photo fills it as an overlay, so a photo of another shape is
+        // cropped instead of pushing the card past the screen's edges.
+        RoundedRectangle(cornerRadius: 24).fill(Palette.surfaceVariant)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay {
+                // Drawn into an image, the view has no time to load: it decodes at once.
+                if let image = image ?? (drawnAsImage ? Self.decode(uri) : nil) {
+                    Image(uiImage: image).resizable().scaledToFill().accessibilityLabel(label)
+                } else {
+                    Text("Loading photo…").font(.subheadline)
+                }
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: 24))
+            .clipShape(RoundedRectangle(cornerRadius: 24))
         .task(id: uri) { image = await Self.load(uri) }
     }
 
