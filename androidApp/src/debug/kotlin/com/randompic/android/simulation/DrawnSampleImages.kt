@@ -5,12 +5,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import androidx.core.graphics.createBitmap
+import com.randompic.app.simulation.SampleImages
 import java.io.ByteArrayOutputStream
-
-/** The photos a simulated player offers. */
-fun interface SampleImages {
-    fun image(playerName: String, playerIndex: Int, photoIndex: Int): ByteArray
-}
 
 /** Drawn JPEGs: a colour per player and the player's name, so a tester sees whose photo it is. */
 object DrawnSampleImages : SampleImages {

@@ -3,9 +3,9 @@ package com.randompic.android
 import android.os.Bundle
 import android.os.Looper
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.randompic.android.game.GameError
+import com.randompic.app.GameError
 import com.randompic.android.game.ProcessViewModels
-import com.randompic.android.game.Role
+import com.randompic.app.Role
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith

@@ -1,6 +1,6 @@
-package com.randompic.android.simulation
+package com.randompic.app.simulation
 
-import com.randompic.android.game.SimulatedGames
+import com.randompic.app.SimulatedGames
 import com.randompic.game.GameModePresets
 import com.randompic.model.GameMode
 import com.randompic.model.NoConstraint
@@ -22,13 +22,13 @@ import kotlinx.coroutines.cancel
  * files; each simulated player runs the real [ClientSessionController] on its own fake device,
  * driven by a [SimulatedPlayer]. Nothing leaves the phone.
  *
- * Everything runs on the thread of the host's scope, the main thread in the app: the fake network
- * and the controllers are not thread-safe.
+ * Everything runs on the thread of the host's scope, the main thread in the apps: the fake network
+ * and the controllers are not thread-safe. Debug builds only: the apps' release builds never make one.
  */
 class FakeNetworkGames(
     private val files: MediaFiles,
     private val sampleImages: SampleImages,
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val clock: () -> Long,
     private val random: Random = Random.Default,
     private val photosPerPlayer: Int = 3,
     private val voteDelayMs: LongRange = 1_500L..5_000L

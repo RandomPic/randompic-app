@@ -277,7 +277,7 @@ androidComponents {
             mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
             mapping.set(variant.artifacts.get(SingleArtifact.OBFUSCATION_MAPPING_FILE))
             expectedPermissions.set(layout.projectDirectory.file("release-permissions.txt"))
-            forbiddenPackages.set(listOf("com.randompic.transport.fake", "com.randompic.android.simulation"))
+            forbiddenPackages.set(listOf("com.randompic.transport.fake", "com.randompic.android.simulation", "com.randompic.app.simulation"))
             allowedClasses.set(listOf("com.randompic.android.simulation.SimulatedGamesFactoryKt"))
             report.set(layout.buildDirectory.file("reports/release-checks.txt"))
         }

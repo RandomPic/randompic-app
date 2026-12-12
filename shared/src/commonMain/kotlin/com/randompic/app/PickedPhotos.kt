@@ -1,13 +1,15 @@
-package com.randompic.android.game
+package com.randompic.app
 
-import java.util.UUID
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 /**
  * Gives a media id to each photo the player picked with the system picker, the provisional import
  * of M0 (decision D1 brings the real import in M1). Ids are random, as in the prototype, so they
  * say nothing about the photo. Picking the same photo again keeps its id, so it is offered once.
  */
-class PickedPhotos(private val newId: () -> String = { UUID.randomUUID().toString() }) {
+@OptIn(ExperimentalUuidApi::class)
+class PickedPhotos(private val newId: () -> String = { Uuid.random().toString() }) {
 
     private val idsByUri = mutableMapOf<String, String>()
 

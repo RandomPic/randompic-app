@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.randompic.app.GameError
 import com.randompic.media.AnalysisProgress
 import com.randompic.media.AnalysisStore
 import com.randompic.media.ImportFilters
@@ -15,6 +16,9 @@ import com.randompic.media.PhotoClassifier
 import com.randompic.media.PhotoInfo
 import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.SessionState
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,9 +29,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 /** The lobby analyzes the gallery ahead of the import, and remembers it between launches (issue #37). */
 @OptIn(ExperimentalCoroutinesApi::class)

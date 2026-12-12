@@ -2,19 +2,9 @@ package com.randompic.android.simulation
 
 import android.content.Context
 import androidx.core.net.toUri
+import com.randompic.app.simulation.MediaFiles
+import com.randompic.app.simulation.safeFileName
 import java.io.File
-
-/** Where a simulated game reads the photos it sends and keeps the ones it receives. */
-interface MediaFiles {
-    /** The bytes at [uri] (`content:` or `file:`), or null if unreadable. */
-    fun read(uri: String): ByteArray?
-
-    /** Stores a received photo and returns a URI the screens can decode. */
-    fun save(mediaId: String, bytes: ByteArray): String
-
-    /** Deletes every photo stored by [save]. */
-    fun clear()
-}
 
 /**
  * Received photos go to a folder of the app's cache, emptied when the session ends. Debug builds
@@ -38,7 +28,3 @@ class CacheMediaFiles(private val context: Context) : MediaFiles {
         folder.deleteRecursively()
     }
 }
-
-/** A file name made only of letters, digits, `-` and `_`, whatever the media id holds. */
-internal fun safeFileName(mediaId: String): String =
-    mediaId.replace(Regex("[^A-Za-z0-9_-]"), "_").take(64).ifEmpty { "_" }

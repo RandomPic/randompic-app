@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.randompic.app.Role
+import com.randompic.app.SessionFactory
 import com.randompic.game.GameModePresets
 import com.randompic.model.NoConstraint
 import com.randompic.model.SessionState
@@ -14,6 +16,10 @@ import com.randompic.session.HostSessionController
 import com.randompic.session.LocalPlayer
 import com.randompic.transport.fake.FakeNetwork
 import com.randompic.transport.fake.FakeTransport
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,10 +32,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 /**
  * Two phones play a whole game through their view models, with the real session controllers on

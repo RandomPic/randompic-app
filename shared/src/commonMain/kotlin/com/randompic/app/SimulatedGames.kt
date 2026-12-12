@@ -1,4 +1,4 @@
-package com.randompic.android.game
+package com.randompic.app
 
 import com.randompic.session.HostSession
 import com.randompic.session.LocalPlayer
@@ -6,8 +6,8 @@ import kotlinx.coroutines.CoroutineScope
 
 /**
  * Debug builds only (issue #19): a game hosted on this phone that simulated players join, so a
- * whole game can be played on one emulator. The release build has none: `simulatedGames()` returns
- * null there, and the start screen shows no way in.
+ * whole game can be played on one emulator or simulator. Release builds have none, and their start
+ * screen shows no way in.
  */
 interface SimulatedGames {
     /**

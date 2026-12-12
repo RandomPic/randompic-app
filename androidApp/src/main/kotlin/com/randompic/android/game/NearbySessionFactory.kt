@@ -1,6 +1,7 @@
 package com.randompic.android.game
 
 import android.content.Context
+import com.randompic.app.SessionFactory
 import com.randompic.transport.nearby.NearbySessionTransport
 import com.randompic.android.transport.nearbySessionTransport
 import com.randompic.android.transport.receivedMediaAssembler
@@ -14,17 +15,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-
-/** Makes the session controllers the screens drive. One session at a time. */
-interface SessionFactory {
-    /** [scope] runs on the main thread: the controllers are not thread-safe. */
-    fun host(player: LocalPlayer, scope: CoroutineScope): HostSession
-
-    fun guest(player: LocalPlayer, scope: CoroutineScope): ClientSession
-
-    /** Releases what the sessions shared, once the screens are gone for good. */
-    fun release()
-}
 
 /**
  * The app's sessions, over Nearby Connections. Every session reuses one transport: a controller

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.randompic.app.GameError
 import com.randompic.media.ImportFilters
 import com.randompic.media.MediaAccess
 import com.randompic.media.MediaSource
@@ -12,6 +13,8 @@ import com.randompic.media.PhotoCategory
 import com.randompic.media.PhotoClassifier
 import com.randompic.media.PhotoInfo
 import com.randompic.model.MinimumPhotosConstraint
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.update
@@ -21,8 +24,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /** Photos the phone's classifier puts in a category the player left out (issue #36). */
 @OptIn(ExperimentalCoroutinesApi::class)

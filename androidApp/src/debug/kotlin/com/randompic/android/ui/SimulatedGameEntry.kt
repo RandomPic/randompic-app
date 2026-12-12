@@ -17,7 +17,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.randompic.android.R
-import com.randompic.android.game.SimulatedGames
+import com.randompic.app.SimulatedGames
 import com.randompic.android.transport.probe.NetworkTestActivity
 
 /** Debug builds only (issue #19): hosts a game against 2 to 5 simulated players, or opens the network test (#156). */
