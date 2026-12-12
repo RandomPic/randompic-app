@@ -77,6 +77,11 @@ final class LanTransportTests: XCTestCase {
 
     // MARK: - This simulator against the JVM peer
 
+    /// Each step of the cross test may wait this long. The macOS runners are sometimes so loaded
+    /// that the JVM peer, the simulator and the test share a few slow cores: one run saw the
+    /// peer take 30 s to read a Hello the iPhone had sent, and the Bonjour test take 100 s.
+    private static let crossTimeout: TimeInterval = 120
+
     func testThisIPhoneAndTheJvmPeerAgreeOnTheCodeMessagesAndPhotos() throws {
         let environment = ProcessInfo.processInfo.environment
         guard let address = environment["RANDOMPIC_LAN_PEER"], let shared = environment["RANDOMPIC_LAN_PEER_DIR"] else {
@@ -87,20 +92,20 @@ final class LanTransportTests: XCTestCase {
         defer { guest.leave() }
 
         guest.transport.requestConnection(endpointId: "tcp:\(address)", displayName: "iPhone")
-        let pending = try guest.next(TransportEventConnectionRequested.self).pending
-        let jvmCode = try waitForFile(peerDirectory.appendingPathComponent("jvm-code.txt"))
+        let pending = try guest.next(TransportEventConnectionRequested.self, timeout: Self.crossTimeout).pending
+        let jvmCode = try waitForFile(peerDirectory.appendingPathComponent("jvm-code.txt"), timeout: Self.crossTimeout)
         XCTAssertEqual(pending.authenticationDigits, String(decoding: jvmCode, as: UTF8.self), "both screens show the same code")
         guest.transport.acceptConnection(endpointId: pending.endpointId)
-        _ = try guest.next(TransportEventConnected.self)
+        _ = try guest.next(TransportEventConnected.self, timeout: Self.crossTimeout)
 
         guest.transport.send(endpointId: pending.endpointId, message: NetMessageHello(playerId: "ios", displayName: "iPhone", isHost: false))
-        let answer = try guest.next(TransportEventMessageReceived.self)
+        let answer = try guest.next(TransportEventMessageReceived.self, timeout: Self.crossTimeout)
         XCTAssertEqual((answer.message as? NetMessageHello)?.isHost, true)
 
         let photo = peerDirectory.appendingPathComponent("from-ios.png")
         try makePng().write(to: photo)
         guest.transport.sendMedia(endpointIds: [pending.endpointId], mediaId: "from-ios", uri: photo.absoluteString)
-        let received = try guest.next(TransportEventMediaReceived.self)
+        let received = try guest.next(TransportEventMediaReceived.self, timeout: Self.crossTimeout)
         XCTAssertEqual(received.mediaId, "from-jvm")
         XCTAssertEqual(
             try Data(contentsOf: XCTUnwrap(URL(string: received.localUri))),
