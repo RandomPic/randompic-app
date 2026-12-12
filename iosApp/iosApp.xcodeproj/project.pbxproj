@@ -17,6 +17,9 @@
 		5ADE7DC0C55B3C215562C805 /* NearbyConnectionsClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42B762C1CB21C5EFFBA6E236 /* NearbyConnectionsClient.swift */; };
 		B2ABB25A33FC49CF8D5877F1 /* NearbyConnectionsClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2317E5F35DCDBB7159556DAA /* NearbyConnectionsClientTests.swift */; };
 		4EEA64CFC8118B4A6100F0A1 /* LanTransportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F85DBE6D3E6EC8C56D3BE1B /* LanTransportTests.swift */; };
+		705695D231F279E42E25102A /* NetworkTestView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DAB08B021D72B494F82524E /* NetworkTestView.swift */; };
+		D38064141DFA4FB6A6A0394D /* NetworkTestView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DAB08B021D72B494F82524E /* NetworkTestView.swift */; };
+		BB4C8BB7C726B31C96EFCDA7 /* NetworkTestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAFAE48E48605CA39A74B0D8 /* NetworkTestTests.swift */; };
 		C83D295ECD1EB26078E08D35 /* CryptoKitSessionCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF90B0E695CFD46B166A379F /* CryptoKitSessionCrypto.swift */; };
 		BD531FCC8C0D6BF7BD17628D /* CryptoKitSessionCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF90B0E695CFD46B166A379F /* CryptoKitSessionCrypto.swift */; };
 		241D53CA5A092BF9BC2DA263 /* LanNetwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2F49AB87211C09F7F79E4C6 /* LanNetwork.swift */; };
@@ -46,6 +49,8 @@
 		42B762C1CB21C5EFFBA6E236 /* NearbyConnectionsClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyConnectionsClient.swift; sourceTree = "<group>"; };
 		2317E5F35DCDBB7159556DAA /* NearbyConnectionsClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NearbyConnectionsClientTests.swift; sourceTree = "<group>"; };
 		1F85DBE6D3E6EC8C56D3BE1B /* LanTransportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanTransportTests.swift; sourceTree = "<group>"; };
+		4DAB08B021D72B494F82524E /* NetworkTestView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkTestView.swift; sourceTree = "<group>"; };
+		BAFAE48E48605CA39A74B0D8 /* NetworkTestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkTestTests.swift; sourceTree = "<group>"; };
 		FF90B0E695CFD46B166A379F /* CryptoKitSessionCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CryptoKitSessionCrypto.swift; sourceTree = "<group>"; };
 		F2F49AB87211C09F7F79E4C6 /* LanNetwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanNetwork.swift; sourceTree = "<group>"; };
 		BD70A8FACA0C2146AED33BE0 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -97,6 +102,7 @@
 				6ECAC02B913556DF029E5606 /* ContentView.swift */,
 				2B664D805DF0D588A98402DD /* Bytes.swift */,
 				2427FF751A408E41BDE05E75 /* Transport */,
+				C98D37F1CD8A71E88AC257B7 /* Debug */,
 				BD70A8FACA0C2146AED33BE0 /* Info.plist */,
 			);
 			path = iosApp;
@@ -108,6 +114,7 @@
 				0ADC1A19BC67D93F07AD02D4 /* ProtocolVectorsTests.swift */,
 				2317E5F35DCDBB7159556DAA /* NearbyConnectionsClientTests.swift */,
 				1F85DBE6D3E6EC8C56D3BE1B /* LanTransportTests.swift */,
+				BAFAE48E48605CA39A74B0D8 /* NetworkTestTests.swift */,
 			);
 			path = iosAppTests;
 			sourceTree = "<group>";
@@ -120,6 +127,14 @@
 				F2F49AB87211C09F7F79E4C6 /* LanNetwork.swift */,
 			);
 			path = Transport;
+			sourceTree = "<group>";
+		};
+		C98D37F1CD8A71E88AC257B7 /* Debug */ = {
+			isa = PBXGroup;
+			children = (
+				4DAB08B021D72B494F82524E /* NetworkTestView.swift */,
+			);
+			path = Debug;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -250,6 +265,7 @@
 				9A4CA9AF5305D3924814A5A3 /* NearbyConnectionsClient.swift in Sources */,
 				C83D295ECD1EB26078E08D35 /* CryptoKitSessionCrypto.swift in Sources */,
 				241D53CA5A092BF9BC2DA263 /* LanNetwork.swift in Sources */,
+				705695D231F279E42E25102A /* NetworkTestView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -264,6 +280,8 @@
 				4EEA64CFC8118B4A6100F0A1 /* LanTransportTests.swift in Sources */,
 				BD531FCC8C0D6BF7BD17628D /* CryptoKitSessionCrypto.swift in Sources */,
 				0B4C09EA64F5FF8C19E12BD0 /* LanNetwork.swift in Sources */,
+				D38064141DFA4FB6A6A0394D /* NetworkTestView.swift in Sources */,
+				BB4C8BB7C726B31C96EFCDA7 /* NetworkTestTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

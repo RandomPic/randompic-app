@@ -6,4 +6,6 @@
         <item quantity="one">%1$d bot</item>
         <item quantity="other">%1$d bots</item>
     </plurals>
+    <!-- Issue #156. -->
+    <string name="network_test">Network test</string>
 </resources>

@@ -6,6 +6,12 @@ struct ContentView: View {
     private let modes = GameModePresets.shared.beta.map(\.name)
 
     var body: some View {
+        NavigationStack {
+            home
+        }
+    }
+
+    private var home: some View {
         VStack(spacing: 16) {
             Text("RandomPic")
                 .font(.largeTitle)
@@ -18,6 +24,12 @@ struct ContentView: View {
                 }
             }
             .accessibilityIdentifier("modes")
+            #if DEBUG
+            // The network test of checkpoint 2 (issue #156), in debug builds only.
+            NavigationLink("Network test") { NetworkTestView() }
+                .padding(.top, 32)
+                .accessibilityIdentifier("network_test")
+            #endif
         }
         .padding()
     }

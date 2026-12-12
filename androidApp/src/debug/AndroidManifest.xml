@@ -10,4 +10,12 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <application>
+        <!-- The network test of checkpoint 2 (issue #156), opened from the start screen. -->
+        <activity
+            android:name=".transport.probe.NetworkTestActivity"
+            android:exported="false"
+            android:label="@string/network_test" />
+    </application>
+
 </manifest>
