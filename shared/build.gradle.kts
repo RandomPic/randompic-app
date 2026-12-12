@@ -73,3 +73,17 @@ tasks.withType<KotlinNativeTest>().configureEach {
     environment("RANDOMPIC_REPO_ROOT", repositoryRoot)
     environment("SIMCTL_CHILD_RANDOMPIC_REPO_ROOT", repositoryRoot)
 }
+
+// The JVM peer of the iOS cross-platform test (issue #44). scripts/test-ios.sh runs it with
+// `java` while xcodebuild runs: a second Gradle build in parallel would wait on the first.
+tasks.register("writeLanPeerClasspath") {
+    val main = kotlin.jvm().compilations.getByName("main")
+    dependsOn(main.compileTaskProvider)
+    val classpath = files(main.output.allOutputs, main.runtimeDependencyFiles)
+    val output = layout.buildDirectory.file("lan-peer.classpath")
+    inputs.files(classpath)
+    outputs.file(output)
+    doLast {
+        output.get().asFile.writeText(classpath.files.joinToString(File.pathSeparator))
+    }
+}
