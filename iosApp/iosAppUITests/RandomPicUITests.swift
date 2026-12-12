@@ -63,7 +63,9 @@ final class RandomPicUITests: XCTestCase {
 
         systemButton(labelled: "Allow Full Access").tap()
 
-        XCTAssertTrue(waitUntilGone(app.staticTexts["0 photos"], timeout: 60), "photos drawn from the library")
+        // 50 photos drawn, sorted by Vision and prepared: 25 to 60 s on the CI simulator, without the
+        // Neural Engine of an iPhone.
+        XCTAssertTrue(waitUntilGone(app.staticTexts["0 photos"], timeout: 180), "photos drawn from the library")
     }
 
     func testARefusalLeadsToThePicker() {
