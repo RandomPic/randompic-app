@@ -33,11 +33,14 @@ fun main(args: Array<String>) {
     val directory = File(args[1]).apply { mkdirs() }
     writePhoto(File(directory, "from-jvm.png"))
     val passed = runBlocking { withTimeoutOrNull(TIMEOUT_MS) { hostOneGuest(port, directory) } }
-    println(if (passed == true) "LAN peer: every step passed" else "LAN peer: FAILED (${passed ?: "timed out"})")
+    say(if (passed == true) "every step passed" else "FAILED (${passed ?: "timed out"})")
     exitProcess(if (passed == true) 0 else 1)
 }
 
 private const val TIMEOUT_MS = 600_000L
+
+/** One line of the peer's log, with its UTC time, to line it up with the XCTest's log. */
+private fun say(text: String) = println("LAN peer ${java.time.Instant.now()}: $text")
 
 private suspend fun hostOneGuest(port: Int, directory: File): Boolean {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -46,16 +49,16 @@ private suspend fun hostOneGuest(port: Int, directory: File): Boolean {
         newClient = { listener -> TcpNearbyClient(platform, JdkSessionCrypto(), listener, scope) },
         assembler = MediaPayloadAssembler(JvmDirectoryMediaFiles(File(directory, "jvm-received"))),
         scope = scope,
-        log = { println("LAN peer: $it") }
+        log = { say(it) }
     )
     var photoChecked = false
     transport.startAdvertising("JVM host")
     // The server starts in the background: say "listening" only once it accepts connections.
     while (platform.boundPort == null) delay(10)
-    println("LAN peer: listening on port ${platform.boundPort} (${InetAddress.getLoopbackAddress().hostAddress})")
+    say("listening on port ${platform.boundPort} (${InetAddress.getLoopbackAddress().hostAddress})")
     try {
         transport.events.collect { event ->
-            println("LAN peer: $event")
+            say("$event")
             when (event) {
                 is TransportEvent.ConnectionRequested -> {
                     File(directory, "jvm-code.txt").writeText(event.pending.authenticationDigits)
