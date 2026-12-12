@@ -1,0 +1,61 @@
+# ADR 0013 — Transport TCP + mDNS sur le réseau local (essai, option c de D2)
+
+- Statut : Proposée (essai de l'issue #44 ; la décision D2 reste Ouverte)
+- Date : 11 décembre 2026
+- Voir aussi : [D2](https://github.com/RandomPic/randompic-spec/blob/main/docs/decisions/D2-jeu-croise-ios-android.md), ADR 0003 (contrat des transports), ADR 0012 (transport Nearby partagé)
+
+## Contexte
+
+L'option c de D2 remplace Nearby par un transport maison : TCP sur le Wi-Fi local (ou le partage
+de connexion de l'hôte), découverte mDNS (NSD sur Android, Bonjour sur iOS). L'issue #44 demande
+un essai sur les deux plateformes, avec chiffrement et code de confirmation, pour que D2 se
+tranche sur des faits.
+
+## Décision
+
+- **Un `NearbyClient` de plus, pas un transport de plus.** `TcpNearbyClient` (`shared/`,
+  `com.randompic.transport.tcp`) implémente l'interface `NearbyClient` de l'ADR 0012. Le
+  `NearbySessionTransport` partagé tourne dessus sans changement : mêmes messages, même liaison
+  photo / identifiant, mêmes filtres et limites. Seuls changent la « radio » et la découverte.
+- **Ce que fournit chaque plateforme** (`LanPlatform`) : un serveur TCP, les connexions sortantes,
+  la publication et la recherche mDNS, la lecture d'une photo locale et l'écriture d'une photo
+  reçue. Les primitives cryptographiques viennent aussi de la plateforme (`SessionCrypto`) : le JDK
+  sur Android et la JVM (`JdkSessionCrypto`), CryptoKit sur iOS. Aucune n'est écrite à la main.
+- **Liaison chiffrée** (`SecureLink`) : échange ECDH éphémère sur P-384, avec engagement (l'initiateur
+  envoie d'abord le hash de sa clé, la révèle en dernier), comme la comparaison numérique du
+  Bluetooth. Un intermédiaire n'a donc qu'une chance sur 10 000 de faire afficher le même code des
+  deux côtés. Du secret et du hash de tout l'échange sortent une clé AES-256-GCM par sens (HKDF-SHA-256)
+  et le code à 4 chiffres. Chaque trame est numérotée dans son sens : une trame modifiée, rejouée,
+  réordonnée ou venue d'une autre connexion ferme la liaison. Trames de 64 Kio au plus.
+  - P-384 plutôt que X25519 : X25519 n'existe sur Android qu'à partir de l'API 33 (minimum de
+    l'app : 26). ML-KEM n'existe pas sur Android.
+- **Messages dans la liaison** : un octet de type, puis accepter, refuser, des octets, ou une photo
+  en morceaux (début avec sa taille, morceaux, fin, confirmation du destinataire, annulation par
+  l'un ou l'autre). Un seul écrivain par pair garde l'ordre des envois : l'en-tête d'une photo
+  précède toujours la photo. Une photo ne réussit chez l'expéditeur qu'une fois confirmée : des
+  octets écrits dans une socket peuvent ne jamais être lus.
+- **Quitter** : l'écrivain envoie ce qui est en file, annule les photos en cours plutôt que de les
+  finir, puis ferme ; un pair qui ne lit plus est coupé après 2 s.
+- **Tests** : la suite de contrat de l'ADR 0003 tourne sur ce client, avec la vraie cryptographie du
+  JDK et un réseau local en mémoire (`TcpContractTest`, `InMemoryLan`). La suite a gagné un
+  `close()` de la salle, pour arrêter les boucles de lecture des connexions encore ouvertes.
+
+## Conséquences
+
+- Les adaptateurs restent minces : NSD et sockets sur Android, Network.framework et CryptoKit
+  sur iOS. Ils suivent dans les PR suivantes de #44, avec un test croisé en CI macOS.
+- Une photo reçue est gardée en mémoire jusqu'à sa fin (15 Mo au plus, `MAX_MEDIA_BYTES`) : assez
+  pour l'essai, à revoir si l'option c est retenue.
+- Une photo en cours retarde les messages suivants vers le même pair (une seule connexion par pair).
+- Le Wi-Fi ou un partage de connexion est obligatoire : c'est la limite connue de l'option c.
+- Google Play encadre la permission « réseau local » (`ACCESS_LOCAL_NETWORK`) au 25 août 2027 : à
+  revérifier si l'option c est retenue (voir D2).
+
+## Options écartées
+
+- **TLS** avec certificats auto-signés : il faudrait quand même un code comparé par les joueurs pour
+  authentifier le pair, et TLS ne s'expose pas de la même façon sur les trois plateformes.
+- **Noise ou une bibliothèque de protocole** : une dépendance de plus à justifier pour quelques
+  dizaines de lignes qui ne font qu'enchaîner les primitives de la plateforme.
+- **Un `SessionTransport` TCP séparé** : il aurait fallu réécrire et retester la liaison des photos,
+  les filtres et les limites déjà dans `NearbySessionTransport`.

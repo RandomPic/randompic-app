@@ -27,6 +27,9 @@ interface TransportContractRoom {
 
     /** Loses the link between [a] and [b], as when a player walks out of range. */
     fun loseLink(a: ContractPhone, b: ContractPhone)
+
+    /** Stops what the room still runs after a test, such as the read loops of open connections. */
+    fun close() {}
 }
 
 /** One phone of a [TransportContractRoom]. */
