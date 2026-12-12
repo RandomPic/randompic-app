@@ -25,7 +25,7 @@ final class LanTransportTests: XCTestCase {
             secret: Data(hex: "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"),
             salt: Data(hex: "000102030405060708090a0b0c"),
             info: Data(hex: "f0f1f2f3f4f5f6f7f8f9"),
-            length: 42
+            length_: 42
         )
         XCTAssertEqual(okm, Data(hex: "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865"))
     }
@@ -44,7 +44,7 @@ final class LanTransportTests: XCTestCase {
         let crypto = CryptoKitSessionCrypto()
         let key = Data((0..<32).map { UInt8($0) })
         let nonce = Data(repeating: 7, count: 12)
-        let sealed = crypto.seal(key: key, nonce: nonce, plaintext: Data("photo".utf8))
+        let sealed = crypto.seal(key: key, nonce: nonce, plaintext_: Data("photo".utf8))
 
         XCTAssertEqual(crypto.unseal(key: key, nonce: nonce, sealed: sealed), Data("photo".utf8))
         var changed = sealed

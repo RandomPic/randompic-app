@@ -5,17 +5,20 @@ import Shared
 /// The cryptography of the TCP transport on iOS (issue #44): CryptoKit's P-384 ECDH, SHA-256,
 /// HKDF-SHA-256 and AES-256-GCM, the same suite as `JdkSessionCrypto` on Android. The handshake
 /// that chains them is the shared `SecureLink`.
+///
+/// Some argument labels end with `_`: Kotlin/Native gives them that name in the `SwiftCrypto`
+/// protocol it generates, and Swift requires the same labels.
 final class CryptoKitSessionCrypto: NSObject, SwiftCrypto {
 
     func newKeyPair() -> SwiftKeyPair {
         P384KeyPair()
     }
 
-    func sha256(data: Data) -> Data {
+    func sha256(data_ data: Data) -> Data {
         Data(SHA256.hash(data: data))
     }
 
-    func hkdf(secret: Data, salt: Data, info: Data, length: Int32) -> Data {
+    func hkdf(secret: Data, salt: Data, info: Data, length_ length: Int32) -> Data {
         HKDF<SHA256>.deriveKey(
             inputKeyMaterial: SymmetricKey(data: secret),
             salt: salt,
@@ -26,7 +29,7 @@ final class CryptoKitSessionCrypto: NSObject, SwiftCrypto {
 
     /// The ciphertext followed by its 16-byte tag. The shared code always gives a 32-byte key and
     /// a 12-byte nonce.
-    func seal(key: Data, nonce: Data, plaintext: Data) -> Data {
+    func seal(key: Data, nonce: Data, plaintext_ plaintext: Data) -> Data {
         do {
             let box = try AES.GCM.seal(plaintext, using: SymmetricKey(data: key), nonce: AES.GCM.Nonce(data: nonce))
             return box.ciphertext + box.tag
