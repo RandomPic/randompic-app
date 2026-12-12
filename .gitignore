@@ -28,3 +28,6 @@ captures/
 .DS_Store
 xcuserdata/
 DerivedData/
+
+# Python caches of the scripts and their tests.
+__pycache__/
