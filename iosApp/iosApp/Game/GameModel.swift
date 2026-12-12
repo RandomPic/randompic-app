@@ -50,6 +50,11 @@ final class GameModel: ObservableObject {
         controller.importFromGallery(source: IosMediaKt.iosMediaSource(swift: PhotoLibrarySource(access: access)))
     }
 
+    /// Lists the library's albums for the filters. They stay in the controller, on this phone.
+    func loadAlbums(access: MediaAccess) {
+        controller.loadGalleryAlbums(source: IosMediaKt.iosMediaSource(swift: PhotoLibrarySource(access: access)))
+    }
+
     /// Brings the photos picked in the system picker. Each is copied to the app's caches under a
     /// name drawn from the picker's identifier, so that a photo picked twice counts once; the
     /// preparer deletes the copy once it has made the one the game sends.
@@ -115,8 +120,11 @@ final class UserDefaultsPlayerStore: NSObject, LocalPlayerStore {
     private static let idKey = "player_id"
     private static let nameKey = "display_name"
 
-    /// The default filters, for this launch only, until the filter settings come (#48, part 2).
-    var importFilters: ImportFilters = IosGameKt.defaultImportFilters()
+    /// Kept between games, under the same names as on Android; they never leave the phone.
+    var importFilters: ImportFilters {
+        get { IosImportFiltersKt.storedImportFilters(defaults: defaults) }
+        set { IosImportFiltersKt.storeImportFilters(defaults: defaults, filters: newValue) }
+    }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults

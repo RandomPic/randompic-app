@@ -92,10 +92,35 @@ final class ScreenshotTests: XCTestCase {
         try verify("scores", ScoreView(ranked: players.sorted { $0.count > $1.count }, isHost: false, showScores: true, onReturnToLobby: {}))
     }
 
+    func testPhotoFilters() throws {
+        try verify("filters", ImportFiltersView(
+            filters: newPlayersFilters(), albums: albums, canChooseAlbums: true, onChange: { _ in }, onDone: {}
+        ))
+    }
+
+    func testPhotoFiltersWithOnlySomeAlbums() throws {
+        let filters = newPlayersFilters().changing(
+            period: .lastYear, albumChoice: .only, excludeScreenshots: nil, excludeSelfies: KotlinBoolean(value: true)
+        )
+        try verify("filters_albums", ImportFiltersView(
+            filters: filters, albums: albums, canChooseAlbums: true, onChange: { _ in }, onDone: {}
+        ))
+    }
+
+    private let albums = [
+        AlbumLine(name: "Holidays 2026", count: 214),
+        AlbumLine(name: "Me", count: 38),
+        AlbumLine(name: "Recipes", count: 12),
+    ]
+
+    private func newPlayersFilters() -> ImportFilters {
+        IosImportFiltersKt.storedImportFilters(defaults: UserDefaults(suiteName: "ScreenshotTests-\(UUID().uuidString)")!)
+    }
+
     private func lobby(isHost: Bool) -> LobbyView {
         LobbyView(
             players: players, isHost: isHost, modeName: "Competitive", modeNames: ["Casual", "Competitive", "Champion"],
-            minimum: 20, canStart: false, onStart: {}, onModeSelected: { _ in }, onMinimumChanged: { _ in }, onLeave: {}, onImport: {}
+            minimum: 20, canStart: false, onStart: {}, onModeSelected: { _ in }, onMinimumChanged: { _ in }, onLeave: {}, onImport: {}, onFilters: {}
         )
     }
 

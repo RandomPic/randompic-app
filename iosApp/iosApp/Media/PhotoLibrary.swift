@@ -34,6 +34,12 @@ enum ImportRoute: Equatable {
         default: self = .picker
         }
     }
+
+    /// True when the player shares the library, wholly or partly.
+    var sharesLibrary: Bool {
+        if case .library = self { return true }
+        return false
+    }
 }
 
 /// The photos of the library the player shares, read with PhotoKit (decision D1). Lists dates,

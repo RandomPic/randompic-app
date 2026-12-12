@@ -52,6 +52,22 @@ final class GameModelTests: XCTestCase {
         XCTAssertEqual(store.displayName, "Antoine P.", "a blank name is not kept")
     }
 
+    func testThePhotoFiltersAreKeptBetweenGames() {
+        let store = UserDefaultsPlayerStore(defaults: defaults)
+        XCTAssertTrue(store.importFilters.excludeScreenshots, "screenshots are left out by default")
+        XCTAssertFalse(store.importFilters.excludeSelfies)
+
+        store.importFilters = store.importFilters
+            .changing(period: .lastMonth, albumChoice: .except, excludeScreenshots: nil, excludeSelfies: KotlinBoolean(value: true))
+            .togglingAlbum(name: "Me")
+
+        let later = UserDefaultsPlayerStore(defaults: defaults).importFilters
+        XCTAssertEqual(later.period, .lastMonth)
+        XCTAssertEqual(later.albumChoice, .except)
+        XCTAssertEqual(later.chosenAlbums, ["Me"])
+        XCTAssertTrue(later.excludeSelfies)
+    }
+
     func testNoGameBeforeTheFirstName() {
         let game = model()
         defer { game.release() }

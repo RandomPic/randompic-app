@@ -31,7 +31,12 @@ data class ImportFilters(
     val chosenAlbums: Set<String> = emptySet(),
     val excludeScreenshots: Boolean = true,
     /** Left out when the phone's classifier finds them (issue #36): documents and screens by default. */
-    val excludedCategories: Set<PhotoCategory> = setOf(PhotoCategory.DOCUMENT, PhotoCategory.SCREEN)
+    val excludedCategories: Set<PhotoCategory> = setOf(PhotoCategory.DOCUMENT, PhotoCategory.SCREEN),
+    /**
+     * Leaves out the photos taken with the front camera, where the platform tells (the iOS
+     * *Selfies* album, decision D1). Off by default: the player chooses it.
+     */
+    val excludeSelfies: Boolean = false
 ) {
     /** The filter chain these settings stand for, with the period counted back from [nowMs]. */
     fun chain(nowMs: Long): List<MediaFilter> = buildList {
@@ -42,12 +47,14 @@ data class ImportFilters(
             AlbumChoice.EXCEPT -> if (chosenAlbums.isNotEmpty()) add(ExcludedAlbumsFilter(chosenAlbums))
         }
         if (excludeScreenshots) add(ScreenshotFilter)
+        if (excludeSelfies) add(SelfieFilter)
         if (excludedCategories.isNotEmpty()) add(ExcludedCategoriesFilter(excludedCategories))
     }
 
     override fun toString(): String =
         "ImportFilters(period=$period, albumChoice=$albumChoice, chosenAlbums=${chosenAlbums.size}, " +
-            "excludeScreenshots=$excludeScreenshots, excludedCategories=${excludedCategories.map { it.name }})"
+            "excludeScreenshots=$excludeScreenshots, excludedCategories=${excludedCategories.map { it.name }}, " +
+            "excludeSelfies=$excludeSelfies)"
 
     private companion object {
         const val DAY_MS = 24L * 60 * 60 * 1_000
