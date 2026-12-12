@@ -45,8 +45,8 @@ Prérequis : JDK 21 ou plus récent (Robolectric l'exige pour le SDK 36 des capt
 | Tests de `shared/` sur la JVM | `./gradlew :shared:jvmTest` |
 | Tests de `shared/` pour la cible Android (sur la JVM) | `./gradlew :shared:testAndroidHostTest` |
 | Vérifier sous Linux que `commonMain` n'utilise aucune API JVM | `./gradlew :shared:compileCommonMainKotlinMetadata` |
-| Tests de `shared/` sur le simulateur iOS (macOS seulement) | `./gradlew :shared:iosSimulatorArm64Test` |
-| Framework iOS pour Xcode (macOS seulement) | `./gradlew :shared:linkDebugFrameworkIosSimulatorArm64` |
+| Vérifications iOS, comme la CI macOS : tests de `shared/` sur le simulateur, framework (macOS seulement) | `scripts/test-ios.sh` |
+| Framework iOS pour le simulateur, pour Xcode (macOS seulement) | `./gradlew :shared:linkDebugFrameworkIosSimulatorArm64` |
 | Tests unitaires Android | `./gradlew :androidApp:testDebugUnitTest` |
 | Enregistrer les captures d'écran de référence | `./gradlew :androidApp:testDebugUnitTest -PrecordScreenshots` |
 | Lint Android | `./gradlew :androidApp:lintDebug` |
@@ -173,7 +173,8 @@ qu'il faut, mets `needs-human`, et passe à autre chose. Ne contourne pas le blo
 ## Budget de CI
 
 2 000 minutes par mois, sans dépassement. Ne relance pas une CI en boucle. La CI macOS (iOS) compte
-environ 10 fois plus : elle ne tourne que si le code iOS ou partagé change.
+environ 10 fois plus : elle ne tourne que si le code iOS ou partagé change (filtre de chemins de
+`.github/workflows/ci-ios.yml`).
 
 ## Langues
 
