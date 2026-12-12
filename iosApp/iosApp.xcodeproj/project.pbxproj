@@ -7,6 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F97BBD2463935AB783DB4E53 /* PhotoSortingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A8AAC9BB805C38D6B836A79 /* PhotoSortingTests.swift */; };
+		D7F0907F8BEE8295B4888627 /* FileAnalysisStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CE8A780B18E6F0745D34744 /* FileAnalysisStore.swift */; };
+		4A7C25DB5BF104DDF147D1D1 /* FileAnalysisStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CE8A780B18E6F0745D34744 /* FileAnalysisStore.swift */; };
+		DB84777B80CFB479CF52CABE /* VisionPhotoClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58136426E15FD305A00AEEE2 /* VisionPhotoClassifier.swift */; };
+		275F30EA1FB853219A75A541 /* VisionPhotoClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58136426E15FD305A00AEEE2 /* VisionPhotoClassifier.swift */; };
 		B87D804447F92822D33E2D4B /* ImportFiltersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2903F89206412B5962D28A62 /* ImportFiltersView.swift */; };
 		4F2EA69D938F11B569BCF16A /* ImportFiltersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2903F89206412B5962D28A62 /* ImportFiltersView.swift */; };
 		A81A02BAD9BC98A6E924D738 /* PhotoImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 550BE6977F0A431BCACF040D /* PhotoImportTests.swift */; };
@@ -67,6 +72,9 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		5A8AAC9BB805C38D6B836A79 /* PhotoSortingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoSortingTests.swift; sourceTree = "<group>"; };
+		9CE8A780B18E6F0745D34744 /* FileAnalysisStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileAnalysisStore.swift; sourceTree = "<group>"; };
+		58136426E15FD305A00AEEE2 /* VisionPhotoClassifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisionPhotoClassifier.swift; sourceTree = "<group>"; };
 		2903F89206412B5962D28A62 /* ImportFiltersView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportFiltersView.swift; sourceTree = "<group>"; };
 		550BE6977F0A431BCACF040D /* PhotoImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoImportTests.swift; sourceTree = "<group>"; };
 		5345AE1DBE864B1AF44260DA /* PhotoPreparer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoPreparer.swift; sourceTree = "<group>"; };
@@ -123,6 +131,8 @@
 		8CA49FC5CA5233B7A2DF8C12 /* Media */ = {
 			isa = PBXGroup;
 			children = (
+				9CE8A780B18E6F0745D34744 /* FileAnalysisStore.swift */,
+				58136426E15FD305A00AEEE2 /* VisionPhotoClassifier.swift */,
 				5345AE1DBE864B1AF44260DA /* PhotoPreparer.swift */,
 				A4599576F46704482A3A23D1 /* PhotoLibrary.swift */,
 			);
@@ -167,6 +177,7 @@
 		E952F02BB3F4665308C25D7C /* iosAppTests */ = {
 			isa = PBXGroup;
 			children = (
+				5A8AAC9BB805C38D6B836A79 /* PhotoSortingTests.swift */,
 				550BE6977F0A431BCACF040D /* PhotoImportTests.swift */,
 				1E3A9833A1AC0EB7FE3CEEB9 /* Screenshots */,
 				CA4DE2EBA094094A0E187FFE /* ScreenshotTests.swift */,
@@ -363,6 +374,8 @@
 				A34FF8A3B7EA3656D1D2D55F /* PhotoLibrary.swift in Sources */,
 				B0FC3025A31FFA0AB14CB1DA /* PhotoPreparer.swift in Sources */,
 				4F2EA69D938F11B569BCF16A /* ImportFiltersView.swift in Sources */,
+				275F30EA1FB853219A75A541 /* VisionPhotoClassifier.swift in Sources */,
+				4A7C25DB5BF104DDF147D1D1 /* FileAnalysisStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -394,6 +407,9 @@
 				69406698DF8D9503B33CB2BC /* PhotoPreparer.swift in Sources */,
 				A81A02BAD9BC98A6E924D738 /* PhotoImportTests.swift in Sources */,
 				B87D804447F92822D33E2D4B /* ImportFiltersView.swift in Sources */,
+				DB84777B80CFB479CF52CABE /* VisionPhotoClassifier.swift in Sources */,
+				D7F0907F8BEE8295B4888627 /* FileAnalysisStore.swift in Sources */,
+				F97BBD2463935AB783DB4E53 /* PhotoSortingTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -108,6 +108,17 @@ final class ScreenshotTests: XCTestCase {
         ))
     }
 
+    func testPhotoFiltersWithTheSortingOfThePhotos() throws {
+        // Documents left out (the default), screens kept, the library being sorted in the lobby.
+        let filters = newPlayersFilters().togglingCategory(name: "screen")
+        try verify("filters_sorting", ImportFiltersView(
+            filters: filters, albums: albums, canChooseAlbums: true, onChange: { _ in }, onDone: {},
+            categories: ["document", "screen"],
+            analysis: AnalysisProgress(analyzed: 120, toAnalyze: 450, classifierFailed: false),
+            onAnalyzeAgain: {}, onClearAnalysis: {}
+        ))
+    }
+
     private let albums = [
         AlbumLine(name: "Holidays 2026", count: 214),
         AlbumLine(name: "Me", count: 38),

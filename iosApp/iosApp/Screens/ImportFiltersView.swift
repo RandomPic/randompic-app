@@ -17,6 +17,14 @@ struct ImportFiltersView: View {
     let canChooseAlbums: Bool
     let onChange: (ImportFilters) -> Void
     let onDone: () -> Void
+    /// The categories this phone can find, by name ("document", "screen"); none without Vision.
+    var categories: [String] = []
+    /// Where the sorting of the library stands (issue #49); nil before it starts.
+    var analysis: AnalysisProgress? = nil
+    /// Sorts the library again from the start; nil hides the sorting settings.
+    var onAnalyzeAgain: (() -> Void)? = nil
+    /// Forgets the sorting; nil hides the sorting settings.
+    var onClearAnalysis: (() -> Void)? = nil
 
     var body: some View {
         ScreenBackground {
@@ -34,6 +42,12 @@ struct ImportFiltersView: View {
                         ChoiceRow(label: "Leave out selfies", control: .toggle(filters.excludeSelfies)) {
                             onChange(change(excludeSelfies: !filters.excludeSelfies))
                         }
+                        ForEach(categories, id: \.self) { name in
+                            ChoiceRow(label: Self.categoryLabel(name), control: .toggle(filters.excludesCategory(name: name))) {
+                                onChange(filters.togglingCategory(name: name))
+                            }
+                            .accessibilityIdentifier("category_\(name)")
+                        }
                         heading("Taken")
                         ForEach(Self.periods, id: \.0) { period, label in
                             ChoiceRow(label: label, control: .radio(filters.period == period)) { onChange(change(period: period)) }
@@ -44,6 +58,17 @@ struct ImportFiltersView: View {
                         }
                         if filters.albumChoice != .all {
                             albumList
+                        }
+                        if !categories.isEmpty, let onAnalyzeAgain, let onClearAnalysis {
+                            heading("Photo sorting")
+                            note(Self.analysisStatus(analysis), color: Palette.textSecondary)
+                            HStack(spacing: 24) {
+                                Button("Sort again", action: onAnalyzeAgain).accessibilityIdentifier("analysis_again")
+                                Button("Forget the sorting", action: onClearAnalysis).accessibilityIdentifier("analysis_clear")
+                            }
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(Palette.secondary)
+                            .padding(.vertical, 4)
                         }
                     }
                 }
@@ -89,6 +114,27 @@ struct ImportFiltersView: View {
             excludeScreenshots: excludeScreenshots.map { KotlinBoolean(value: $0) },
             excludeSelfies: excludeSelfies.map { KotlinBoolean(value: $0) }
         )
+    }
+
+    /// What the player reads for a category, as on Android.
+    static func categoryLabel(_ name: String) -> String {
+        switch name {
+        case "document": return "Leave out documents and papers"
+        case "screen": return "Leave out photos of screens"
+        case "receipt": return "Leave out receipts"
+        case "whiteboard": return "Leave out whiteboards"
+        default: return "Leave out other detected photos"
+        }
+    }
+
+    /// Where the sorting of the library stands, as on Android.
+    static func analysisStatus(_ analysis: AnalysisProgress?) -> String {
+        guard let analysis else {
+            return "Your photos are sorted on this phone while you wait in the lobby. The result stays on this phone."
+        }
+        if analysis.classifierFailed { return "Photos could not be sorted on this phone. They are all kept." }
+        if analysis.done { return "Your photos are sorted. Only new photos will be sorted next time." }
+        return "Sorting your photos: \(analysis.analyzed) of \(analysis.toAnalyze)"
     }
 
     static let periods: [(ImportPeriod, String)] = [

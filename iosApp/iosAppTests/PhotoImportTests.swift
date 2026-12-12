@@ -156,7 +156,9 @@ final class PhotoImportTests: XCTestCase {
             simulatedGames: IosGameKt.iosSimulatedGames(
                 files: SimulatedGameFiles(directory: directory.appendingPathComponent("received")),
                 sampleImages: DrawnSampleImages()
-            )
+            ),
+            classifier: nil,
+            analysisStore: nil
         )
         let game = GameModel(controller: controller)
         defer { game.release() }
