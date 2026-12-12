@@ -108,7 +108,10 @@ final class RandomPicUITests: XCTestCase {
 
         enterName("Alex")
         app.buttons["simulated_game_3"].tap()
-        XCTAssertTrue(app.buttons["import_photos"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["connection_code"].waitForExistence(timeout: 30))
+        try audit("connection", into: &issues)
+
+        acceptPlayers(3)
         try audit("lobby", into: &issues)
 
         app.buttons["photo_filters"].tap()
@@ -125,6 +128,7 @@ final class RandomPicUITests: XCTestCase {
         try app.performAccessibilityAudit { issue in
             let element = issue.element.map { "\($0.elementType.rawValue) \"\($0.label)\" \($0.identifier)" } ?? "no element"
             found.append("\(screen): \(issue.compactDescription) (\(element)): \(issue.detailedDescription)")
+            print("ACCESSIBILITY \(found.last!)")
             return true // Kept here, and failed once all the screens are audited.
         }
         issues += found
@@ -146,7 +150,22 @@ final class RandomPicUITests: XCTestCase {
         XCTAssertTrue(app.buttons["host_game"].waitForExistence(timeout: 60))
         enterName("Alex")
         app.buttons["simulated_game_2"].tap()
+        acceptPlayers(2)
         XCTAssertTrue(app.buttons["import_photos"].waitForExistence(timeout: 30), "the lobby")
+    }
+
+    /// Accepts the simulated players one by one, as the host does once the codes match: until then,
+    /// their question covers the lobby.
+    private func acceptPlayers(_ count: Int) {
+        let code = app.staticTexts["connection_code"]
+        for _ in 0..<count {
+            XCTAssertTrue(code.waitForExistence(timeout: 30), "a player asks to join")
+            let shown = code.label
+            app.buttons["accept_connection"].tap()
+            // The next player's question takes the place of this one.
+            _ = wait(until: NSPredicate(format: "exists == false OR label != %@", shown), on: code, timeout: 10)
+        }
+        XCTAssertTrue(app.staticTexts["Ana (sim)"].waitForExistence(timeout: 10), "the players are in the lobby")
     }
 
     /// The app's own explanation, before the system's question (decision D1).
@@ -185,7 +204,11 @@ final class RandomPicUITests: XCTestCase {
     }
 
     private func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
-        let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
-        return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
+        wait(until: NSPredicate(format: "exists == false"), on: element, timeout: timeout)
+    }
+
+    private func wait(until predicate: NSPredicate, on element: XCUIElement, timeout: TimeInterval) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
     }
 }
