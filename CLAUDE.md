@@ -45,7 +45,7 @@ Prérequis : JDK 21 ou plus récent (Robolectric l'exige pour le SDK 36 des capt
 | Tests de `shared/` sur la JVM | `./gradlew :shared:jvmTest` |
 | Tests de `shared/` pour la cible Android (sur la JVM) | `./gradlew :shared:testAndroidHostTest` |
 | Vérifier sous Linux que `commonMain` n'utilise aucune API JVM | `./gradlew :shared:compileCommonMainKotlinMetadata` |
-| Vérifications iOS, comme la CI macOS : tests de `shared/` sur le simulateur, framework (macOS seulement) | `scripts/test-ios.sh` |
+| Vérifications iOS, comme la CI macOS : tests de `shared/` sur le simulateur, framework, build et XCTest de `iosApp/` (macOS seulement) | `scripts/test-ios.sh` |
 | Framework iOS pour le simulateur, pour Xcode (macOS seulement) | `./gradlew :shared:linkDebugFrameworkIosSimulatorArm64` |
 | Tests unitaires Android | `./gradlew :androidApp:testDebugUnitTest` |
 | Enregistrer les captures d'écran de référence | `./gradlew :androidApp:testDebugUnitTest -PrecordScreenshots` |
@@ -62,6 +62,10 @@ JVM (Robolectric) et comparent chaque capture à sa référence dans `androidApp
 voulu, enregistre les références et relis les PNG dans le diff. Tu peux ouvrir ces PNG pour voir un
 écran sans émulateur. En CI, une capture qui diffère imprime dans le journal son image de comparaison
 (référence | différence | nouvelle capture) en base64, entre `BEGIN-SCREENSHOT` et `END-SCREENSHOT`.
+
+**App iOS** : projet Xcode écrit à la main (ADR 0011). Un fichier Swift ajouté doit aussi l'être
+dans `iosApp/iosApp.xcodeproj/project.pbxproj` (fichier sensible). Sans Mac, seule la CI macOS le
+compile : lis son journal.
 
 **Simulations de parties** : ce sont des tests de `shared/src/commonTest` qui jouent des parties à
 N joueurs sur le faux transport (issue #16). Elles tournent avec `./gradlew :shared:jvmTest`.
