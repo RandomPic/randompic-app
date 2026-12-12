@@ -1,4 +1,4 @@
-package com.randompic.android.simulation
+package com.randompic.app.simulation
 
 import com.randompic.transport.SessionTransport
 import com.randompic.transport.TransportEvent

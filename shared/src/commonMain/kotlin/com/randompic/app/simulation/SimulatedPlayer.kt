@@ -1,4 +1,4 @@
-package com.randompic.android.simulation
+package com.randompic.app.simulation
 
 import com.randompic.game.voteOptions
 import com.randompic.model.SessionState

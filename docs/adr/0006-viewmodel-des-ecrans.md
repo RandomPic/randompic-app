@@ -4,6 +4,9 @@
 [D3 — Partage du code](https://github.com/RandomPic/randompic-spec/blob/main/docs/decisions/D3-partage-du-code.md)
 · **Issue :** #18
 
+> Depuis l'ADR 0014 (#47), le corps de `GameViewModel` vit dans `shared/` (`GameController`), pour
+> les écrans iOS ; `GameViewModel` n'en est plus qu'une enveloppe.
+
 ## Contexte
 
 - Le `MainViewModel` du prototype contenait toute la logique de session ; elle vit désormais dans

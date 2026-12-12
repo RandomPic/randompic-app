@@ -10,7 +10,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.randompic.android.game.GameViewModel
 import com.randompic.android.game.NearbySessionFactory
 import com.randompic.android.game.ProcessViewModels
-import com.randompic.android.game.Role
+import com.randompic.app.Role
 import com.randompic.android.game.SharedPrefsLocalPlayerStore
 import com.randompic.android.media.AndroidMediaPreparer
 import com.randompic.android.media.FileAnalysisStore

@@ -1,6 +1,6 @@
-package com.randompic.android.game
+package com.randompic.app
 
-import org.junit.Test
+import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PickedPhotosTest {

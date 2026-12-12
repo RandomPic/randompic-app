@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.randompic.app.GameError
 import com.randompic.game.GameModePresets
 import com.randompic.media.AlbumChoice
 import com.randompic.media.AlbumSummary
@@ -17,6 +18,9 @@ import com.randompic.model.NoConstraint
 import com.randompic.model.Session
 import com.randompic.model.SessionState
 import com.randompic.session.ClientPhase
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.update
@@ -26,9 +30,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 /** Photos drawn from the gallery up to the session's minimum (decision D1, issue #34). */
 @OptIn(ExperimentalCoroutinesApi::class)

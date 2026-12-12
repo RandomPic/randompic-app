@@ -2,7 +2,7 @@ package com.randompic.android.ui
 
 import androidx.annotation.StringRes
 import com.randompic.android.R
-import com.randompic.android.game.GameError
+import com.randompic.app.GameError
 import com.randompic.session.ClientError
 import com.randompic.session.HostError
 import com.randompic.transport.TransportOperation

@@ -1,4 +1,4 @@
-package com.randompic.android.simulation
+package com.randompic.app.simulation
 
 import com.randompic.game.GameModePresets
 import com.randompic.model.NoConstraint
@@ -7,6 +7,7 @@ import com.randompic.session.DEFAULT_REVEAL_HOLD_MS
 import com.randompic.session.HostSession
 import com.randompic.session.LocalPlayer
 import kotlin.random.Random
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
@@ -18,7 +19,6 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.junit.Test
 
 /**
  * The debug build's simulated game (issue #19) on the JVM: the real host controller of this phone

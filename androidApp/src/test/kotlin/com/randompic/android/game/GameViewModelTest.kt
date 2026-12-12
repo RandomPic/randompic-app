@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.randompic.app.GameError
+import com.randompic.app.Role
 import com.randompic.game.GameModePresets
 import com.randompic.model.Round
 import com.randompic.model.Session
@@ -14,6 +16,10 @@ import com.randompic.session.ClientPhase
 import com.randompic.session.HostError
 import com.randompic.transport.DiscoveredEndpoint
 import com.randompic.transport.PendingConnection
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.update
@@ -23,10 +29,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 /** The view model only forwards taps to the session and renders its state (issue #18). */
 @OptIn(ExperimentalCoroutinesApi::class)

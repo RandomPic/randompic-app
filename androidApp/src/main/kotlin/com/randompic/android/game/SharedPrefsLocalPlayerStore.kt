@@ -1,25 +1,13 @@
 package com.randompic.android.game
 
 import android.content.Context
+import com.randompic.app.LocalPlayerStore
 import com.randompic.media.AlbumChoice
 import com.randompic.media.ImportFilters
 import com.randompic.media.ImportPeriod
 import com.randompic.media.PhotoCategory
 import com.randompic.model.sanitizeDisplayName
 import java.util.UUID
-
-/**
- * This phone's player: a stable id, generated once, and the name the player types. The name is
- * empty until the player chooses one: the phone's model is never used, since it is shown to every
- * phone nearby (audit S9).
- */
-interface LocalPlayerStore {
-    val playerId: String
-    var displayName: String
-
-    /** The free filters of the gallery import (issue #35), kept between games. Never leave the phone. */
-    var importFilters: ImportFilters
-}
 
 /**
  * Keeps the player in the app's private preferences, as the prototype did. The id is the only
