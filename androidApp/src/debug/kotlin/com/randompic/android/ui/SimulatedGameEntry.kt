@@ -1,5 +1,6 @@
 package com.randompic.android.ui
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,14 +11,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.randompic.android.R
 import com.randompic.android.game.SimulatedGames
+import com.randompic.android.transport.probe.NetworkTestActivity
 
-/** Debug builds only (issue #19): hosts a game against 2 to 5 simulated players. */
+/** Debug builds only (issue #19): hosts a game against 2 to 5 simulated players, or opens the network test (#156). */
 @Composable
 fun SimulatedGameEntry(enabled: Boolean, onStart: (simulatedPlayers: Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
@@ -38,8 +41,19 @@ fun SimulatedGameEntry(enabled: Boolean, onStart: (simulatedPlayers: Int) -> Uni
                 }
             }
         }
+        // The network test of checkpoint 2 (issue #156).
+        val context = LocalContext.current
+        TextButton(
+            onClick = { context.startActivity(Intent(context, NetworkTestActivity::class.java)) },
+            modifier = Modifier.testTag(NETWORK_TEST_TAG)
+        ) {
+            Text(stringResource(R.string.network_test))
+        }
     }
 }
+
+/** The Compose tests' handle on the button that opens the network test. */
+const val NETWORK_TEST_TAG = "network_test"
 
 /** The Compose tests' handle on the button that starts a game against [count] simulated players. */
 fun simulatedGameTag(count: Int) = "simulated_game_$count"
