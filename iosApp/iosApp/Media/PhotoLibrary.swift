@@ -40,6 +40,32 @@ enum ImportRoute: Equatable {
         if case .library = self { return true }
         return false
     }
+
+    /// True when a tap on the import button first lets the player change which photos they share:
+    /// only some are, and the system no longer offers it by itself (Info.plist). On Android 14+,
+    /// each tap asks again for the same reason.
+    var offersToChangeSharedPhotos: Bool {
+        self == .library(.limited)
+    }
+}
+
+/// Runs its action the first time it is called, and never again: the system may answer the
+/// picker of the shared photos twice.
+final class CallOnce {
+    private let lock = NSLock()
+    private var action: (() -> Void)?
+
+    init(_ action: @escaping () -> Void) {
+        self.action = action
+    }
+
+    func callAsFunction() {
+        lock.lock()
+        let action = self.action
+        self.action = nil
+        lock.unlock()
+        action?()
+    }
 }
 
 /// The photos of the library the player shares, read with PhotoKit (decision D1). Lists dates,

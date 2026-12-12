@@ -33,6 +33,27 @@ final class PhotoImportTests: XCTestCase {
         XCTAssertFalse(ImportRoute(.denied).sharesLibrary)
     }
 
+    func testOnlyAPartlySharedLibraryOffersToChangeItsPhotos() {
+        XCTAssertTrue(ImportRoute(.limited).offersToChangeSharedPhotos, "as each tap asks again on Android 14+")
+        XCTAssertFalse(ImportRoute(.authorized).offersToChangeSharedPhotos, "everything is shared already")
+        XCTAssertFalse(ImportRoute(.notDetermined).offersToChangeSharedPhotos, "the app explains, then the system asks")
+        XCTAssertFalse(ImportRoute(.denied).offersToChangeSharedPhotos, "the picker needs no access")
+    }
+
+    func testTheImportGoesOnOnceEvenWhenTheSystemAnswersTwice() {
+        let lock = NSLock()
+        var calls = 0
+        let goOn = CallOnce {
+            lock.lock()
+            calls += 1
+            lock.unlock()
+        }
+        goOn()
+        goOn()
+        DispatchQueue.concurrentPerform(iterations: 50) { _ in goOn() }
+        XCTAssertEqual(calls, 1)
+    }
+
     func testALibraryPhotoIsAddressedByItsIdentifierAlone() {
         let id = "8C1B2C64-6E50-4B57-9F4B-0C2B5B1D2E7A/L0/001"
         let uri = LibraryPhotoURI.of(localIdentifier: id)

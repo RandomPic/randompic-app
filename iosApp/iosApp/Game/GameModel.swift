@@ -4,6 +4,7 @@ import Photos
 import PhotosUI
 import Shared
 import SwiftUI
+import UIKit
 
 /// The game screens' state (issue #47): the shared `GameController` (ADR 0014), observed from
 /// SwiftUI. The screens call the controller for every tap; it holds every rule.
@@ -43,6 +44,22 @@ final class GameModel: ObservableObject {
     func askForLibrary() async -> ImportRoute {
         let route = ImportRoute(await PHPhotoLibrary.requestAuthorization(for: .readWrite))
         return route == .explain ? .picker : route
+    }
+
+    /// With only some photos shared: the system's picker of those photos, so the player can change
+    /// them before the draw; then `next`, on the main thread, whether they changed them or not.
+    func changeSharedPhotos(then next: @escaping () -> Void) {
+        guard let presenter = Self.topViewController() else { return next() }
+        let goOn = CallOnce { DispatchQueue.main.async(execute: next) }
+        PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: presenter) { _ in goOn() }
+    }
+
+    /// The screen on top, to present the system's picker from.
+    private static func topViewController() -> UIViewController? {
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        var top = (windows.first(where: \.isKeyWindow) ?? windows.first)?.rootViewController
+        while let presented = top?.presentedViewController { top = presented }
+        return top
     }
 
     /// Draws the photos the player still needs from the library, through the player's filters.
