@@ -51,12 +51,21 @@ tranche sur des faits.
   code des deux côtés, échange un message et une photo dans chaque sens. Les runners macOS Apple
   Silicon de GitHub n'ont pas de virtualisation imbriquée, donc pas d'émulateur Android : le pair
   JVM tient le rôle d'Android, et l'adaptateur Android se teste à part sur émulateur Linux.
+- **Android** : `AndroidLanPlatform` (NSD, `ServerSocket`/`Socket`), branché par
+  `lanSessionTransport`. Le code JDK commun à la JVM et à Android (`JdkSessionCrypto`,
+  `SocketByteLink`) vit dans le source set intermédiaire `jvmAndAndroidMain` de `shared/`. Les
+  sockets demandent la permission `INTERNET`, même vers le réseau local : elle n'est déclarée que
+  dans le manifeste debug tant que D2 n'a pas retenu l'option c, et la release garde ses
+  permissions. Le test instrumenté `AndroidLanTransportTest` fait jouer deux transports du même
+  émulateur (sockets, cryptographie d'Android, découverte NSD).
 - Une photo reçue est gardée en mémoire jusqu'à sa fin (15 Mo au plus, `MAX_MEDIA_BYTES`) : assez
   pour l'essai, à revoir si l'option c est retenue.
 - Une photo en cours retarde les messages suivants vers le même pair (une seule connexion par pair).
 - Le Wi-Fi ou un partage de connexion est obligatoire : c'est la limite connue de l'option c.
 - Google Play encadre la permission « réseau local » (`ACCESS_LOCAL_NETWORK`) au 25 août 2027 : à
-  revérifier si l'option c est retenue (voir D2).
+  revérifier si l'option c est retenue (voir D2). Android 17 l'impose aux apps qui ciblent l'API
+  37 ; une adresse obtenue par la résolution NSD en reste dispensée, c'est pourquoi la connexion à
+  un téléphone trouvé passe toujours par cette résolution.
 
 ## Options écartées
 
