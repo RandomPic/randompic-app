@@ -1,0 +1,148 @@
+import SwiftUI
+import UIKit
+import XCTest
+
+/// The game screens drawn on this simulator and compared with their references in Screenshots/
+/// (issue #47). A missing or different capture fails, and is printed in the log in base64 so that
+/// it can be looked at and committed without a Mac.
+@MainActor
+final class ScreenshotTests: XCTestCase {
+
+    private let players = [
+        PlayerLine(id: "a", name: "Antoine", count: 24),
+        PlayerLine(id: "b", name: "Ana", count: 31),
+        PlayerLine(id: "c", name: "Ben", count: 12),
+        PlayerLine(id: "d", name: "Chloé", count: 20),
+    ]
+
+    func testStart() throws {
+        try verify("start", StartView(
+            displayName: "Antoine", discovering: false, connecting: false, hosts: [],
+            onNameChanged: { _ in }, onHost: {}, onJoin: {}, onCancelJoin: {}, onHostSelected: { _ in }
+        ) { EmptyView() })
+    }
+
+    func testStartWithoutAName() throws {
+        try verify("start_no_name", StartView(
+            displayName: "", discovering: false, connecting: false, hosts: [],
+            onNameChanged: { _ in }, onHost: {}, onJoin: {}, onCancelJoin: {}, onHostSelected: { _ in }
+        ) { EmptyView() })
+    }
+
+    func testLookingForGames() throws {
+        try verify("start_searching", StartView(
+            displayName: "Antoine", discovering: true, connecting: false,
+            hosts: [HostLine(id: "1", name: "Ana's iPhone"), HostLine(id: "2", name: "Pixel 9")],
+            onNameChanged: { _ in }, onHost: {}, onJoin: {}, onCancelJoin: {}, onHostSelected: { _ in }
+        ) { EmptyView() })
+    }
+
+    func testLobbyOfTheHost() throws {
+        try verify("lobby_host", lobby(isHost: true))
+    }
+
+    func testLobbyOfAGuest() throws {
+        try verify("lobby_guest", lobby(isHost: false))
+    }
+
+    func testConnectionCode() throws {
+        try verify("connection_code", ZStack {
+            lobby(isHost: true)
+            ConnectionConfirmView(phoneName: "Pixel 9", code: "4821", onAccept: {}, onDecline: {})
+        })
+    }
+
+    func testRound() throws {
+        try verify("round", RoundView(
+            photoURI: nil, roundKey: "m1", options: players, hasVoted: false,
+            deadlineMs: 1_012_000, onVote: { _ in }, now: { Date(timeIntervalSince1970: 1_000) }
+        ))
+    }
+
+    func testRoundAfterTheVote() throws {
+        try verify("round_voted", RoundView(
+            photoURI: nil, roundKey: "m1", options: players, hasVoted: true,
+            deadlineMs: 1_004_000, onVote: { _ in }, now: { Date(timeIntervalSince1970: 1_000) }
+        ))
+    }
+
+    func testReveal() throws {
+        try verify("reveal", RevealView(photoURI: nil, ownerName: "Ana", isHost: true, onNext: {}))
+    }
+
+    func testScores() throws {
+        try verify("scores", ScoreView(ranked: players.sorted { $0.count > $1.count }, isHost: false, showScores: true, onReturnToLobby: {}))
+    }
+
+    private func lobby(isHost: Bool) -> LobbyView {
+        LobbyView(
+            players: players, isHost: isHost, modeName: "Competitive", modeNames: ["Casual", "Competitive", "Champion"],
+            minimum: 20, canStart: false, onStart: {}, onModeSelected: { _ in }, onMinimumChanged: { _ in }, onLeave: {}
+        )
+    }
+
+    // MARK: - Capture and comparison
+
+    /// An iPhone 15's screen, in points.
+    private static let size = CGSize(width: 390, height: 844)
+
+    private func verify<V: View>(_ name: String, _ view: V, file: StaticString = #filePath, line: UInt = #line) throws {
+        let renderer = ImageRenderer(content: view.frame(width: Self.size.width, height: Self.size.height).environment(\.colorScheme, .dark))
+        renderer.scale = 2
+        let image = try XCTUnwrap(renderer.uiImage, "\(name) could not be drawn", file: file, line: line)
+        let png = try XCTUnwrap(image.pngData(), file: file, line: line)
+
+        let reference = Bundle(for: Self.self).url(forResource: name, withExtension: "png", subdirectory: "Screenshots")
+            .flatMap { UIImage(contentsOfFile: $0.path) }
+        guard let reference else {
+            report(name, png)
+            XCTFail("\(name): no reference in iosAppTests/Screenshots; the capture is in the log", file: file, line: line)
+            return
+        }
+        let difference = Self.differingPixels(image, reference)
+        if difference > 0.002 {
+            report(name, png)
+            XCTFail("\(name) differs from its reference on \(Int(difference * 1000)) ‰ of its pixels; the capture is in the log", file: file, line: line)
+        }
+    }
+
+    /// The share of pixels that differ noticeably, or 1 when the sizes differ.
+    private static func differingPixels(_ a: UIImage, _ b: UIImage) -> Double {
+        guard let left = rgba(a), let right = rgba(b), left.count == right.count else { return 1 }
+        var differing = 0
+        for index in stride(from: 0, to: left.count, by: 4) {
+            let delta = (0..<3).map { abs(Int(left[index + $0]) - Int(right[index + $0])) }.max() ?? 0
+            if delta > 16 { differing += 1 }
+        }
+        return Double(differing) / Double(left.count / 4)
+    }
+
+    private static func rgba(_ image: UIImage) -> [UInt8]? {
+        guard let cgImage = image.cgImage else { return nil }
+        let width = cgImage.width, height = cgImage.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(
+                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return false }
+            context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        return drawn ? pixels : nil
+    }
+
+    /// Prints the capture in lines short enough for the CI log, and keeps a copy in the temporary folder.
+    private func report(_ name: String, _ png: Data) {
+        let encoded = png.base64EncodedString()
+        print("BEGIN-IOS-SCREENSHOT \(name)")
+        var start = encoded.startIndex
+        while start < encoded.endIndex {
+            let end = encoded.index(start, offsetBy: 4_000, limitedBy: encoded.endIndex) ?? encoded.endIndex
+            print(encoded[start..<end])
+            start = end
+        }
+        print("END-IOS-SCREENSHOT")
+        try? png.write(to: FileManager.default.temporaryDirectory.appendingPathComponent("\(name).png"))
+    }
+}

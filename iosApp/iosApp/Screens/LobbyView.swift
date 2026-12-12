@@ -1,0 +1,96 @@
+import Shared
+import SwiftUI
+
+/// The minimum the host can set (decision D1), from shared/.
+let minimumRange: ClosedRange<Int> = Int(IosGameKt.MIN_PHOTOS_LOWEST)...Int(IosGameKt.MIN_PHOTOS_HIGHEST)
+
+/// A player as the lobby, the vote and the scores list them.
+struct PlayerLine: Identifiable, Equatable {
+    let id: String
+    let name: String
+    /// Photos brought in the lobby, points on the score screen.
+    var count: Int = 0
+}
+
+/// The lobby: who has joined and how many photos each one brings. The host picks the mode, sets
+/// the photos each player must bring, and starts the game once `canStart`. A player still short of
+/// the minimum shows their count in red, so the room sees who must import more (decision D1).
+/// The photo import arrives with #48.
+struct LobbyView: View {
+    let players: [PlayerLine]
+    let isHost: Bool
+    let modeName: String
+    let modeNames: [String]
+    /// Null when the mode asks for no minimum.
+    let minimum: Int?
+    let canStart: Bool
+    let onStart: () -> Void
+    let onModeSelected: (String) -> Void
+    let onMinimumChanged: (Int) -> Void
+    let onLeave: () -> Void
+
+    /// How far each tap on − or + moves the minimum, within `minimumRange`.
+    static let minimumStep = 10
+
+    var body: some View {
+        ScreenBackground {
+            VStack(spacing: 0) {
+                HStack {
+                    Button("Leave", action: onLeave)
+                    Spacer()
+                    if isHost {
+                        Menu("Mode: \(modeName)") {
+                            ForEach(modeNames, id: \.self) { name in
+                                Button(name) { onModeSelected(name) }
+                            }
+                        }
+                        .foregroundStyle(Palette.secondary)
+                        .accessibilityIdentifier("mode_menu")
+                    } else {
+                        Text(modeName).foregroundStyle(Palette.textSecondary)
+                    }
+                }
+                Text("Session Lobby").font(.largeTitle.bold()).padding(.top, 24).padding(.bottom, 8)
+                Text("Waiting for players to join…").foregroundStyle(Palette.textSecondary)
+                    .padding(.bottom, minimum == nil ? 32 : 8)
+                if let minimum {
+                    minimumRow(minimum).padding(.bottom, 16)
+                }
+                ScrollView {
+                    VStack(spacing: 12) {
+                        ForEach(players) { player in
+                            CardRow(title: player.name) {
+                                Text(player.count == 1 ? "1 photo" : "\(player.count) photos")
+                                    .foregroundStyle(minimum.map { player.count < $0 } == true ? Palette.error : Palette.textSecondary)
+                            }
+                        }
+                    }
+                }
+                Spacer(minLength: 24)
+                if isHost {
+                    Button("START GAME", action: onStart).buttonStyle(GameButtonStyle()).disabled(!canStart)
+                        .accessibilityIdentifier("start_game")
+                } else {
+                    Text("Host is configuring the game…").font(.subheadline).foregroundStyle(Palette.textSecondary)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func minimumRow(_ minimum: Int) -> some View {
+        let label = Text("At least \(minimum) photos each").font(.headline)
+        if isHost {
+            HStack {
+                Button("−") { onMinimumChanged(max(minimum - Self.minimumStep, minimumRange.lowerBound)) }
+                    .disabled(minimum <= minimumRange.lowerBound)
+                label
+                Button("+") { onMinimumChanged(min(minimum + Self.minimumStep, minimumRange.upperBound)) }
+                    .disabled(minimum >= minimumRange.upperBound)
+            }
+            .font(.title2)
+        } else {
+            label
+        }
+    }
+}

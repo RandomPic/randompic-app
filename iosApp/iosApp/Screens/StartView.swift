@@ -1,0 +1,105 @@
+import SwiftUI
+
+/// A phone found nearby, as the start screen lists it.
+struct HostLine: Identifiable, Equatable {
+    let id: String
+    let name: String
+}
+
+/// The first screen: the player's name, then host or join. While joining, it lists the hosts found
+/// nearby, or says it is waiting for the host once one is chosen.
+struct StartView<Extra: View>: View {
+    let displayName: String
+    let discovering: Bool
+    let connecting: Bool
+    let hosts: [HostLine]
+    let onNameChanged: (String) -> Void
+    let onHost: () -> Void
+    let onJoin: () -> Void
+    let onCancelJoin: () -> Void
+    let onHostSelected: (String) -> Void
+    /// Under the buttons: the debug build's simulated game (issue #19).
+    @ViewBuilder var extra: Extra
+
+    @State private var name: String
+
+    init(
+        displayName: String, discovering: Bool, connecting: Bool, hosts: [HostLine],
+        onNameChanged: @escaping (String) -> Void, onHost: @escaping () -> Void, onJoin: @escaping () -> Void,
+        onCancelJoin: @escaping () -> Void, onHostSelected: @escaping (String) -> Void,
+        @ViewBuilder extra: () -> Extra
+    ) {
+        self.displayName = displayName
+        self.discovering = discovering
+        self.connecting = connecting
+        self.hosts = hosts
+        self.onNameChanged = onNameChanged
+        self.onHost = onHost
+        self.onJoin = onJoin
+        self.onCancelJoin = onCancelJoin
+        self.onHostSelected = onHostSelected
+        self.extra = extra()
+        _name = State(initialValue: displayName)
+    }
+
+    var body: some View {
+        ScreenBackground {
+            VStack(spacing: 0) {
+                Spacer()
+                Text("RandomPic").font(.system(size: 52, weight: .bold)).padding(.bottom, 8)
+                Text("Discover who took that photo!").font(.headline).foregroundStyle(Palette.textSecondary)
+                    .padding(.bottom, 48)
+                if connecting {
+                    ProgressView().tint(Palette.primary)
+                    Text("Connecting to the host…").font(.headline).padding(.top, 16)
+                } else if discovering {
+                    searching
+                } else {
+                    nameAndButtons
+                }
+                Spacer()
+            }
+        }
+    }
+
+    private var searching: some View {
+        VStack(spacing: 16) {
+            Text("Looking for nearby games…").font(.headline)
+            if hosts.isEmpty {
+                ProgressView().tint(Palette.primary)
+            } else {
+                ForEach(hosts) { host in
+                    Button { onHostSelected(host.id) } label: {
+                        CardRow(title: host.name) { EmptyView() }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            Button("Cancel", action: onCancelJoin).foregroundStyle(Palette.textSecondary).padding(.top, 16)
+        }
+    }
+
+    private var nameAndButtons: some View {
+        // First launch: no game before the player has chosen a name (audit S9).
+        let hasName = !displayName.isEmpty
+        return VStack(spacing: 24) {
+            VStack(alignment: .leading, spacing: 6) {
+                TextField("", text: $name, prompt: Text("Your name").foregroundColor(Palette.textSecondary))
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
+                    .padding(16)
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Palette.surfaceVariant, lineWidth: 1))
+                    .onChange(of: name) { onNameChanged($0) }
+                    .accessibilityIdentifier("name_field")
+                if !hasName {
+                    Text("Choose the name the other players will see").font(.footnote).foregroundStyle(Palette.textSecondary)
+                }
+            }
+            .padding(.bottom, 8)
+            Button("HOST GAME", action: onHost).buttonStyle(GameButtonStyle()).disabled(!hasName)
+            Button("JOIN GAME", action: onJoin).buttonStyle(GameButtonStyle(filled: false)).disabled(!hasName)
+            extra
+        }
+        .padding(.horizontal, 16)
+    }
+}

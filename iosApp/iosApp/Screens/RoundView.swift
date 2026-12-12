@@ -1,0 +1,113 @@
+import ImageIO
+import SwiftUI
+import UIKit
+
+/// A round: the photo, the countdown, and the vote until this player has voted. Every player sees
+/// the same screen, the photo's owner included, so it never gives the answer away (spec §1).
+/// `options` are the names the round offers, four at most by default.
+struct RoundView: View {
+    let photoURI: String?
+    /// Changes with each round, so a new round starts with no choice.
+    let roundKey: String
+    let options: [PlayerLine]
+    let hasVoted: Bool
+    /// The host's deadline in wall-clock milliseconds, or nil when the mode has no timer.
+    let deadlineMs: Int64?
+    let onVote: (String) -> Void
+    /// The time the countdown counts from; the screenshot tests fix it.
+    var now: () -> Date = Date.init
+
+    @State var selected: String?
+
+    var body: some View {
+        ScreenBackground {
+            VStack(spacing: 0) {
+                RoundPhotoView(uri: photoURI, label: "Round photo")
+                Spacer().frame(height: 16)
+                if let deadlineMs {
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        let seconds = secondsUntil(deadlineMs: deadlineMs, now: now())
+                        Text(seconds == 1 ? "1 second left" : "\(seconds) seconds left")
+                            .font(.headline)
+                            .foregroundStyle(seconds <= 5 ? Palette.error : Palette.textSecondary)
+                    }
+                    .padding(.bottom, 8)
+                }
+                if hasVoted {
+                    Text("Vote submitted. Waiting for the others…").font(.headline).foregroundStyle(Palette.secondary)
+                        .padding(.vertical, 32)
+                } else {
+                    vote
+                }
+            }
+        }
+        .onChange(of: roundKey) { _ in selected = nil }
+    }
+
+    private var vote: some View {
+        VStack(spacing: 12) {
+            Text("Whose photo is this?").font(.title2.bold())
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                ForEach(options) { option in
+                    Button { selected = option.id } label: {
+                        Text(option.name)
+                            .font(selected == option.id ? .headline.bold() : .headline)
+                            .frame(maxWidth: .infinity, minHeight: 64)
+                            .background(RoundedRectangle(cornerRadius: 16).fill(selected == option.id ? Palette.primary : Palette.surfaceVariant))
+                            .overlay(RoundedRectangle(cornerRadius: 16).stroke(selected == option.id ? Palette.secondary : .clear, lineWidth: 2))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("vote_\(option.id)")
+                }
+            }
+            Button("SUBMIT VOTE") { selected.map(onVote) }
+                .buttonStyle(GameButtonStyle())
+                .disabled(selected == nil)
+                .padding(.top, 4)
+                .accessibilityIdentifier("submit_vote")
+        }
+    }
+}
+
+/// Whole seconds left until `deadlineMs`, never negative.
+func secondsUntil(deadlineMs: Int64, now: Date) -> Int {
+    max(0, Int((deadlineMs - Int64(now.timeIntervalSince1970 * 1000)) / 1000))
+}
+
+/// The round's photo, or a placeholder while it is on its way (`uri` nil) or unreadable. Decoded
+/// at screen size, never at full size.
+struct RoundPhotoView: View {
+    let uri: String?
+    let label: String
+    @State var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 24).fill(Palette.surfaceVariant)
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill().accessibilityLabel(label)
+            } else {
+                Text("Loading photo…").font(.subheadline)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 24))
+        .task(id: uri) { image = await Self.load(uri) }
+    }
+
+    /// The longest side a round photo is decoded at: enough for a phone screen.
+    static let maxSide = 2048
+
+    static func load(_ uri: String?) async -> UIImage? {
+        guard let uri, let url = URL(string: uri), url.isFileURL else { return nil }
+        return await Task.detached(priority: .userInitiated) {
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: RoundPhotoView.maxSide,
+            ]
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) }
+        }.value
+    }
+}

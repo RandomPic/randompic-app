@@ -1,40 +1,10 @@
-import Shared
 import SwiftUI
 
-/// Minimal home screen (issue #42): the game's name and the beta modes, read from `shared/`.
+/// The app's only window: the game screens (issue #47).
 struct ContentView: View {
-    private let modes = GameModePresets.shared.beta.map(\.name)
+    @ObservedObject var model: GameModel
 
     var body: some View {
-        NavigationStack {
-            home
-        }
+        GameRootView(model: model)
     }
-
-    private var home: some View {
-        VStack(spacing: 16) {
-            Text("RandomPic")
-                .font(.largeTitle)
-                .bold()
-            Text("Guess whose photo it is.")
-                .foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(modes, id: \.self) { mode in
-                    Text(mode)
-                }
-            }
-            .accessibilityIdentifier("modes")
-            #if DEBUG
-            // The network test of checkpoint 2 (issue #156), in debug builds only.
-            NavigationLink("Network test") { NetworkTestView() }
-                .padding(.top, 32)
-                .accessibilityIdentifier("network_test")
-            #endif
-        }
-        .padding()
-    }
-}
-
-#Preview {
-    ContentView()
 }

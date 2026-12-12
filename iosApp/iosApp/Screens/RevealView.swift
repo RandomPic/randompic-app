@@ -1,0 +1,103 @@
+import SwiftUI
+
+/// Whose photo it was. Only the host moves on to the next round (the next photo also comes on its
+/// own after a few seconds, #108).
+struct RevealView: View {
+    let photoURI: String?
+    let ownerName: String
+    let isHost: Bool
+    let onNext: () -> Void
+
+    var body: some View {
+        ScreenBackground {
+            VStack(spacing: 0) {
+                Text("It was…").font(.title2).foregroundStyle(Palette.textSecondary).padding(.vertical, 16)
+                Text("\(ownerName)’s photo!").font(.system(size: 40, weight: .bold)).multilineTextAlignment(.center)
+                Spacer().frame(height: 32)
+                RoundPhotoView(uri: photoURI, label: "Revealed photo")
+                Spacer().frame(height: 48)
+                HostOnlyButton(isHost: isHost, label: "NEXT ROUND", action: onNext)
+            }
+        }
+    }
+}
+
+/// The host's button to move the game on; the guests see that they wait for the host.
+struct HostOnlyButton: View {
+    let isHost: Bool
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        if isHost {
+            Button(label, action: action).buttonStyle(GameButtonStyle()).padding(.horizontal, 32)
+        } else {
+            Text("Waiting for host…").font(.headline).foregroundStyle(Palette.textSecondary)
+        }
+    }
+}
+
+/// The end of the game: players ranked by score, or just listed when the mode keeps no score.
+struct ScoreView: View {
+    /// Already ranked, best first.
+    let ranked: [PlayerLine]
+    let isHost: Bool
+    /// False in Casual, which keeps no score: a "0 pts" leaderboard would mislead.
+    let showScores: Bool
+    let onReturnToLobby: () -> Void
+
+    var body: some View {
+        ScreenBackground {
+            VStack(spacing: 0) {
+                Text("Final Scores").font(.system(size: 40, weight: .bold)).padding(.top, 32).padding(.bottom, 48)
+                ScrollView {
+                    VStack(spacing: 12) {
+                        ForEach(Array(ranked.enumerated()), id: \.element.id) { index, player in
+                            CardRow(title: "\(index + 1). \(player.name)", highlighted: showScores && index == 0) {
+                                if showScores {
+                                    Text(player.count == 1 ? "1 pt" : "\(player.count) pts")
+                                        .font(.title3.bold())
+                                        .foregroundStyle(showScores && index == 0 ? Palette.text : Palette.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(minLength: 32)
+                HostOnlyButton(isHost: isHost, label: "RETURN TO LOBBY", action: onReturnToLobby)
+            }
+        }
+    }
+}
+
+/// Both phones show the same code. Comparing them is what stops an unknown phone nearby from
+/// joining the session and receiving everyone's photos.
+struct ConnectionConfirmView: View {
+    let phoneName: String
+    let code: String
+    let onAccept: () -> Void
+    let onDecline: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.6).ignoresSafeArea()
+            VStack(spacing: 16) {
+                Text("Connect to \(phoneName)?").font(.title3.bold())
+                Text(code).font(.system(size: 40, weight: .bold)).kerning(8).foregroundStyle(Palette.secondary)
+                    .accessibilityIdentifier("connection_code")
+                Text("Check that this code matches the one shown on the other phone. Only accept if it does — the connection will share your selected photos.")
+                    .font(.subheadline).foregroundStyle(Palette.textSecondary).multilineTextAlignment(.center)
+                HStack {
+                    Button("Decline", action: onDecline).foregroundStyle(Palette.textSecondary)
+                    Spacer()
+                    Button("Accept", action: onAccept).foregroundStyle(Palette.secondary).accessibilityIdentifier("accept_connection")
+                }
+                .font(.headline)
+            }
+            .padding(24)
+            .background(RoundedRectangle(cornerRadius: 16).fill(Palette.surfaceVariant))
+            .padding(24)
+            .foregroundStyle(Palette.text)
+        }
+    }
+}
