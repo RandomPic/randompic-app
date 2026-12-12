@@ -7,6 +7,7 @@ import com.randompic.transport.nearby.NearbySessionTransport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.awt.image.BufferedImage
@@ -49,7 +50,9 @@ private suspend fun hostOneGuest(port: Int, directory: File): Boolean {
     )
     var photoChecked = false
     transport.startAdvertising("JVM host")
-    println("LAN peer: listening on port $port")
+    // The server starts in the background: say "listening" only once it accepts connections.
+    while (platform.boundPort == null) delay(10)
+    println("LAN peer: listening on port ${platform.boundPort} (${InetAddress.getLoopbackAddress().hostAddress})")
     try {
         transport.events.collect { event ->
             println("LAN peer: $event")

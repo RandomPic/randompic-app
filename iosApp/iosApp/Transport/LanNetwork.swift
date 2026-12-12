@@ -160,11 +160,15 @@ final class LanConnection: NSObject, SwiftConnection {
             reported = true
             onReady(link, reason)
         }
+        // Network.framework waits (and retries) instead of failing on a refused or unroutable
+        // connection: keep the reason, for the timeout's message.
+        var waitingReason: String?
         connection.stateUpdateHandler = { state in
             switch state {
             case .ready: report(LanConnection(connection), nil)
             case .failed(let error): report(nil, "connection failed: \(error)")
             case .cancelled: report(nil, "connection cancelled")
+            case .waiting(let error): waitingReason = "\(error)"
             default: break
             }
         }
@@ -172,8 +176,9 @@ final class LanConnection: NSObject, SwiftConnection {
         if let timeout {
             queue.asyncAfter(deadline: .now() + timeout) {
                 guard !reported else { return }
+                let reason = waitingReason.map { "connection timed out, waiting: \($0)" } ?? "connection timed out"
                 connection.cancel()
-                report(nil, "connection timed out")
+                report(nil, reason)
             }
         }
     }
