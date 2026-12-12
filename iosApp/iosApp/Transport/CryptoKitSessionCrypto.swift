@@ -10,7 +10,7 @@ import Shared
 /// protocol it generates, and Swift requires the same labels.
 final class CryptoKitSessionCrypto: NSObject, SwiftCrypto {
 
-    func newKeyPair() -> SwiftKeyPair {
+    func generateKeyPair() -> SwiftKeyPair {
         P384KeyPair()
     }
 

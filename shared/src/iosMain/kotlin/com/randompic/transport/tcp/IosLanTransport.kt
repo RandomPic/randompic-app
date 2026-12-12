@@ -56,7 +56,8 @@ interface SwiftConnection {
 
 /** The CryptoKit side of [SessionCrypto], with `Data` for bytes. */
 interface SwiftCrypto {
-    fun newKeyPair(): SwiftKeyPair
+    /** Not `newKeyPair`: Objective-C reserves the `new` prefix, and Swift would see `doNewKeyPair`. */
+    fun generateKeyPair(): SwiftKeyPair
     fun sha256(data: NSData): NSData
     fun hkdf(secret: NSData, salt: NSData, info: NSData, length: Int): NSData
     fun seal(key: NSData, nonce: NSData, plaintext: NSData): NSData
@@ -121,7 +122,7 @@ private class IosSessionCrypto(private val swift: SwiftCrypto) : SessionCrypto {
         override val publicKey: ByteArray = swift.publicKey.toByteArray()
     }
 
-    override fun newKeyPair(): EphemeralKeyPair = Pair(swift.newKeyPair())
+    override fun newKeyPair(): EphemeralKeyPair = Pair(swift.generateKeyPair())
     override fun agree(own: EphemeralKeyPair, peerPublicKey: ByteArray) =
         (own as Pair).swift.agree(peerPublicKey.toNSData())?.toByteArray()
     override fun sha256(data: ByteArray) = swift.sha256(data.toNSData()).toByteArray()
