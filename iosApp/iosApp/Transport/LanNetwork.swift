@@ -28,7 +28,7 @@ final class LanNetwork: NSObject, SwiftLanNetwork {
         queue.async {
             let listener: NWListener
             do {
-                listener = try NWListener(using: .tcp, on: .any)
+                listener = try NWListener(using: Self.tcpParameters(), on: .any)
             } catch {
                 return onReady(nil, "cannot listen: \(error)")
             }
@@ -120,10 +120,18 @@ final class LanNetwork: NSObject, SwiftLanNetwork {
         }
     }
 
+    /// TCP without Nagle's algorithm: small frames (accept, hello, votes) leave at once, as on
+    /// Android and the JVM, instead of waiting for the peer's acknowledgement of the previous one.
+    private static func tcpParameters() -> NWParameters {
+        let tcp = NWProtocolTCP.Options()
+        tcp.noDelay = true
+        return NWParameters(tls: nil, tcp: tcp)
+    }
+
     func connect(serviceId: String, onReady: @escaping (SwiftConnection?, String?) -> Void) {
         queue.async {
             guard let endpoint = self.endpoint(for: serviceId) else { return onReady(nil, "unknown service \(serviceId)") }
-            LanConnection.open(NWConnection(to: endpoint, using: .tcp), queue: self.queue, timeout: Self.connectTimeout, onReady: onReady)
+            LanConnection.open(NWConnection(to: endpoint, using: Self.tcpParameters()), queue: self.queue, timeout: Self.connectTimeout, onReady: onReady)
         }
     }
 
