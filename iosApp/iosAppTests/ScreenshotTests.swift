@@ -1,3 +1,4 @@
+import Shared
 import SwiftUI
 import UIKit
 import XCTest
