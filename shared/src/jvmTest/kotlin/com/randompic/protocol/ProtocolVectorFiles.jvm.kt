@@ -13,3 +13,11 @@ actual fun readProtocolVectorFiles(directory: String): Map<String, String> {
         .sortedBy { it.name }
         .associate { it.name.removeSuffix(".json") to it.readText(Charsets.UTF_8) }
 }
+
+actual fun saveActualTranscript(name: String, text: String): String? {
+    // Gradle runs tests from the module directory: the file lands in shared/build/.
+    val file = File("build/transcripts/actual/$name.json").absoluteFile
+    file.parentFile.mkdirs()
+    file.writeText(text, Charsets.UTF_8)
+    return file.path
+}
