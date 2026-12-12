@@ -62,12 +62,13 @@ class IosImportFiltersTest {
 
     @Test
     fun swiftLeavesOutACategoryByItsName() {
-        val filters = ImportFilters().togglingCategory("document")
+        // Documents and screens are left out by default.
+        val filters = ImportFilters().togglingCategory("screen")
 
         assertEquals(setOf(PhotoCategory.DOCUMENT), filters.excludedCategories)
         assertEquals(true, filters.excludesCategory("document"))
         assertEquals(false, filters.excludesCategory("screen"))
-        assertEquals(emptySet(), filters.togglingCategory("document").excludedCategories)
+        assertEquals(setOf(PhotoCategory.DOCUMENT, PhotoCategory.SCREEN), filters.togglingCategory("screen").excludedCategories)
     }
 
     @Test
