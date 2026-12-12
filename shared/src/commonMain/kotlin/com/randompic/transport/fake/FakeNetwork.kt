@@ -61,6 +61,12 @@ class FakeNetwork(
      */
     var wireTap: ((fromEndpointId: String, toEndpointId: String, bytes: ByteArray) -> Unit)? = null
 
+    /**
+     * Sees every file transfer as it starts, with its media id and size, as [wireTap] sees
+     * messages. Null by default.
+     */
+    var mediaTap: ((fromEndpointId: String, toEndpointId: String, mediaId: String, size: Int) -> Unit)? = null
+
     /** Adds a device to the room. Endpoint ids are `fake-1`, `fake-2`… in creation order. */
     fun newDevice(): FakeTransport = FakeTransport(this, "fake-${devices.size + 1}").also { devices += it }
 
@@ -159,7 +165,9 @@ class FakeNetwork(
                 from.fail(TransportOperation.SEND_MEDIA, "not connected", endpointId, mediaId)
                 continue
             }
-            startTransfer(connection, Transfer(from, connection.other(from), mediaId), bytes)
+            val to = connection.other(from)
+            mediaTap?.invoke(from.endpointId, to.endpointId, mediaId, bytes.size)
+            startTransfer(connection, Transfer(from, to, mediaId), bytes)
         }
     }
 
