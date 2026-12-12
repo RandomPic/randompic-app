@@ -19,6 +19,8 @@ struct GameRootView: View {
             screen(state)
                 .toolbar(.hidden, for: .navigationBar)
         }
+        // The connection question is answered first: VoiceOver does not reach the screen behind it.
+        .accessibilityHidden(state.pendingConnection != nil)
         .overlay {
             if let pending = state.pendingConnection {
                 ConnectionConfirmView(
