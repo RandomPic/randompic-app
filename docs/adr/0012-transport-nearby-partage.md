@@ -43,8 +43,11 @@ sa traduction un pour un du SDK :
 ## Conséquences
 
 - Un correctif du transport vaut pour les deux apps, et ses tests tournent sur les deux.
-- L'adaptateur Swift (`NearbyClient` sur le `ConnectionManager` du SDK) reste à écrire, avec ses
-  permissions iOS (Bluetooth, réseau local) : prochaine PR de #43.
+- L'adaptateur Swift `NearbyConnectionsClient` (`iosApp/iosApp/Transport/`) traduit le
+  `ConnectionManager` du SDK en `NearbyClient`, sans logique de jeu ; `iosNearbySessionTransport`
+  (`shared/src/iosMain`) l'assemble avec `FileManagerMediaFiles`. Le SDK n'a pas de version publiée :
+  il est fixé à un commit, ses dépendances aussi (`Package.resolved`), et la CI n'en prend pas
+  d'autre. Supports radio et limites : [rapport du SDK iOS](../tests/rapport-sdk-nearby-ios.md).
 - Le transport TCP + mDNS de l'option c (#44) pourra suivre le même découpage s'il est retenu.
 - `androidApp/build.gradle.kts` compile encore le dossier `contract/` de `shared` pour les tests
   Android, alors que plus aucun test Android ne l'utilise : à retirer dans une PR qui touche ce

@@ -28,9 +28,12 @@ fi
 echo "iPhone simulator: $simulator"
 
 # Unsigned: a simulator build needs no signature. The app's build phase compiles the Shared
-# framework with Gradle (embedAndSignAppleFrameworkForXcode).
+# framework with Gradle (embedAndSignAppleFrameworkForXcode). The Swift packages come at the
+# commits pinned in Package.resolved, never at a newer one (issue #43: Google's Nearby SDK has no
+# release, and one of its dependencies lives on a personal account).
 xcodebuild test \
   -project iosApp/iosApp.xcodeproj \
+  -onlyUsePackageVersionsFromResolvedFile \
   -scheme iosApp \
   -destination "id=$simulator" \
   -derivedDataPath iosApp/build \
