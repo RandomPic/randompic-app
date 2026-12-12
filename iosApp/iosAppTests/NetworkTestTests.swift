@@ -27,9 +27,9 @@ final class NetworkTestTests: XCTestCase {
     }
 
     func testTheStatusLineFollowsTheConnection() {
-        let peer = NetworkProbePeer(endpointId: "lan-1", name: "Pixel", code: "4821", connectedAfterMs: KotlinLong(value: 412))
-        func state(_ role: NetworkProbeRole, _ peer: NetworkProbePeer?) -> NetworkProbeState {
-            NetworkProbeState(role: role, found: [], peer: peer, sent: [], receivedPhotos: 0, log: [])
+        let peer = NetworkProbe.Peer(endpointId: "lan-1", name: "Pixel", code: "4821", connectedAfterMs: KotlinLong(value: 412))
+        func state(_ role: NetworkProbe.Role, _ peer: NetworkProbe.Peer?) -> NetworkProbe.State {
+            NetworkProbe.State(role: role, found: [], peer: peer, sent: [], receivedPhotos: 0, log: [])
         }
 
         XCTAssertEqual(statusLine(state(.host, nil)), "Hosting: waiting for a guest")

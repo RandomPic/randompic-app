@@ -17,7 +17,7 @@ enum ProbeTransport: String, CaseIterable, Identifiable {
 final class NetworkTestModel: ObservableObject {
     @Published private(set) var transportChoice: ProbeTransport
     @Published var name = UIDevice.current.name
-    @Published private(set) var state = NetworkProbeState(role: nil, found: [], peer: nil, sent: [], receivedPhotos: 0, log: [])
+    @Published private(set) var state = NetworkProbe.State(role: nil, found: [], peer: nil, sent: [], receivedPhotos: 0, log: [])
     @Published private(set) var photoBytes: Int64?
 
     private let directory: URL
@@ -161,7 +161,7 @@ struct NetworkTestView: View {
                     Button("Stop", role: .destructive) { model.stop() }
                 }
             }
-            if state.role == NetworkProbeRole.guest && state.peer == nil {
+            if state.role == NetworkProbe.Role.guest && state.peer == nil {
                 Section("Phones found (tap to connect)") {
                     if state.found.isEmpty { Text("None yet") }
                     ForEach(state.found, id: \.endpointId) { endpoint in
@@ -207,9 +207,9 @@ struct NetworkTestView: View {
 }
 
 /// What the phone is doing: hosting or joining, and whether a peer is connected yet.
-func statusLine(_ state: NetworkProbeState) -> String {
-    let role = state.role == NetworkProbeRole.host ? "Hosting" : "Joining"
+func statusLine(_ state: NetworkProbe.State) -> String {
+    let role = state.role == NetworkProbe.Role.host ? "Hosting" : "Joining"
     if state.peer != nil { return "\(role): connected" }
-    return state.role == NetworkProbeRole.host ? "\(role): waiting for a guest" : "\(role): looking for hosts"
+    return state.role == NetworkProbe.Role.host ? "\(role): waiting for a guest" : "\(role): looking for hosts"
 }
 #endif
