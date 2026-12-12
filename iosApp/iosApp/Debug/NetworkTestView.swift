@@ -72,7 +72,7 @@ final class NetworkTestModel: ObservableObject {
 
     private func watch() {
         watcher?.stop()
-        watcher = IosNetworkProbeKt.watchState(probe) { [weak self] state in
+        watcher = probe.watchState { [weak self] state in
             // Called on the main thread already; the Task tells Swift so (iOS 16 has no assumeIsolated).
             Task { @MainActor in self?.state = state }
         }
