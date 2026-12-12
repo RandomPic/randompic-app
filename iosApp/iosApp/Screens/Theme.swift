@@ -62,3 +62,35 @@ struct CardRow<Trailing: View>: View {
         .background(RoundedRectangle(cornerRadius: 16).fill(highlighted ? Palette.primary : Palette.surfaceVariant))
     }
 }
+
+/// True while a screen is drawn into an image (`ImageRenderer`, in the screenshot tests).
+/// `ImageRenderer` draws no view that UIKit backs: text fields, menus and scroll views come out as
+/// placeholders, so the screens show plain stand-ins for them instead.
+private struct DrawnAsImageKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var drawnAsImage: Bool {
+        get { self[DrawnAsImageKey.self] }
+        set { self[DrawnAsImageKey.self] = newValue }
+    }
+}
+
+/// A scroll view, or its content from the top when the screen is drawn into an image.
+struct Scrolling<Content: View>: View {
+    @Environment(\.drawnAsImage) var drawnAsImage
+    let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        if drawnAsImage {
+            VStack(spacing: 0) { content }.frame(maxHeight: .infinity, alignment: .top)
+        } else {
+            ScrollView { content }
+        }
+    }
+}

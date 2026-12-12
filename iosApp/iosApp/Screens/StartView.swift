@@ -22,6 +22,7 @@ struct StartView<Extra: View>: View {
     @ViewBuilder var extra: Extra
 
     @State private var name: String
+    @Environment(\.drawnAsImage) private var drawnAsImage
 
     init(
         displayName: String, discovering: Bool, connecting: Bool, hosts: [HostLine],
@@ -79,17 +80,28 @@ struct StartView<Extra: View>: View {
         }
     }
 
+    @ViewBuilder
+    private var nameField: some View {
+        if drawnAsImage {
+            Text(name.isEmpty ? "Your name" : name)
+                .foregroundStyle(name.isEmpty ? Palette.textSecondary : Palette.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            TextField("", text: $name, prompt: Text("Your name").foregroundColor(Palette.textSecondary))
+                .textInputAutocapitalization(.words)
+                .autocorrectionDisabled()
+                .onChange(of: name) { onNameChanged($0) }
+        }
+    }
+
     private var nameAndButtons: some View {
         // First launch: no game before the player has chosen a name (audit S9).
         let hasName = !displayName.isEmpty
         return VStack(spacing: 24) {
             VStack(alignment: .leading, spacing: 6) {
-                TextField("", text: $name, prompt: Text("Your name").foregroundColor(Palette.textSecondary))
-                    .textInputAutocapitalization(.words)
-                    .autocorrectionDisabled()
+                nameField
                     .padding(16)
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(Palette.surfaceVariant, lineWidth: 1))
-                    .onChange(of: name) { onNameChanged($0) }
                     .accessibilityIdentifier("name_field")
                 if !hasName {
                     Text("Choose the name the other players will see").font(.footnote).foregroundStyle(Palette.textSecondary)

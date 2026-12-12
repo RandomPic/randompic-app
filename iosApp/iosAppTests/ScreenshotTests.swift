@@ -15,6 +15,24 @@ final class ScreenshotTests: XCTestCase {
         PlayerLine(id: "d", name: "Chloé", count: 20),
     ]
 
+    /// A photo for the round and reveal screens: a drawn landscape, the same on every run.
+    private static let photo: String = {
+        let size = CGSize(width: 900, height: 1200)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor(red: 0.53, green: 0.75, blue: 0.92, alpha: 1).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            UIColor(red: 0.98, green: 0.80, blue: 0.30, alpha: 1).setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 560, y: 180, width: 220, height: 220))
+            UIColor(red: 0.30, green: 0.58, blue: 0.36, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 760, width: size.width, height: 440))
+        }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("screenshot-photo.png")
+        try? image.pngData()?.write(to: url)
+        return url.absoluteString
+    }()
+
     func testStart() throws {
         try verify("start", StartView(
             displayName: "Antoine", discovering: false, connecting: false, hosts: [],
@@ -54,20 +72,20 @@ final class ScreenshotTests: XCTestCase {
 
     func testRound() throws {
         try verify("round", RoundView(
-            photoURI: nil, roundKey: "m1", options: players, hasVoted: false,
+            photoURI: Self.photo, roundKey: "m1", options: players, hasVoted: false,
             deadlineMs: 1_012_000, onVote: { _ in }, now: { Date(timeIntervalSince1970: 1_000) }
         ))
     }
 
     func testRoundAfterTheVote() throws {
         try verify("round_voted", RoundView(
-            photoURI: nil, roundKey: "m1", options: players, hasVoted: true,
+            photoURI: Self.photo, roundKey: "m1", options: players, hasVoted: true,
             deadlineMs: 1_004_000, onVote: { _ in }, now: { Date(timeIntervalSince1970: 1_000) }
         ))
     }
 
     func testReveal() throws {
-        try verify("reveal", RevealView(photoURI: nil, ownerName: "Ana", isHost: true, onNext: {}))
+        try verify("reveal", RevealView(photoURI: Self.photo, ownerName: "Ana", isHost: true, onNext: {}))
     }
 
     func testScores() throws {
@@ -87,7 +105,11 @@ final class ScreenshotTests: XCTestCase {
     private static let size = CGSize(width: 390, height: 844)
 
     private func verify<V: View>(_ name: String, _ view: V, file: StaticString = #filePath, line: UInt = #line) throws {
-        let renderer = ImageRenderer(content: view.frame(width: Self.size.width, height: Self.size.height).environment(\.colorScheme, .dark))
+        let renderer = ImageRenderer(
+            content: view.frame(width: Self.size.width, height: Self.size.height)
+                .environment(\.colorScheme, .dark)
+                .environment(\.drawnAsImage, true)
+        )
         renderer.scale = 2
         let image = try XCTUnwrap(renderer.uiImage, "\(name) could not be drawn", file: file, line: line)
         let png = try XCTUnwrap(image.pngData(), file: file, line: line)

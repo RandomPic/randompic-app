@@ -80,11 +80,13 @@ struct RoundPhotoView: View {
     let uri: String?
     let label: String
     @State var image: UIImage?
+    @Environment(\.drawnAsImage) var drawnAsImage
 
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 24).fill(Palette.surfaceVariant)
-            if let image {
+            // Drawn into an image, the view has no time to load: it decodes at once.
+            if let image = image ?? (drawnAsImage ? Self.decode(uri) : nil) {
                 Image(uiImage: image).resizable().scaledToFill().accessibilityLabel(label)
             } else {
                 Text("Loading photo…").font(.subheadline)
@@ -96,18 +98,20 @@ struct RoundPhotoView: View {
     }
 
     /// The longest side a round photo is decoded at: enough for a phone screen.
-    static let maxSide = 2048
+    nonisolated static let maxSide = 2048
 
     static func load(_ uri: String?) async -> UIImage? {
-        guard let uri, let url = URL(string: uri), url.isFileURL else { return nil }
-        return await Task.detached(priority: .userInitiated) {
-            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-            let options: [CFString: Any] = [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: RoundPhotoView.maxSide,
-            ]
-            return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) }
-        }.value
+        await Task.detached(priority: .userInitiated) { Self.decode(uri) }.value
+    }
+
+    nonisolated static func decode(_ uri: String?) -> UIImage? {
+        guard let uri, let url = URL(string: uri), url.isFileURL,
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxSide,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) }
     }
 }

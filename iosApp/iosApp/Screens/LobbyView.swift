@@ -28,6 +28,7 @@ struct LobbyView: View {
     let onModeSelected: (String) -> Void
     let onMinimumChanged: (Int) -> Void
     let onLeave: () -> Void
+    @Environment(\.drawnAsImage) var drawnAsImage
 
     /// How far each tap on − or + moves the minimum, within `minimumRange`.
     static let minimumStep = 10
@@ -39,13 +40,9 @@ struct LobbyView: View {
                     Button("Leave", action: onLeave)
                     Spacer()
                     if isHost {
-                        Menu("Mode: \(modeName)") {
-                            ForEach(modeNames, id: \.self) { name in
-                                Button(name) { onModeSelected(name) }
-                            }
-                        }
-                        .foregroundStyle(Palette.secondary)
-                        .accessibilityIdentifier("mode_menu")
+                        modeMenu
+                            .foregroundStyle(Palette.secondary)
+                            .accessibilityIdentifier("mode_menu")
                     } else {
                         Text(modeName).foregroundStyle(Palette.textSecondary)
                     }
@@ -56,7 +53,7 @@ struct LobbyView: View {
                 if let minimum {
                     minimumRow(minimum).padding(.bottom, 16)
                 }
-                ScrollView {
+                Scrolling {
                     VStack(spacing: 12) {
                         ForEach(players) { player in
                             CardRow(title: player.name) {
@@ -72,6 +69,19 @@ struct LobbyView: View {
                         .accessibilityIdentifier("start_game")
                 } else {
                     Text("Host is configuring the game…").font(.subheadline).foregroundStyle(Palette.textSecondary)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var modeMenu: some View {
+        if drawnAsImage {
+            Text("Mode: \(modeName)")
+        } else {
+            Menu("Mode: \(modeName)") {
+                ForEach(modeNames, id: \.self) { name in
+                    Button(name) { onModeSelected(name) }
                 }
             }
         }

@@ -28,10 +28,15 @@ final class GameModelTests: XCTestCase {
             players: UserDefaultsPlayerStore(defaults: defaults),
             // No radio in these tests: the transport is only made for a real game.
             sessions: IosSessionFactory(newTransport: { fatalError("no radio in these tests") }),
-            preparer: PhotoPreparer(),
-            simulatedGames: IosGameKt.iosSimulatedGames(files: SimulatedGameFiles(directory: directory), sampleImages: DrawnSampleImages())
+            preparer: CopyingPreparer(directory: directory.appendingPathComponent("prepared")),
+            simulatedGames: IosGameKt.iosSimulatedGames(
+                files: SimulatedGameFiles(directory: directory.appendingPathComponent("received")),
+                sampleImages: DrawnSampleImages()
+            )
         )
-        return GameModel(controller: controller)
+        let made = GameModel(controller: controller)
+        game = made
+        return made
     }
 
     func testThePlayerKeepsTheirIdAndTheirCleanedName() {
@@ -63,42 +68,49 @@ final class GameModelTests: XCTestCase {
         game.controller.hostSimulatedGame(simulatedPlayers: 2)
 
         // Each simulated player asks to join, one code at a time.
-        for _ in 0..<2 {
-            let pending = try await until { game.state.pendingConnection }
+        for player in 1...2 {
+            let pending = try await until("player \(player)'s code") { game.state.pendingConnection }
             XCTAssertEqual(pending.authenticationDigits.count, 4)
             game.controller.acceptConnection()
-            _ = try await until { game.state.pendingConnection == nil ? true : nil }
+            _ = try await until("player \(player) joins") { game.state.pendingConnection == nil ? true : nil }
         }
-        let lobby = try await until { game.state.canStart ? game.state.session : nil }
+        // The host brings a photo of their own, as the import does (#48).
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let gallery = directory.appendingPathComponent("gallery.jpg")
+        try DrawnSampleImages().image(playerName: "Tester", playerIndex: 0, photoIndex: 0).data().write(to: gallery)
+        game.controller.importPhotos(uris: [gallery.absoluteString])
+        let lobby = try await until("a game that can start") { game.state.canStart ? game.state.session : nil }
         XCTAssertEqual(lobby.players.map(\.displayName), ["Tester", "Ana (sim)", "Ben (sim)"])
         XCTAssertEqual(lobby.manifestSizes["simulated-1"]?.intValue, 3)
 
         game.controller.startGame()
         var rounds = 0
-        while try await until({ game.state.session.map { $0.state == .lobby ? nil : $0.state } }) == .inRound {
+        while try await until("the next round", { game.state.session.map { $0.state == .lobby ? nil : $0.state } }) == .inRound {
             // The photo arrives from its owner's phone and decodes at screen size.
-            let uri = try await until { game.state.currentRoundUri }
+            let uri = try await until("round \(rounds + 1)'s photo") { game.state.currentRoundUri }
             let photo = await RoundPhotoView.load(uri)
             XCTAssertNotNil(photo, "round \(rounds + 1) photo decodes")
             let options = try XCTUnwrap(game.state.session?.voteOptions())
             XCTAssertEqual(options.count, 3)
 
             game.controller.submitVote(guessedOwnerId: options[0].id)
-            _ = try await until { game.state.session?.state == .reveal ? true : nil }
+            _ = try await until("round \(rounds + 1)'s reveal") { game.state.session?.state == .reveal ? true : nil }
             game.controller.nextRound()
             rounds += 1
-            _ = try await until { game.state.session?.state != .reveal ? true : nil }
+            _ = try await until("the end of round \(rounds)'s reveal") { game.state.session?.state != .reveal ? true : nil }
         }
 
-        XCTAssertEqual(rounds, 6, "three photos for each simulated player")
+        XCTAssertEqual(rounds, 7, "the host's photo and three for each simulated player")
         let ended = try XCTUnwrap(game.state.session)
         XCTAssertEqual(ended.state, .ended)
         XCTAssertEqual(ended.scores.count, 3)
 
         game.controller.leaveSession()
-        _ = try await until { game.state.session == nil ? true : nil }
-        let left = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-        XCTAssertTrue(left.isEmpty, "the received photos go with the session: \(left)")
+        _ = try await until("leaving the game") { game.state.session == nil ? true : nil }
+        for folder in ["received", "prepared"] {
+            let left = (try? FileManager.default.contentsOfDirectory(atPath: directory.appendingPathComponent(folder).path)) ?? []
+            XCTAssertTrue(left.isEmpty, "the \(folder) photos go with the session: \(left)")
+        }
     }
 
     func testErrorsAreWordedAsOnAndroid() {
@@ -124,13 +136,47 @@ final class GameModelTests: XCTestCase {
         XCTAssertEqual(secondsUntil(deadlineMs: 900_000, now: now), 0)
     }
 
-    private func until<T>(timeout: TimeInterval = 30, _ value: () -> T?) async throws -> T {
+    private struct TimedOut: Error, CustomStringConvertible {
+        let description: String
+    }
+
+    private func until<T>(_ what: String, timeout: TimeInterval = 30, _ value: () -> T?) async throws -> T {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             if let found = value() { return found }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
-        throw NSError(domain: "GameModelTests", code: 1, userInfo: [NSLocalizedDescriptionKey: "timed out after \(timeout) s"])
+        let message = "waited \(Int(timeout)) s for \(what); last state: \(game?.state.description ?? "none")"
+        XCTFail(message)
+        throw TimedOut(description: message)
+    }
+
+    private var game: GameModel?
+}
+
+/// The import's copy step for these tests: a plain copy of a `file:` photo into a folder that the
+/// session empties, as the real preparer (#48, #50) will do after stripping the metadata.
+private final class CopyingPreparer: NSObject, SwiftPhotoPreparer {
+    private let directory: URL
+
+    init(directory: URL) {
+        self.directory = directory
+    }
+
+    func prepare(sourceUri: String, onPrepared: @escaping (String?) -> Void) {
+        guard let source = URL(string: sourceUri), source.isFileURL else { return onPrepared(nil) }
+        let copy = directory.appendingPathComponent(UUID().uuidString + ".jpg")
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: source, to: copy)
+            onPrepared(copy.absoluteString)
+        } catch {
+            onPrepared(nil)
+        }
+    }
+
+    func clear() {
+        try? FileManager.default.removeItem(at: directory)
     }
 }
 #endif

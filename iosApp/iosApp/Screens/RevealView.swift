@@ -50,7 +50,7 @@ struct ScoreView: View {
         ScreenBackground {
             VStack(spacing: 0) {
                 Text("Final Scores").font(.system(size: 40, weight: .bold)).padding(.top, 32).padding(.bottom, 48)
-                ScrollView {
+                Scrolling {
                     VStack(spacing: 12) {
                         ForEach(Array(ranked.enumerated()), id: \.element.id) { index, player in
                             CardRow(title: "\(index + 1). \(player.name)", highlighted: showScores && index == 0) {
