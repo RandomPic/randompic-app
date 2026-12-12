@@ -19,6 +19,12 @@ import com.google.android.gms.nearby.connection.PayloadCallback
 import com.google.android.gms.nearby.connection.PayloadTransferUpdate
 import com.google.android.gms.nearby.connection.Strategy
 import com.google.android.gms.tasks.Task
+import com.randompic.transport.nearby.ConnectionOutcome
+import com.randompic.transport.nearby.NearbyClient
+import com.randompic.transport.nearby.NearbyListener
+import com.randompic.transport.nearby.NearbyStrategy
+import com.randompic.transport.nearby.OutgoingFile
+import com.randompic.transport.nearby.TransferStatus
 import java.io.File
 import java.io.InputStream
 
@@ -26,7 +32,7 @@ private const val TAG = "NearbyTransport"
 
 /**
  * [NearbyClient] over Google Play services' Nearby Connections. A one-to-one translation with no
- * logic of its own: the logic lives in [NearbySessionTransport], which is tested on the JVM. What
+ * logic of its own: the logic lives in shared's `NearbySessionTransport`, which is tested on the JVM. What
  * is here is checked by the instrumented tests (permissions, reading photos, Nearby accepting our
  * parameters); a real connection needs two phones.
  */
@@ -137,7 +143,7 @@ class GmsNearbyClient(
         }.onFailure { Log.w(TAG, "Cannot open a photo for reading", it) }.getOrNull()
     }
 
-    private inner class GmsIncomingFile(private val payload: Payload) : IncomingFile {
+    private inner class GmsIncomingFile(private val payload: Payload) : StreamIncomingFile {
         /** Each accessor is null on some device and API combination, so all three are tried. */
         @Suppress("DEPRECATION") // asJavaFile is the only way on payloads from before Android 11.
         override fun openStream(): InputStream? {

@@ -1,4 +1,4 @@
-package com.randompic.android.transport
+package com.randompic.transport.nearby
 
 import com.randompic.game.GameModePresets
 import com.randompic.model.NoConstraint
@@ -11,11 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
-import java.io.File
-import java.net.URI
+import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -24,28 +20,36 @@ import kotlin.test.assertTrue
  * A whole game between a host and a guest, with the real session controllers of `shared/` on
  * [NearbySessionTransport] over the simulated Nearby radio: discovery, the 4-digit code on both
  * phones, every round's photo reaching both phones byte for byte, and the host leaving.
- * The same controllers run on the fake transport in `shared/`; this checks the Nearby adapter
+ * The same controllers run on `FakeNetwork` elsewhere; this checks the Nearby transport
  * keeps them working.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NearbyPartySimulationTest {
 
-    @get:Rule
-    val folder = TemporaryFolder()
-
     private val radio = FakeNearbyRadio()
+    private val clients = mutableMapOf<String, FakeNearbyClient>()
+    private val files = mutableMapOf<String, InMemoryMediaFiles>()
 
-    private fun transport(name: String, scope: CoroutineScope) = NearbySessionTransport(
-        newClient = radio.newClient(name),
-        assembler = MediaPayloadAssembler(File(folder.root, "received-$name")) { it.toURI().toString() },
-        scope = scope
-    )
+    private fun transport(name: String, scope: CoroutineScope): NearbySessionTransport {
+        val received = InMemoryMediaFiles("received-$name").also { files[name] = it }
+        return NearbySessionTransport(
+            newClient = { listener ->
+                radio.newClient(name)(listener).also { clients[name] = it; it.readReceived = received::bytesAt }
+            },
+            assembler = MediaPayloadAssembler(received),
+            scope = scope
+        )
+    }
 
-    /** A photo in this phone's gallery, as a readable `file:` URI. */
-    private fun photo(name: String, bytes: ByteArray): String =
-        File(folder.root, "$name.jpg").apply { writeBytes(bytes) }.toURI().toString()
+    /** A photo in [phone]'s gallery. */
+    private fun photo(phone: String, mediaId: String, bytes: ByteArray): String =
+        "content://media/$mediaId".also { clients.getValue(phone).photos[it] = bytes }
 
-    private fun receivedFiles(name: String) = File(folder.root, "received-$name").listFiles()?.toList().orEmpty()
+    /** A photo's bytes, from the phone's gallery or from the photos it received. */
+    private fun read(phone: String, uri: String): ByteArray? =
+        clients.getValue(phone).photos[uri] ?: files.getValue(phone).bytesAt(uri)
+
+    private fun receivedFiles(name: String) = files.getValue(name).names()
 
     @Test
     fun aHostAndAGuestPlayEveryRoundOverNearby() = runTest(UnconfinedTestDispatcher()) {
@@ -75,17 +79,16 @@ class NearbyPartySimulationTest {
         assertEquals(ClientPhase.JOINED, guest.state.value.phase)
         assertEquals(listOf("alice", "bob"), host.state.value.session.players.map { it.id })
 
-        host.addLocalMedia(mapOf("h1" to photo("h1", photos.getValue("h1"))))
-        guest.addLocalMedia(mapOf("g1" to photo("g1", photos.getValue("g1"))))
+        host.addLocalMedia(mapOf("h1" to photo("host", "h1", photos.getValue("h1"))))
+        guest.addLocalMedia(mapOf("g1" to photo("guest", "g1", photos.getValue("g1"))))
         host.startGame()
 
         repeat(2) {
             val session = host.state.value.session
             assertEquals(SessionState.IN_ROUND, session.state)
             val mediaId = session.currentRound!!.mediaItemId
-            for (uri in listOf(host.state.value.currentRoundUri, guest.state.value.currentRoundUri)) {
-                assertContentEquals(photos.getValue(mediaId), File(URI(uri!!)).readBytes())
-            }
+            assertContentEquals(photos.getValue(mediaId), read("host", host.state.value.currentRoundUri!!))
+            assertContentEquals(photos.getValue(mediaId), read("guest", guest.state.value.currentRoundUri!!))
             val owner = session.mediaOwners.getValue(mediaId)
             // Both vote, the photo's owner included (spec §1).
             host.submitVote(owner)

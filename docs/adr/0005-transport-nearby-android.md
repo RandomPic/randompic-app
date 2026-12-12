@@ -1,6 +1,6 @@
 # ADR 0005 — Transport Nearby Connections sur Android, testable sans téléphone
 
-**Statut :** Acceptée (8 déc. 2026) · **Décisions source :**
+**Statut :** Acceptée (8 déc. 2026), code déplacé dans `shared/` par l'[ADR 0012](0012-transport-nearby-partage.md) · **Décisions source :**
 [D2 — Jeu croisé](https://github.com/RandomPic/randompic-spec/blob/main/docs/decisions/D2-jeu-croise-ios-android.md) (ouverte),
 [D3 — Partage du code](https://github.com/RandomPic/randompic-spec/blob/main/docs/decisions/D3-partage-du-code.md)
 · **Issue :** #17 · **Complète :** ADR 0003

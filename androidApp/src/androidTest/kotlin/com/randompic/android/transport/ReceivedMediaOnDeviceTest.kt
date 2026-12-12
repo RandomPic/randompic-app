@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.randompic.transport.nearby.Assembled
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -36,7 +37,7 @@ class ReceivedMediaOnDeviceTest {
         val photo = encoded(Bitmap.CompressFormat.JPEG)
         assembler.onHeader("m1", payloadId = 7L)
 
-        val bound = assembler.onFileComplete(7L) { ByteArrayInputStream(photo) } as Assembled.Bound
+        val bound = assembler.onFileComplete(7L, StreamOf(photo)) as Assembled.Bound
 
         val uri = Uri.parse(bound.localUri)
         assertEquals("file", uri.scheme)
@@ -47,7 +48,7 @@ class ReceivedMediaOnDeviceTest {
     @Test
     fun clearLeavesNoReceivedPhoto() {
         assembler.onHeader("m1", payloadId = 8L)
-        assembler.onFileComplete(8L) { ByteArrayInputStream(encoded(Bitmap.CompressFormat.PNG)) }
+        assembler.onFileComplete(8L, StreamOf(encoded(Bitmap.CompressFormat.PNG)))
 
         assembler.clear()
 
@@ -74,7 +75,7 @@ class ReceivedMediaOnDeviceTest {
     fun aReceivedFileThatIsNotAnImageIsRejectedAndDeleted() {
         assembler.onHeader("m2", payloadId = 9L)
 
-        val result = assembler.onFileComplete(9L) { ByteArrayInputStream(ByteArray(4_096) { 7 }) }
+        val result = assembler.onFileComplete(9L, StreamOf(ByteArray(4_096) { 7 }))
 
         assertTrue(result is Assembled.Failed)
         assertEquals(0, File(app.cacheDir, "received_media").listFiles()?.size ?: 0)
@@ -90,4 +91,9 @@ class ReceivedMediaOnDeviceTest {
             writeBytes(bytes)
             deleteOnExit()
         }
+
+    private class StreamOf(private val bytes: ByteArray) : StreamIncomingFile {
+        override fun openStream() = ByteArrayInputStream(bytes)
+        override fun close() = Unit
+    }
 }

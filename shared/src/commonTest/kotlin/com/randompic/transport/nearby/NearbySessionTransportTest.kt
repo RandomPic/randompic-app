@@ -1,4 +1,4 @@
-package com.randompic.android.transport
+package com.randompic.transport.nearby
 
 import com.randompic.diagnostics.DiagnosticEvent
 import com.randompic.diagnostics.DiagnosticLog
@@ -13,38 +13,36 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
-import org.junit.Rule
-import org.junit.Test
-import org.junit.rules.TemporaryFolder
-import java.io.File
-import java.net.URI
+import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The Nearby transport on the JVM, over [FakeNearbyRadio]: the contract of ADR 0003 and the
- * prototype's fixes, without a phone. What needs real Play services is in the instrumented tests.
+ * The Nearby transport of both apps over [FakeNearbyRadio]: the contract of ADR 0003 and the
+ * prototype's fixes, without a phone, on the JVM and on the iOS simulator. What needs real Play
+ * services is in Android's instrumented tests.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NearbySessionTransportTest {
-
-    @get:Rule
-    val folder = TemporaryFolder()
 
     private val radio = FakeNearbyRadio()
     private val scope = TestScope(UnconfinedTestDispatcher())
 
     private inner class Phone(name: String, val diagnostics: DiagnosticLog = DiagnosticLog.NoOp) {
         lateinit var client: FakeNearbyClient
-        val directory = File(folder.root, "received-$name")
+        val files = InMemoryMediaFiles("received-$name")
         val transport = NearbySessionTransport(
             newClient = { listener -> radio.newClient(name)(listener).also { client = it } },
-            assembler = MediaPayloadAssembler(directory) { it.toURI().toString() },
+            assembler = MediaPayloadAssembler(files),
             scope = scope,
             diagnostics = diagnostics
         )
         val events = mutableListOf<TransportEvent>()
+
+        init {
+            client.readReceived = files::bytesAt
+        }
 
         fun collect() {
             scope.backgroundScope.launch { transport.events.collect { events += it } }
@@ -188,7 +186,7 @@ class NearbySessionTransportTest {
     @Test
     fun undecodableBytesAreDroppedAndHeadersAreNotSurfaced() {
         val phone = Phone("host").apply { collect() }
-        phone.client.listener.onBytesReceived("guest", "not a message".toByteArray())
+        phone.client.listener.onBytesReceived("guest", "not a message".encodeToByteArray())
         phone.client.listener.onBytesReceived("guest", ProtocolCodec.encode(NetMessage.MediaHeader("m1", 5)))
 
         assertEquals(emptyList(), phone.events)
@@ -203,8 +201,7 @@ class NearbySessionTransportTest {
 
         val received = guest.last<TransportEvent.MediaReceived>()
         assertEquals("host" to "m1", received.endpointId to received.mediaId)
-        assertContentEquals(photo, File(URI(received.localUri)).readBytes())
-        assertTrue(File(URI(received.localUri)).canonicalPath.startsWith(guest.directory.canonicalPath))
+        assertContentEquals(photo, guest.files.bytesAt(received.localUri))
     }
 
     @Test
@@ -216,7 +213,7 @@ class NearbySessionTransportTest {
 
         val received = guest.last<TransportEvent.MediaReceived>()
         assertEquals("m1", received.mediaId)
-        assertContentEquals(byteArrayOf(1, 2, 3), File(URI(received.localUri)).readBytes())
+        assertContentEquals(byteArrayOf(1, 2, 3), guest.files.bytesAt(received.localUri))
     }
 
     @Test
@@ -257,7 +254,7 @@ class NearbySessionTransportTest {
         assertEquals(Failure(TransportOperation.SEND_MEDIA, "transfer FAILURE", "guest", "m1"), host.events.last())
         assertEquals(Failure(TransportOperation.RECEIVE_MEDIA, "transfer FAILURE", "host", "m1"), guest.events.last())
         assertTrue(guest.events.none { it is TransportEvent.MediaReceived })
-        assertEquals(emptyList(), guest.directory.listFiles()?.toList().orEmpty())
+        assertEquals(emptyList(), guest.files.names())
     }
 
     @Test
@@ -279,7 +276,7 @@ class NearbySessionTransportTest {
 
         guest.transport.clearReceivedMedia()
 
-        assertEquals(emptyList(), guest.directory.listFiles()?.toList().orEmpty())
+        assertEquals(emptyList(), guest.files.names())
     }
 
     @Test

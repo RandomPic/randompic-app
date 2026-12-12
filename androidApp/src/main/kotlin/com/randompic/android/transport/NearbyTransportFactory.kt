@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import com.randompic.diagnostics.DiagnosticLog
+import com.randompic.transport.nearby.MediaPayloadAssembler
+import com.randompic.transport.nearby.NearbySessionTransport
 import kotlinx.coroutines.CoroutineScope
 import java.io.File
 
@@ -27,7 +29,9 @@ fun nearbySessionTransport(
 }
 
 internal fun receivedMediaAssembler(context: Context) = MediaPayloadAssembler(
-    directory = File(context.cacheDir, RECEIVED_MEDIA_DIR),
-    isImage = ::isDecodableImage,
-    uriOf = { Uri.fromFile(it).toString() }
+    DirectoryMediaFiles(
+        directory = File(context.cacheDir, RECEIVED_MEDIA_DIR),
+        isImage = ::isDecodableImage,
+        uriOf = { Uri.fromFile(it).toString() }
+    )
 )
