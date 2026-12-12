@@ -87,6 +87,11 @@ class JvmLanPlatform(
     }
 
     private class SocketLink(private val socket: Socket) : ByteLink {
+        init {
+            // Small frames (accept, hello, votes) leave at once instead of waiting for more bytes.
+            socket.tcpNoDelay = true
+        }
+
         override suspend fun read(buffer: ByteArray, offset: Int, length: Int): Int =
             withContext(Dispatchers.IO) { socket.getInputStream().read(buffer, offset, length) }
 
