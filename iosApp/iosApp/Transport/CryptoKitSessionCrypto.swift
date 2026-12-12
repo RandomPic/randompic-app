@@ -32,7 +32,10 @@ final class CryptoKitSessionCrypto: NSObject, SwiftCrypto {
     func seal(key: Data, nonce: Data, plaintext_ plaintext: Data) -> Data {
         do {
             let box = try AES.GCM.seal(plaintext, using: SymmetricKey(data: key), nonce: AES.GCM.Nonce(data: nonce))
-            return box.ciphertext + box.tag
+            // A fresh Data: `box.ciphertext` is a slice whose indices do not start at 0.
+            var sealed = Data(box.ciphertext)
+            sealed.append(box.tag)
+            return sealed
         } catch {
             preconditionFailure("AES-GCM refused a \(key.count)-byte key or a \(nonce.count)-byte nonce: \(error)")
         }
