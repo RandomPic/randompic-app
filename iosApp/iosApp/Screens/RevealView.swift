@@ -99,5 +99,8 @@ struct ConnectionConfirmView: View {
             .padding(24)
             .foregroundStyle(Palette.text)
         }
+        // A question to answer first: VoiceOver stays on it, not on the lobby behind it.
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
     }
 }
