@@ -351,6 +351,9 @@
         }
       }
     },
+    "Connected in %lld ms" : {
+      "shouldTranslate" : false
+    },
     "Connecting to the host…" : {
       "localizations" : {
         "fr" : {
@@ -360,6 +363,9 @@
           }
         }
       }
+    },
+    "Connecting…" : {
+      "shouldTranslate" : false
     },
     "Connection was declined." : {
       "localizations" : {
@@ -775,6 +781,9 @@
         }
       }
     },
+    "Preparing the test photo…" : {
+      "shouldTranslate" : false
+    },
     "RETURN TO LOBBY" : {
       "localizations" : {
         "fr" : {
@@ -840,6 +849,9 @@
           }
         }
       }
+    },
+    "Send the test photo (%lld kB)" : {
+      "shouldTranslate" : false
     },
     "Session Lobby" : {
       "localizations" : {
