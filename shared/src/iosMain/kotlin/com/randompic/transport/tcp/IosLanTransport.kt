@@ -81,11 +81,28 @@ fun iosTcpSessionTransport(
     receivedMediaDirectory: String,
     diagnostics: DiagnosticLog = DiagnosticLog.NoOp,
     log: (String) -> Unit = {}
+): SessionTransport = iosTcpSessionTransport(network, crypto, receivedMediaDirectory, diagnostics, log, TCP_HANDSHAKE_TIMEOUT_MS)
+
+/**
+ * The same transport, whose handshakes may take [handshakeTimeoutMs]: for the cross-platform
+ * tests on a loaded CI runner only (see [TcpNearbyClient]).
+ */
+@OptIn(ExperimentalForeignApi::class)
+fun iosTcpSessionTransport(
+    network: SwiftLanNetwork,
+    crypto: SwiftCrypto,
+    receivedMediaDirectory: String,
+    diagnostics: DiagnosticLog,
+    log: (String) -> Unit,
+    handshakeTimeoutMs: Long
 ): SessionTransport {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val platform = IosLanPlatform(network, "$receivedMediaDirectory-incoming")
+    val staging = "$receivedMediaDirectory-incoming"
+    // A killed app can leave a partial photo there (audit S6, issue #172), as on Android.
+    NSFileManager.defaultManager.removeItemAtPath(staging, error = null)
+    val platform = IosLanPlatform(network, staging)
     return NearbySessionTransport(
-        newClient = { listener -> TcpNearbyClient(platform, IosSessionCrypto(crypto), listener, scope) },
+        newClient = { listener -> TcpNearbyClient(platform, IosSessionCrypto(crypto), listener, scope, handshakeTimeoutMs) },
         assembler = MediaPayloadAssembler(FileManagerMediaFiles(receivedMediaDirectory)),
         scope = scope,
         diagnostics = diagnostics,

@@ -39,6 +39,12 @@ fun main(args: Array<String>) {
 
 private const val TIMEOUT_MS = 600_000L
 
+/**
+ * The handshake's deadline, as long as each step of the XCTest: on the loaded macOS runners, the
+ * cross handshake takes from 14 to 64 s, well over the apps' [TCP_HANDSHAKE_TIMEOUT_MS].
+ */
+private const val HANDSHAKE_TIMEOUT_MS = 120_000L
+
 /** One line of the peer's log, with its UTC time, to line it up with the XCTest's log. */
 private fun say(text: String) = println("LAN peer ${java.time.Instant.now()}: $text")
 
@@ -46,7 +52,7 @@ private suspend fun hostOneGuest(port: Int, directory: File): Boolean {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val platform = JvmLanPlatform(InetAddress.getLoopbackAddress(), port, File(directory, "jvm-staging"))
     val transport = NearbySessionTransport(
-        newClient = { listener -> TcpNearbyClient(platform, JdkSessionCrypto(), listener, scope) },
+        newClient = { listener -> TcpNearbyClient(platform, JdkSessionCrypto(), listener, scope, HANDSHAKE_TIMEOUT_MS) },
         assembler = MediaPayloadAssembler(JvmDirectoryMediaFiles(File(directory, "jvm-received"))),
         scope = scope,
         log = { say(it) }
