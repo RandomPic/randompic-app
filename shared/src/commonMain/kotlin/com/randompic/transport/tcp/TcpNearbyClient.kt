@@ -17,6 +17,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
+/** A handshake is three small frames: on a local network, well under a second. */
+internal const val TCP_HANDSHAKE_TIMEOUT_MS = 10_000L
+
+/** Incoming connections in their handshake or waiting for an answer, at once. */
+internal const val TCP_MAX_UNACCEPTED = 8
+
+/** Incoming requests that may end unanswered before the user answers one. */
+internal const val TCP_UNANSWERED_BUDGET = 5
+
+/** How long a spent attempt takes to come back. */
+internal const val TCP_BUDGET_REFILL_MS = 60_000L
+
 /**
  * A [NearbyClient] over TCP and mDNS on the local Wi-Fi (issue #44, option c of decision D2), so
  * that the shared [com.randompic.transport.nearby.NearbySessionTransport] runs unchanged on it:
@@ -31,6 +43,16 @@ import kotlin.random.Random
  *
  * The listener is never called with this client's lock held: the transport calls back into the
  * client from its own lock.
+ *
+ * Limits against a device on the same network (security review, issue #172):
+ * - a handshake has [TCP_HANDSHAKE_TIMEOUT_MS], on both sides; its connection is closed after that;
+ * - at most [TCP_MAX_UNACCEPTED] incoming connections wait at once, in their handshake or for an answer;
+ * - an incoming connection that ends before this phone answers it spends an attempt of a budget,
+ *   once this phone has sent its key (the other side can then work out the code). The budget
+ *   comes back whole when the user answers a request, and one attempt a minute otherwise. Once it
+ *   is spent, new connections are closed at once. Without it, a man in the middle could run
+ *   thousands of handshakes, dropping each one whose code differs from the guest's, until the
+ *   host shows a request whose code matches: the 1-in-10 000 chance holds for one attempt only.
  */
 class TcpNearbyClient(
     private val platform: LanPlatform,
@@ -45,7 +67,7 @@ class TcpNearbyClient(
         var received = 0L
     }
 
-    private inner class Peer(val id: String, val link: SecureLink) {
+    private inner class Peer(val id: String, val link: SecureLink, val incomingRequest: Boolean) {
         var state = State.PENDING
         var acceptedHere = false
         var acceptedThere = false
@@ -70,11 +92,17 @@ class TcpNearbyClient(
     private var nextIncoming = 0
     private var serverJob: Job? = null
 
+    /** Incoming connections in their handshake: with the pending peers, at most [TCP_MAX_UNACCEPTED]. */
+    private var handshaking = 0
+
+    /** Incoming requests that may still end before this phone answers them. */
+    private var unansweredBudget = TCP_UNANSWERED_BUDGET
+
     override fun startAdvertising(name: String, serviceId: String, strategy: NearbyStrategy, onFailure: (String) -> Unit) {
         lock.withLock { ownName = name }
         serverJob = scope.launch {
             try {
-                val port = platform.startServer { link -> scope.launch { answer(link) } }
+                val port = platform.startServer { link -> admit(link) }
                 platform.advertise(name, port, onFailure)
             } catch (e: CancellationException) {
                 throw e
@@ -100,26 +128,76 @@ class TcpNearbyClient(
     override fun requestConnection(name: String, endpointId: String, onFailure: (String) -> Unit) {
         scope.launch {
             val link = try {
-                SecureLink.initiate(platform.connect(endpointId), crypto, name)
+                handshake(platform.connect(endpointId)) { SecureLink.initiate(it, crypto, name) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 return@launch onFailure("cannot connect: ${e.message}")
             }
-            run(Peer(endpointId, link))
+            run(Peer(endpointId, link, incomingRequest = false))
         }
     }
 
+    /** Answers a new incoming connection, or closes it at once when the limits say no. */
+    private fun admit(raw: ByteLink) {
+        val admitted = lock.withLock {
+            val unaccepted = handshaking + peers.values.count { it.incomingRequest && it.state == State.PENDING }
+            (unaccepted < TCP_MAX_UNACCEPTED && unansweredBudget > 0).also { if (it) handshaking++ }
+        }
+        if (!admitted) return raw.close()
+        scope.launch { answer(raw) }
+    }
+
     private suspend fun answer(raw: ByteLink) {
+        var keySent = false
         val link = try {
-            SecureLink.respond(raw, crypto, lock.withLock { ownName })
+            handshake(raw) { SecureLink.respond(it, crypto, lock.withLock { ownName }) { keySent = true } }
         } catch (e: CancellationException) {
+            lock.withLock { handshaking-- }
             throw e
         } catch (e: Exception) {
-            raw.close() // Not our protocol, or a failed handshake: nothing to tell the user.
+            // Not our protocol, a failed or a stalled handshake: nothing to tell the user. Once our
+            // key was out, the other side may have drawn a code and given up on it: that counts.
+            lock.withLock {
+                handshaking--
+                if (keySent) spendAnAttempt()
+            }
             return
         }
-        run(Peer(lock.withLock { "tcp-${++nextIncoming}" }, link))
+        // From the handshakes to the pending requests in one step, so that the cap never misses it.
+        val peer = lock.withLock {
+            handshaking--
+            Peer("tcp-${++nextIncoming}", link, incomingRequest = true).also { peers[it.id] = it }
+        }
+        run(peer)
+    }
+
+    /**
+     * Runs a handshake on [raw] within [TCP_HANDSHAKE_TIMEOUT_MS]. [raw] is closed when the handshake
+     * fails or runs late: closing is what ends a pending read on every platform (a blocking socket
+     * read ignores coroutine cancellation).
+     */
+    private suspend fun handshake(raw: ByteLink, steps: suspend (ByteLink) -> SecureLink): SecureLink {
+        var finished = false
+        var late = false
+        val deadline = scope.launch {
+            delay(TCP_HANDSHAKE_TIMEOUT_MS)
+            if (lock.withLock { (!finished).also { late = it } }) raw.close()
+        }
+        try {
+            val link = steps(raw)
+            if (lock.withLock { finished = true; late }) throw SecureLinkException("closed by the deadline")
+            return link
+        } catch (e: CancellationException) {
+            raw.close()
+            throw e
+        } catch (e: Exception) {
+            raw.close()
+            throw if (lock.withLock { late }) SecureLinkException("no answer within $TCP_HANDSHAKE_TIMEOUT_MS ms") else e
+        } finally {
+            lock.withLock { finished = true }
+            deadline.cancel()
+        }
     }
 
     private suspend fun run(peer: Peer) {
@@ -143,9 +221,19 @@ class TcpNearbyClient(
         val wasOpen = lock.withLock {
             if (peers[peer.id] !== peer) return
             peers.remove(peer.id)
+            if (peer.incomingRequest && peer.state == State.PENDING && !peer.acceptedHere) spendAnAttempt()
             (peer.state != State.CLOSED).also { peer.state = State.CLOSED }
         }
         if (wasOpen) listener.onDisconnected(peer.id)
+    }
+
+    /** An incoming connection ended before this phone answered it; the attempt comes back in a minute. */
+    private fun spendAnAttempt() {
+        unansweredBudget--
+        scope.launch {
+            delay(TCP_BUDGET_REFILL_MS)
+            lock.withLock { unansweredBudget = minOf(unansweredBudget + 1, TCP_UNANSWERED_BUDGET) }
+        }
     }
 
     private fun handle(peer: Peer, message: ByteArray) {
@@ -258,6 +346,7 @@ class TcpNearbyClient(
             val peer = peers[endpointId]?.takeIf { it.state == State.PENDING }
                 ?: return onFailure("no pending connection with $endpointId")
             peer.acceptedHere = true
+            unansweredBudget = TCP_UNANSWERED_BUDGET // The user answered: the requests are watched.
             peer to peer.connectIfBothAccepted()
         }
         peer.outbox.trySend(Outbound.Message(byteArrayOf(ACCEPT)))
@@ -266,7 +355,10 @@ class TcpNearbyClient(
 
     override fun rejectConnection(endpointId: String, onFailure: (String) -> Unit) {
         val peer = lock.withLock {
-            peers[endpointId]?.takeIf { it.state == State.PENDING }?.also { it.state = State.CLOSED }
+            peers[endpointId]?.takeIf { it.state == State.PENDING }?.also {
+                it.state = State.CLOSED
+                unansweredBudget = TCP_UNANSWERED_BUDGET // The user answered: the requests are watched.
+            }
         } ?: return onFailure("no pending connection with $endpointId")
         peer.outbox.trySend(Outbound.Message(byteArrayOf(REJECT)))
         peer.outbox.close() // The writer sends the rejection, then the peer closes the link.

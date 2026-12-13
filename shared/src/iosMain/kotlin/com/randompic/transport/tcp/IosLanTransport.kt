@@ -83,7 +83,10 @@ fun iosTcpSessionTransport(
     log: (String) -> Unit = {}
 ): SessionTransport {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val platform = IosLanPlatform(network, "$receivedMediaDirectory-incoming")
+    val staging = "$receivedMediaDirectory-incoming"
+    // A killed app can leave a partial photo there (audit S6, issue #172), as on Android.
+    NSFileManager.defaultManager.removeItemAtPath(staging, error = null)
+    val platform = IosLanPlatform(network, staging)
     return NearbySessionTransport(
         newClient = { listener -> TcpNearbyClient(platform, IosSessionCrypto(crypto), listener, scope) },
         assembler = MediaPayloadAssembler(FileManagerMediaFiles(receivedMediaDirectory)),

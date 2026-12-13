@@ -1,6 +1,6 @@
 # ADR 0013 — Transport TCP + mDNS sur le réseau local (essai, option c de D2)
 
-- Statut : Proposée (essai de l'issue #44 ; la décision D2 reste Ouverte)
+- Statut : Acceptée avec D2 (option c, adoptée le 12 déc. 2026, à confirmer au checkpoint 2) ; essai de l'issue #44, durci par #172
 - Date : 11 décembre 2026
 - Voir aussi : [D2](https://github.com/RandomPic/randompic-spec/blob/main/docs/decisions/D2-jeu-croise-ios-android.md), ADR 0003 (contrat des transports), ADR 0012 (transport Nearby partagé)
 
@@ -20,11 +20,14 @@ tranche sur des faits.
 - **Ce que fournit chaque plateforme** (`LanPlatform`) : un serveur TCP, les connexions sortantes,
   la publication et la recherche mDNS, la lecture d'une photo locale et l'écriture d'une photo
   reçue. Les primitives cryptographiques viennent aussi de la plateforme (`SessionCrypto`) : le JDK
-  sur Android et la JVM (`JdkSessionCrypto`), CryptoKit sur iOS. Aucune n'est écrite à la main.
+  sur Android et la JVM (`JdkSessionCrypto`), CryptoKit sur iOS. Aucune n'est écrite à la main,
+  sauf HKDF côté JDK, qui n'en a pas : il est assemblé sur le HMAC du JDK (RFC 5869) et vérifié sur
+  le vecteur de test de la RFC.
 - **Liaison chiffrée** (`SecureLink`) : échange ECDH éphémère sur P-384, avec engagement (l'initiateur
   envoie d'abord le hash de sa clé, la révèle en dernier), comme la comparaison numérique du
   Bluetooth. Un intermédiaire n'a donc qu'une chance sur 10 000 de faire afficher le même code des
-  deux côtés. Du secret et du hash de tout l'échange sortent une clé AES-256-GCM par sens (HKDF-SHA-256)
+  deux côtés, pour une tentative (voir « Relecture de sécurité » : sans limite, un intermédiaire
+  pourrait multiplier les tentatives contre l'hôte). Du secret et du hash de tout l'échange sortent une clé AES-256-GCM par sens (HKDF-SHA-256)
   et le code à 4 chiffres. Chaque trame est numérotée dans son sens : une trame modifiée, rejouée,
   réordonnée ou venue d'une autre connexion ferme la liaison. Trames de 64 Kio au plus.
   - P-384 plutôt que X25519 : X25519 n'existe sur Android qu'à partir de l'API 33 (minimum de
@@ -75,3 +78,38 @@ tranche sur des faits.
   dizaines de lignes qui ne font qu'enchaîner les primitives de la plateforme.
 - **Un `SessionTransport` TCP séparé** : il aurait fallu réécrire et retester la liaison des photos,
   les filtres et les limites déjà dans `NearbySessionTransport`.
+
+## Relecture de sécurité (13 déc. 2026, issue #172)
+
+D2 demandait de relire la poignée de main avant la beta. Cette relecture a été faite par le même
+outil que celui qui a écrit le protocole : elle n'est pas indépendante, et une relecture externe
+reste souhaitable avant une publication large.
+
+**Ce qui tient** : les primitives (P-384, HKDF-SHA-256, AES-256-GCM) viennent des plateformes ; une
+clé et un compteur de nonce par sens, et des clés neuves à chaque poignée de main ; l'engagement est
+vérifié ; la transcription, avec ses longueurs, lie l'engagement, les deux clés, les deux noms et la
+version ; aucune donnée de jeu ne passe avant que les deux joueurs acceptent.
+
+**Corrigé par #172** :
+- **Codes tirés à répétition.** L'engagement ne protège qu'une tentative. L'hôte répondait à autant
+  de poignées de main qu'on voulait, sans action d'un joueur. Un intermédiaire qui connaît le code
+  du joueur trompé pouvait donc couper chaque tentative au code différent, jusqu'à ce que l'hôte
+  affiche le bon (environ 10 000 tentatives, quelques minutes). Il n'avait même pas besoin d'aller
+  au bout : il connaît le code dès qu'il a la clé de l'hôte. Désormais, une connexion entrante qui
+  se termine avant la réponse de l'hôte, une fois la clé de l'hôte envoyée, coûte une tentative d'un
+  budget de 5. Ce budget revient en
+  entier à chaque réponse de l'hôte, et d'une tentative par minute sinon ; une fois épuisé, les
+  nouvelles connexions sont fermées tout de suite.
+- **Plafond** : au plus 8 connexions entrantes non acceptées à la fois (poignée de main ou demande en
+  attente).
+- **Délai** : une poignée de main dispose de 10 s, des deux côtés. Passé ce délai, la connexion est
+  fermée, ce qui débloque aussi une lecture de socket en cours.
+- Le joueur ferme sa connexion quand sa poignée de main échoue.
+- iOS vide au lancement du transport le dossier des photos en cours de réception, comme Android.
+
+**Reste ouvert** :
+- **Longueur du code** (4 ou 6 chiffres) : décision du porteur du projet. Avec le budget, un
+  attaquant patient garde environ 2 % de chances sur une soirée de 3 heures à 4 chiffres, et environ
+  0,02 % à 6 chiffres.
+- **Prénoms en clair** dans les deux premières trames, comme dans l'annonce mDNS de l'hôte. C'est à
+  dire dans PRIVACY.md avec #51.

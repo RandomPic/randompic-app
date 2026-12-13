@@ -83,13 +83,18 @@ class SecureLink private constructor(
             return derive(link, crypto, secret, transcript, peerName, initiator = true)
         }
 
-        /** The side that accepted an incoming TCP connection. */
-        suspend fun respond(link: ByteLink, crypto: SessionCrypto, ownName: String): SecureLink {
+        /**
+         * The side that accepted an incoming TCP connection. [onKeySent] is called once this side's
+         * key is sent: from then on, the initiator can work out the code, even if it never reveals
+         * its key (issue #172).
+         */
+        suspend fun respond(link: ByteLink, crypto: SessionCrypto, ownName: String, onKeySent: () -> Unit = {}): SecureLink {
             val hello = expect(link, COMMIT, minSize = HASH_BYTES)
             val commit = hello.copyOfRange(0, HASH_BYTES)
             val peerName = hello.copyOfRange(HASH_BYTES, hello.size)
             val keys = crypto.newKeyPair()
             val name = nameBytes(ownName)
+            onKeySent()
             writeFrame(link, byteArrayOf(VERSION, KEY) + keys.publicKey + name)
 
             val peerKey = expect(link, REVEAL, minSize = PUBLIC_KEY_BYTES)
