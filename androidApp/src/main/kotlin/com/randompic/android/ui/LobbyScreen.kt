@@ -243,19 +243,25 @@ private fun MinimumPhotosRow(
 private fun PlayerRow(name: String, importedCount: Int, isShort: Boolean) {
     val colors = MaterialTheme.colorScheme
     Card(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp)),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
         colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)
     ) {
+        // At least 64 dp, taller when large text wraps; the content stays centred.
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = name, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+            Text(
+                text = name,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.onSurface,
+                modifier = Modifier.weight(1f)
+            )
             Text(
                 text = pluralStringResource(R.plurals.photos_imported, importedCount, importedCount),
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (isShort) colors.error else colors.onSurfaceVariant
+                color = if (isShort) colors.error else colors.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp)
             )
         }
     }

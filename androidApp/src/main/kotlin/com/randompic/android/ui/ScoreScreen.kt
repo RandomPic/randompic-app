@@ -91,25 +91,27 @@ fun ScoreScreen(
 private fun ScoreRow(position: Int, name: String, score: Int, showScore: Boolean, highlighted: Boolean) {
     val colors = MaterialTheme.colorScheme
     Card(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(16.dp)),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
         colors = CardDefaults.cardColors(containerColor = if (highlighted) colors.primaryContainer else colors.surfaceVariant)
     ) {
+        // At least 72 dp, taller when large text wraps; the content stays centred.
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 24.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = stringResource(R.string.ranked_player, position, name),
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = if (highlighted) FontWeight.Bold else FontWeight.Medium
                 ),
-                color = colors.onSurface
+                color = colors.onSurface,
+                modifier = Modifier.weight(1f)
             )
             if (showScore) {
                 Text(
                     text = pluralStringResource(R.plurals.points, score, score),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    modifier = Modifier.padding(start = 12.dp),
                     color = if (highlighted) colors.onPrimaryContainer else colors.secondary
                 )
             }
