@@ -11,6 +11,9 @@ package com.randompic.android.screenshots
  */
 const val SCREENSHOT_QUALIFIERS = "en-rUS-w360dp-h720dp-notnight-mdpi"
 
+/** The same device with the phone in French (issue #52). */
+const val SCREENSHOT_QUALIFIERS_FR = "fr-rFR-w360dp-h720dp-notnight-mdpi"
+
 /** The Android version the screenshots are drawn with: the app's targetSdk. */
 const val SCREENSHOT_SDK = 36
 

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only (issues #19 and #156), in French (issue #52). -->
+<resources>
+    <string name="simulated_game">Partie simulée (build de debug)</string>
+    <plurals name="simulated_players">
+        <item quantity="one">%1$d bot</item>
+        <item quantity="many">%1$d bots</item>
+        <item quantity="other">%1$d bots</item>
+    </plurals>
+    <string name="network_test">Test réseau</string>
+</resources>

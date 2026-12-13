@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- French (issue #52). A no-break space keeps « ? », « ! » and « : » on the word's line. -->
+<resources>
+    <!-- Start -->
+    <string name="app_tagline">Devine qui a pris cette photo !</string>
+    <string name="your_name">Ton prénom</string>
+    <string name="choose_name_first">Choisis le prénom que verront les autres joueurs</string>
+    <string name="host_game">CRÉER UNE PARTIE</string>
+    <string name="join_game">REJOINDRE UNE PARTIE</string>
+    <string name="looking_for_games">Recherche de parties à proximité…</string>
+    <string name="connecting">Connexion à l’hôte…</string>
+    <string name="cancel">Annuler</string>
+
+    <!-- Errors -->
+    <string name="permissions_denied">Les autorisations ont été refusées. RandomPic a besoin du Bluetooth et du Wi-Fi pour trouver les joueurs à proximité : active-les dans les réglages du téléphone pour jouer.</string>
+    <string name="error_not_enough_players">Il faut au moins 2 joueurs pour lancer une partie.</string>
+    <string name="error_not_enough_photos">Pas assez de photos importées pour lancer ce mode.</string>
+    <string name="error_players_short_of_photos">Pas assez de photos pour commencer : il en manque à %1$s.</string>
+    <string name="error_connection_declined">La connexion a été refusée.</string>
+    <string name="error_host_lost">La connexion à l’hôte est perdue.</string>
+    <string name="error_host_ended">L’hôte a mis fin à la partie.</string>
+    <string name="error_player_rejected">L’hôte a refusé ce téléphone. Essaie de rejoindre à nouveau.</string>
+    <string name="error_radio">Impossible d’utiliser la radio. Vérifie que le Bluetooth et le Wi-Fi sont activés.</string>
+    <string name="error_connection">La connexion a échoué. Réessaie.</string>
+    <string name="error_send">Un message n’a pas pu être envoyé.</string>
+    <string name="error_photo_transfer">Une photo n’a pas pu être transférée.</string>
+    <string name="error_gallery_short">Pas assez de photos dans ta galerie. Partage-en plus, ou choisis les autres toi-même.</string>
+    <string name="error_session_lost">La partie s’est arrêtée pendant que l’appli était en arrière-plan. Crée ou rejoins une nouvelle partie.</string>
+
+    <!-- Connection confirmation -->
+    <string name="confirm_connection_title">Se connecter à %1$s ?</string>
+    <string name="confirm_connection_body">Vérifie que ce code est le même que sur l’autre téléphone. N’accepte que s’il correspond : la connexion partagera les photos que tu as choisies.</string>
+    <string name="accept">Accepter</string>
+    <string name="decline">Refuser</string>
+
+    <!-- Lobby -->
+    <string name="session_lobby">Salon de la partie</string>
+    <string name="waiting_for_players">En attente des joueurs…</string>
+    <string name="import_photos">IMPORTER DES PHOTOS</string>
+    <string name="start_game">LANCER LA PARTIE</string>
+    <string name="host_configuring">L’hôte prépare la partie…</string>
+    <string name="gallery_title">Apporte tes photos</string>
+    <string name="gallery_explanation">RandomPic tire des photos de ta galerie au hasard : personne, pas même toi, ne sait lesquelles vont sortir. Elles ne sont envoyées qu’aux téléphones de cette partie. Tu peux partager toutes tes photos, ou seulement certaines.</string>
+    <string name="gallery_allow">Autoriser l’accès</string>
+    <string name="gallery_pick_instead">Choisir les photos moi-même</string>
+    <string name="filters_button">Filtres des photos</string>
+    <string name="filters_title">Filtres des photos</string>
+    <string name="filters_explanation">Tes photos sont tirées au hasard parmi celles que ces filtres gardent. Tes dossiers restent sur ce téléphone.</string>
+    <string name="filters_screenshots">Écarter les captures d’écran</string>
+    <string name="error_sorting_unavailable">Tes photos n’ont pas pu être triées sur ce téléphone : des documents et des écrans peuvent sortir.</string>
+    <string name="filters_documents">Écarter les documents et les papiers</string>
+    <string name="filters_screens">Écarter les photos d’écrans</string>
+    <string name="filters_receipts">Écarter les tickets de caisse</string>
+    <string name="filters_whiteboards">Écarter les tableaux blancs</string>
+    <string name="filters_other_category">Écarter les autres photos détectées</string>
+    <string name="filters_period">Prises</string>
+    <string name="period_any_time">Depuis toujours</string>
+    <string name="period_last_month">Depuis un mois</string>
+    <string name="period_last_year">Depuis un an</string>
+    <string name="period_last_3_years">Depuis 3 ans</string>
+    <string name="filters_folders">Dossiers</string>
+    <string name="folders_all">Tous les dossiers</string>
+    <string name="folders_only">Seulement ces dossiers</string>
+    <string name="folders_except">Tous sauf ces dossiers</string>
+    <string name="filters_no_folders">Autorise l’accès à ta galerie pour choisir des dossiers.</string>
+    <string name="filters_choose_a_folder">Choisis au moins un dossier.</string>
+    <string name="analysis_title">Tri des photos</string>
+    <string name="analysis_not_started">Tes photos sont triées sur ce téléphone pendant que tu attends dans le salon. Le résultat reste sur ce téléphone.</string>
+    <string name="analysis_running">Tri de tes photos : %1$d sur %2$d</string>
+    <string name="analysis_done">Tes photos sont triées. La prochaine fois, seules les nouvelles photos le seront.</string>
+    <string name="analysis_failed">Les photos n’ont pas pu être triées sur ce téléphone. Elles sont toutes gardées.</string>
+    <string name="analysis_again">Trier à nouveau</string>
+    <string name="analysis_clear">Oublier le tri</string>
+    <string name="minimum_photos">Au moins %1$d photos chacun</string>
+    <string name="game_mode">Mode de jeu</string>
+    <string name="mode_button">Mode : %1$s</string>
+    <string name="mode_casual">Détente</string>
+    <string name="mode_competitive">Compétition</string>
+    <string name="mode_speed">Rapidité</string>
+    <string name="mode_champion">Championnat</string>
+    <string name="done">OK</string>
+    <string name="leave">Quitter</string>
+
+    <!-- Round -->
+    <string name="whose_photo">À qui est cette photo ?</string>
+    <string name="submit_vote">VOTER</string>
+    <string name="vote_submitted">Vote envoyé. En attente des autres…</string>
+    <string name="loading_photo">Chargement de la photo…</string>
+    <string name="round_photo">Photo de la manche</string>
+
+    <!-- Reveal -->
+    <string name="it_was">C’était…</string>
+    <string name="owner_photo">La photo de %1$s !</string>
+    <string name="revealed_photo">Photo révélée</string>
+    <string name="next_round">MANCHE SUIVANTE</string>
+    <string name="waiting_for_host">En attente de l’hôte…</string>
+    <string name="unknown_player">Inconnu</string>
+
+    <!-- Scores -->
+    <string name="final_scores">Scores finaux</string>
+    <string name="return_to_lobby">RETOUR AU SALON</string>
+</resources>
