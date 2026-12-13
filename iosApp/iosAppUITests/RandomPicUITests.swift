@@ -185,26 +185,21 @@ final class RandomPicUITests: XCTestCase {
     }
 
     /// Audits the screen on display and keeps its issues, so that one run lists those of every screen.
-    /// Every issue is printed in the log. Contrast and text clipped at large text sizes are left to
-    /// issue #52 (M4), as Antoine chose on 13 Dec. 2026: the palette is Android's too, so both apps
-    /// change together there. Every other kind of issue fails the test.
+    /// Every kind of issue fails the test, contrast and text clipped at large sizes included since
+    /// issue #52. Each one is printed in the log, with the screen the audit read.
     @available(iOS 17.0, *)
     private func audit(_ screen: String, into issues: inout [String]) throws {
-        let inIssue52: XCUIAccessibilityAuditType = [.contrast, .textClipped]
         var found: [String] = []
-        var reported = false
         try app.performAccessibilityAudit { issue in
             let element = issue.element.map { "\($0.elementType.rawValue) \"\($0.label)\" \($0.identifier)" } ?? "no element"
             let line = "\(screen): \(issue.compactDescription) (\(element)): \(issue.detailedDescription)"
-            let fails = !inIssue52.contains(issue.auditType)
-            print("ACCESSIBILITY \(fails ? "FAIL" : "issue #52") \(line)")
-            if fails { found.append(line) }
-            reported = true
+            print("ACCESSIBILITY FAIL \(line)")
+            found.append(line)
             return true // Kept here, and failed once all the screens are audited.
         }
         issues += found
         // What the audit saw, to read its findings without a Mac.
-        if reported { printScreen(named: "audit_\(screen)") }
+        if !found.isEmpty { printScreen(named: "audit_\(screen)") }
     }
 
     // MARK: - Helpers

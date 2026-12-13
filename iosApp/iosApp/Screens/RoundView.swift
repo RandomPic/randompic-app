@@ -18,26 +18,31 @@ struct RoundView: View {
     var now: () -> Date = Date.init
 
     @State var selected: String?
+    @Environment(\.dynamicTypeSize) var typeSize
 
     var body: some View {
         ScreenBackground {
-            VStack(spacing: 0) {
-                RoundPhotoView(uri: photoURI, label: "Round photo")
-                Spacer().frame(height: 16)
-                if let deadlineMs {
-                    TimelineView(.periodic(from: .now, by: 1)) { _ in
-                        let seconds = secondsUntil(deadlineMs: deadlineMs, now: now())
-                        Text(seconds == 1 ? "1 second left" : "\(seconds) seconds left")
-                            .font(.headline)
-                            .foregroundStyle(seconds <= 5 ? Palette.error : Palette.textSecondary)
+            Page {
+                VStack(spacing: 0) {
+                    // Fills what the vote leaves, and keeps a size of its own once the page scrolls.
+                    RoundPhotoView(uri: photoURI, label: "Round photo").frame(minHeight: 240)
+                    Spacer().frame(height: 16)
+                    if let deadlineMs {
+                        TimelineView(.periodic(from: .now, by: 1)) { _ in
+                            let seconds = secondsUntil(deadlineMs: deadlineMs, now: now())
+                            Text(seconds == 1 ? "1 second left" : "\(seconds) seconds left")
+                                .font(.headline)
+                                .foregroundStyle(seconds <= 5 ? Palette.error : Palette.textSecondary)
+                        }
+                        .padding(.bottom, 8)
                     }
-                    .padding(.bottom, 8)
-                }
-                if hasVoted {
-                    Text("Vote submitted. Waiting for the others…").font(.headline).foregroundStyle(Palette.secondary)
-                        .padding(.vertical, 32)
-                } else {
-                    vote
+                    if hasVoted {
+                        Text("Vote submitted. Waiting for the others…").font(.headline).foregroundStyle(Palette.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.vertical, 32)
+                    } else {
+                        vote
+                    }
                 }
             }
         }
@@ -46,12 +51,16 @@ struct RoundView: View {
 
     private var vote: some View {
         VStack(spacing: 12) {
-            Text("Whose photo is this?").font(.title2.bold())
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+            Text("Whose photo is this?").font(.title2.bold()).multilineTextAlignment(.center)
+            // Two names a row, one at the largest text sizes.
+            let columns = typeSize.isAccessibilitySize ? 1 : 2
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: columns), spacing: 12) {
                 ForEach(options) { option in
                     Button { selected = option.id } label: {
                         Text(option.name)
                             .font(selected == option.id ? .headline.bold() : .headline)
+                            .multilineTextAlignment(.center)
+                            .padding(8)
                             .frame(maxWidth: .infinity, minHeight: 64)
                             .background(RoundedRectangle(cornerRadius: 16).fill(selected == option.id ? Palette.primary : Palette.surfaceVariant))
                             .overlay(RoundedRectangle(cornerRadius: 16).stroke(selected == option.id ? Palette.secondary : .clear, lineWidth: 2))

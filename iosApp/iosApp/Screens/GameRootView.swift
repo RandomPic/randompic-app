@@ -19,6 +19,8 @@ struct GameRootView: View {
             screen(state)
                 .toolbar(.hidden, for: .navigationBar)
         }
+        // While a phone asks to join, its question is all VoiceOver reaches (issue #52).
+        .accessibilityHidden(state.pendingConnection != nil)
         .overlay {
             if let pending = state.pendingConnection {
                 ConnectionConfirmView(

@@ -45,20 +45,24 @@ struct StartView<Extra: View>: View {
 
     var body: some View {
         ScreenBackground {
-            VStack(spacing: 0) {
-                Spacer()
-                Text("RandomPic").bigTitle(size: 52).padding(.bottom, 8)
-                Text("Discover who took that photo!").font(.headline).foregroundStyle(Palette.textSecondary)
-                    .padding(.bottom, 48)
-                if connecting {
-                    ProgressView().tint(Palette.secondary)
-                    Text("Connecting to the host…").font(.headline).padding(.top, 16)
-                } else if discovering {
-                    searching
-                } else {
-                    nameAndButtons
+            Page {
+                VStack(spacing: 0) {
+                    Spacer()
+                    // One word: smaller rather than broken in two at the largest text sizes.
+                    Text("RandomPic").bigTitle(size: 52).lineLimit(1).minimumScaleFactor(0.5).padding(.bottom, 8)
+                    Text("Discover who took that photo!").font(.headline).foregroundStyle(Palette.textSecondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.bottom, 48)
+                    if connecting {
+                        ProgressView().tint(Palette.secondary)
+                        Text("Connecting to the host…").font(.headline).padding(.top, 16)
+                    } else if discovering {
+                        searching
+                    } else {
+                        nameAndButtons
+                    }
+                    Spacer()
                 }
-                Spacer()
             }
         }
     }

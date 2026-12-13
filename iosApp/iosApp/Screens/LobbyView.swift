@@ -33,6 +33,7 @@ struct LobbyView: View {
     /// Opens this player's photo filters.
     let onFilters: () -> Void
     @Environment(\.drawnAsImage) var drawnAsImage
+    @Environment(\.dynamicTypeSize) var typeSize
 
     /// How far each tap on − or + moves the minimum, within `minimumRange`.
     static let minimumStep = 10
@@ -40,46 +41,68 @@ struct LobbyView: View {
     var body: some View {
         ScreenBackground {
             VStack(spacing: 0) {
-                HStack {
-                    Button("Leave", action: onLeave)
-                    Spacer()
-                    if isHost {
-                        modeMenu
-                            .foregroundStyle(Palette.secondary)
-                            .accessibilityIdentifier("mode_menu")
-                    } else {
-                        Text(modeName).foregroundStyle(Palette.textSecondary)
-                    }
-                }
-                Text("Session Lobby").font(.largeTitle.bold()).padding(.top, 24).padding(.bottom, 8)
-                Text("Waiting for players to join…").foregroundStyle(Palette.textSecondary)
-                    .padding(.bottom, minimum == nil ? 32 : 8)
-                if let minimum {
-                    minimumRow(minimum).padding(.bottom, 16)
-                }
-                Scrolling {
-                    VStack(spacing: 12) {
+                Page {
+                    VStack(spacing: 0) {
+                        header
                         ForEach(players) { player in
                             CardRow(title: player.name) {
                                 Text(player.count == 1 ? "1 photo" : "\(player.count) photos")
                                     .foregroundStyle(minimum.map { player.count < $0 } == true ? Palette.error : Palette.textSecondary)
                             }
+                            .padding(.bottom, 12)
+                        }
+                        if typeSize.isAccessibilitySize {
+                            actions.padding(.top, 12)
                         }
                     }
                 }
-                Spacer(minLength: 24)
-                Button("IMPORT PHOTOS", action: onImport).buttonStyle(GameButtonStyle(filled: false))
-                    .accessibilityIdentifier("import_photos")
-                Button("Photo filters", action: onFilters)
-                    .foregroundStyle(Palette.secondary)
-                    .padding(.vertical, 12)
-                    .accessibilityIdentifier("photo_filters")
-                if isHost {
-                    Button("START GAME", action: onStart).buttonStyle(GameButtonStyle()).disabled(!canStart)
-                        .accessibilityIdentifier("start_game")
-                } else {
-                    Text("Host is configuring the game…").font(.subheadline).foregroundStyle(Palette.textSecondary)
+                // At the usual text sizes, the buttons stay in sight however many players join.
+                if !typeSize.isAccessibilitySize {
+                    actions.padding(.top, 12)
                 }
+            }
+        }
+    }
+
+    private var header: some View {
+        VStack(spacing: 0) {
+            // Side by side, or one under the other at the largest text sizes.
+            let row = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+            row {
+                Button("Leave", action: onLeave)
+                Spacer(minLength: 0)
+                if isHost {
+                    modeMenu
+                        .foregroundStyle(Palette.secondary)
+                        .accessibilityIdentifier("mode_menu")
+                } else {
+                    Text(modeName).foregroundStyle(Palette.textSecondary)
+                }
+            }
+            Text("Session Lobby").font(.largeTitle.bold()).multilineTextAlignment(.center).padding(.top, 24).padding(.bottom, 8)
+            Text("Waiting for players to join…").foregroundStyle(Palette.textSecondary).multilineTextAlignment(.center)
+                .padding(.bottom, minimum == nil ? 32 : 8)
+            if let minimum {
+                minimumRow(minimum).padding(.bottom, 16)
+            }
+        }
+    }
+
+    private var actions: some View {
+        VStack(spacing: 0) {
+            Button("IMPORT PHOTOS", action: onImport).buttonStyle(GameButtonStyle(filled: false))
+                .accessibilityIdentifier("import_photos")
+            Button("Photo filters", action: onFilters)
+                .foregroundStyle(Palette.secondary)
+                .padding(.vertical, 12)
+                .accessibilityIdentifier("photo_filters")
+            if isHost {
+                Button("START GAME", action: onStart).buttonStyle(GameButtonStyle()).disabled(!canStart)
+                    .accessibilityIdentifier("start_game")
+            } else {
+                Text("Host is configuring the game…").font(.subheadline).foregroundStyle(Palette.textSecondary)
+                    .multilineTextAlignment(.center)
             }
         }
     }
@@ -99,7 +122,7 @@ struct LobbyView: View {
 
     @ViewBuilder
     private func minimumRow(_ minimum: Int) -> some View {
-        let label = Text("At least \(minimum) photos each").font(.headline)
+        let label = Text("At least \(minimum) photos each").font(.headline).multilineTextAlignment(.center)
         if isHost {
             HStack {
                 Button("−") { onMinimumChanged(max(minimum - Self.minimumStep, minimumRange.lowerBound)) }

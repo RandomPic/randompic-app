@@ -25,17 +25,18 @@ struct ImportFiltersView: View {
     var onAnalyzeAgain: (() -> Void)? = nil
     /// Forgets the sorting; nil hides the sorting settings.
     var onClearAnalysis: (() -> Void)? = nil
+    @Environment(\.dynamicTypeSize) var typeSize
 
     var body: some View {
         ScreenBackground {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Photo filters").font(.title2.bold())
-                Text("Your photos are drawn at random among those these filters keep. Your albums stay on this phone.")
-                    .font(.subheadline)
-                    .foregroundStyle(Palette.textSecondary)
-                    .padding(.bottom, 8)
-                Scrolling {
+                Page {
                     VStack(alignment: .leading, spacing: 2) {
+                        Text("Photo filters").font(.title2.bold()).padding(.bottom, 8)
+                        Text("Your photos are drawn at random among those these filters keep. Your albums stay on this phone.")
+                            .font(.subheadline)
+                            .foregroundStyle(Palette.textSecondary)
+                            .padding(.bottom, 16)
                         ChoiceRow(label: "Leave out screenshots", control: .toggle(filters.excludeScreenshots)) {
                             onChange(change(excludeScreenshots: !filters.excludeScreenshots))
                         }
@@ -62,7 +63,10 @@ struct ImportFiltersView: View {
                         if !categories.isEmpty, let onAnalyzeAgain, let onClearAnalysis {
                             heading("Photo sorting")
                             note(Self.analysisStatus(analysis), color: Palette.textSecondary)
-                            HStack(spacing: 24) {
+                            // Side by side, or one under the other at the largest text sizes.
+                            let row = typeSize.isAccessibilitySize
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 24))
+                            row {
                                 Button("Sort again", action: onAnalyzeAgain).accessibilityIdentifier("analysis_again")
                                 Button("Forget the sorting", action: onClearAnalysis).accessibilityIdentifier("analysis_clear")
                             }
@@ -71,10 +75,12 @@ struct ImportFiltersView: View {
                             .padding(.vertical, 4)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 HStack {
                     Spacer()
-                    Button("Done", action: onDone).buttonStyle(GameButtonStyle()).frame(width: 140)
+                    Button("Done", action: onDone).buttonStyle(GameButtonStyle())
+                        .frame(width: typeSize.isAccessibilitySize ? nil : 140)
                         .accessibilityIdentifier("filters_done")
                 }
             }

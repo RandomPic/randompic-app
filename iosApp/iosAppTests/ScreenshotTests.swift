@@ -119,6 +119,49 @@ final class ScreenshotTests: XCTestCase {
         ))
     }
 
+    // MARK: - The largest text sizes (issue #52): the page scrolls, nothing is cut short. The images
+    // show the top of each page.
+
+    func testStartWithLargeText() throws {
+        try verify("start_large_text", StartView(
+            displayName: "", discovering: false, connecting: false, hosts: [],
+            onNameChanged: { _ in }, onHost: {}, onJoin: {}, onCancelJoin: {}, onHostSelected: { _ in }
+        ) { EmptyView() }, typeSize: .accessibility3)
+    }
+
+    func testLobbyWithLargeText() throws {
+        try verify("lobby_host_large_text", lobby(isHost: true), typeSize: .accessibility3)
+    }
+
+    func testConnectionCodeWithLargeText() throws {
+        try verify(
+            "connection_code_large_text",
+            ConnectionConfirmView(phoneName: "Pixel 9", code: "4821", onAccept: {}, onDecline: {}),
+            typeSize: .accessibility3
+        )
+    }
+
+    func testRoundWithLargeText() throws {
+        try verify("round_large_text", RoundView(
+            photoURI: Self.photo, roundKey: "m1", options: players, hasVoted: false,
+            deadlineMs: 1_012_000, onVote: { _ in }, now: { Date(timeIntervalSince1970: 1_000) }
+        ), typeSize: .accessibility3)
+    }
+
+    func testScoresWithLargeText() throws {
+        try verify(
+            "scores_large_text",
+            ScoreView(ranked: players.sorted { $0.count > $1.count }, isHost: true, showScores: true, onReturnToLobby: {}),
+            typeSize: .accessibility3
+        )
+    }
+
+    func testPhotoFiltersWithLargeText() throws {
+        try verify("filters_large_text", ImportFiltersView(
+            filters: newPlayersFilters(), albums: albums, canChooseAlbums: true, onChange: { _ in }, onDone: {}
+        ), typeSize: .accessibility3)
+    }
+
     private let albums = [
         AlbumLine(name: "Holidays 2026", count: 214),
         AlbumLine(name: "Me", count: 38),
@@ -141,10 +184,13 @@ final class ScreenshotTests: XCTestCase {
     /// An iPhone 15's screen, in points.
     private static let size = CGSize(width: 390, height: 844)
 
-    private func verify<V: View>(_ name: String, _ view: V, file: StaticString = #filePath, line: UInt = #line) throws {
+    private func verify<V: View>(
+        _ name: String, _ view: V, typeSize: DynamicTypeSize = .large, file: StaticString = #filePath, line: UInt = #line
+    ) throws {
         let renderer = ImageRenderer(
             content: view.frame(width: Self.size.width, height: Self.size.height)
                 .environment(\.colorScheme, .dark)
+                .environment(\.dynamicTypeSize, typeSize)
                 .environment(\.drawnAsImage, true)
         )
         renderer.scale = 2

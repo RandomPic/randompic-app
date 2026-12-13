@@ -48,6 +48,9 @@ struct GameButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline.bold())
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 56)
             .foregroundStyle(textColor)
             .background(
@@ -64,22 +67,27 @@ struct CardRow<Trailing: View>: View {
     let title: String
     var highlighted = false
     @ViewBuilder var trailing: Trailing
+    @Environment(\.dynamicTypeSize) var typeSize
 
     var body: some View {
-        HStack {
+        // Side by side, or one under the other at the largest text sizes.
+        let row = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
+        row {
             Text(title).font(highlighted ? .title3.bold() : .title3)
-            Spacer()
+            Spacer(minLength: 0)
             trailing
         }
         .padding(.horizontal, 20)
-        .frame(minHeight: 64)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 16).fill(highlighted ? Palette.primary : Palette.surfaceVariant))
     }
 }
 
 /// True while a screen is drawn into an image (`ImageRenderer`, in the screenshot tests).
 /// `ImageRenderer` draws no view that UIKit backs: text fields, menus and scroll views come out as
-/// placeholders, so the screens show plain stand-ins for them instead.
+/// placeholders, so the screens show plain stand-ins for them instead (see `Page`).
 private struct DrawnAsImageKey: EnvironmentKey {
     static let defaultValue = false
 }
@@ -91,8 +99,11 @@ extension EnvironmentValues {
     }
 }
 
-/// A scroll view, or its content from the top when the screen is drawn into an image.
-struct Scrolling<Content: View>: View {
+/// A screen's content, on a page that scrolls once the player's text size makes it taller than the
+/// screen, so that no text is ever cut short (issue #52). At the usual sizes the content gets the
+/// page's whole height: its spacers and flexible views place it as on a fixed screen. Drawn into an
+/// image, where no scroll view can be drawn, the page shows its top.
+struct Page<Content: View>: View {
     @Environment(\.drawnAsImage) var drawnAsImage
     let content: Content
 
@@ -101,10 +112,47 @@ struct Scrolling<Content: View>: View {
     }
 
     var body: some View {
-        if drawnAsImage {
-            VStack(spacing: 0) { content }.frame(maxHeight: .infinity, alignment: .top)
+        GeometryReader { proxy in
+            let page = AtLeastHeight(proxy.size.height) { content.frame(maxWidth: .infinity) }
+            if drawnAsImage {
+                page.frame(width: proxy.size.width, height: proxy.size.height, alignment: .top).clipped()
+            } else {
+                ScrollView { page }.bouncingOnlyWhenTooTall()
+            }
+        }
+    }
+}
+
+/// Gives its content `minimum` of height, or the content's own height when that is more: a page
+/// that fills the screen, and grows past it rather than squeezing its text.
+struct AtLeastHeight: Layout {
+    let minimum: CGFloat
+
+    init(_ minimum: CGFloat) {
+        self.minimum = minimum
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let own = subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) }
+        let width = proposal.width ?? own.map(\.width).max() ?? 0
+        return CGSize(width: width, height: max(minimum, own.map(\.height).max() ?? 0))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            subview.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+        }
+    }
+}
+
+extension View {
+    /// A scroll view that holds still while its content fits, where iOS allows it (16.4 and later).
+    @ViewBuilder
+    func bouncingOnlyWhenTooTall() -> some View {
+        if #available(iOS 16.4, *) {
+            scrollBounceBehavior(.basedOnSize)
         } else {
-            ScrollView { content }
+            self
         }
     }
 }
