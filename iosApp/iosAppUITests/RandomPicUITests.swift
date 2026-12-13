@@ -200,11 +200,13 @@ final class RandomPicUITests: XCTestCase {
     private func audit(_ screen: String, into issues: inout [String]) throws {
         waitUntilTheScreenIsStill()
         var found: [String] = []
+        var reported = false
         try app.performAccessibilityAudit { issue in
             let element = issue.element.map {
                 "\($0.elementType.rawValue) \"\($0.label)\" \($0.identifier) at \($0.frame.integral)"
             } ?? "no element"
             let line = "\(screen): \(issue.compactDescription) (\(element)): \(issue.detailedDescription)"
+            reported = true
             if issue.auditType == .contrast, let shown = issue.element, shown.exists, !shown.isHittable {
                 print("ACCESSIBILITY OFF SCREEN \(line)")
                 return true
@@ -215,7 +217,7 @@ final class RandomPicUITests: XCTestCase {
         }
         issues += found
         // What the audit saw, to read its findings without a Mac.
-        if !found.isEmpty { printScreen(named: "audit_\(screen)") }
+        if reported { printScreen(named: "audit_\(screen)") }
     }
 
     // MARK: - Helpers
