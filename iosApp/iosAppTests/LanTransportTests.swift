@@ -168,7 +168,10 @@ private final class Phone {
             crypto: CryptoKitSessionCrypto(),
             receivedMediaDirectory: directory.appendingPathComponent("received-\(name)").path,
             diagnostics: DiagnosticLogNoOp.shared,
-            log: { _ in }
+            log: { _ in },
+            // As long as a step of the cross test: on the loaded macOS runners, the handshake with
+            // the JVM peer takes from 14 to 64 s, over the apps' 10 s (TcpNearbyClient).
+            handshakeTimeoutMs: 120_000
         )
         watcher = IosLanTransportKt.watch(transport) { [condition] event in
             condition.lock()

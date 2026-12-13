@@ -111,6 +111,10 @@ version ; aucune donnée de jeu ne passe avant que les deux joueurs acceptent.
 - **Délai** : une poignée de main dispose de 10 s, des deux côtés. Passé ce délai, la connexion est
   fermée, ce qui débloque aussi une lecture de socket en cours. Avant elle, la connexion TCP a son
   propre délai de 10 s sur chaque plateforme (sur Android, plus 10 s pour la résolution NSD).
+  Seul le test croisé iPhone/JVM de la CI macOS donne 120 s : sur ces runners chargés, sa poignée
+  de main a pris de 14 à 64 s (six runs verts du 13 déc. 2026), alors que le test entre deux
+  transports du même simulateur se fait en 1 à 2 s, photo comprise. Les 10 s restent à confirmer
+  sur de vrais téléphones : l'écran « Network test » du checkpoint 2 affiche le temps de connexion.
 - Le joueur ferme sa connexion quand sa poignée de main échoue.
 - iOS vide au lancement du transport le dossier des photos en cours de réception, comme Android.
 

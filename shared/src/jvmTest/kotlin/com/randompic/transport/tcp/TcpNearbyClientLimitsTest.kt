@@ -147,6 +147,32 @@ class TcpNearbyClientLimitsTest {
     }
 
     @Test
+    fun aClientGivenALongerDeadlineKeepsItOnBothSides() = runTest {
+        val longer = 120_000L
+        val platform = ScriptedPlatform()
+        val client = TcpNearbyClient(platform, crypto, Events(), clientScope(), handshakeTimeoutMs = longer)
+        client.startAdvertising("Host", "game", NearbyStrategy.P2P_STAR) {}
+        runCurrent()
+        val (_, incoming) = connectTo(platform)
+        val (outgoing, _) = TestLink.pair()
+        platform.outgoing += outgoing
+        val failures = mutableListOf<String>()
+        client.requestConnection("Zoé", "host") { failures += it }
+        runCurrent()
+
+        advanceTimeBy(longer - 1)
+        runCurrent()
+        assertFalse(incoming.closed, "an incoming handshake is still within the longer deadline")
+        assertFalse(outgoing.closed, "an outgoing one too")
+
+        advanceTimeBy(2)
+        runCurrent()
+        assertTrue(incoming.closed)
+        assertTrue(outgoing.closed)
+        assertEquals(listOf("cannot connect: no answer within $longer ms"), failures)
+    }
+
+    @Test
     fun aHostThatNeverAnswersFailsTheGuestsRequestAtTheDeadline() = runTest {
         val platform = ScriptedPlatform()
         val (guestEnd, _) = TestLink.pair()

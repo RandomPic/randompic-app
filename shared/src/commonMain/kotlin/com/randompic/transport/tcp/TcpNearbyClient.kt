@@ -45,7 +45,7 @@ internal const val TCP_BUDGET_REFILL_MS = 60_000L
  * client from its own lock.
  *
  * Limits against a device on the same network (security review, issue #172):
- * - a handshake has [TCP_HANDSHAKE_TIMEOUT_MS], on both sides; its connection is closed after that;
+ * - a handshake has [handshakeTimeoutMs], on both sides; its connection is closed after that;
  * - incoming connections share a budget of [TCP_ATTEMPT_BUDGET] attempts. A connection takes one
  *   when it comes in, and gives it back when it ends before this phone sent its key (not our
  *   protocol, or a stall) or when the user answers its request. One that ends unanswered once the
@@ -56,12 +56,16 @@ internal const val TCP_BUDGET_REFILL_MS = 60_000L
  *   request whose code matched: the 1-in-10 000 chance holds for one attempt only.
  * - The cost: a device that keeps spending the budget keeps guests out (they see a failed
  *   connection), as anyone able to jam the Wi-Fi could. Hosting again starts a new budget.
+ *
+ * [handshakeTimeoutMs] is [TCP_HANDSHAKE_TIMEOUT_MS] in the apps. Only the cross-platform tests
+ * give more: on the loaded CI runners, their handshake takes from 14 to 64 s.
  */
 class TcpNearbyClient(
     private val platform: LanPlatform,
     private val crypto: SessionCrypto,
     private val listener: NearbyListener,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val handshakeTimeoutMs: Long = TCP_HANDSHAKE_TIMEOUT_MS
 ) : NearbyClient {
 
     private enum class State { PENDING, CONNECTED, CLOSED }
@@ -186,7 +190,7 @@ class TcpNearbyClient(
     }
 
     /**
-     * Runs a handshake on [raw] within [TCP_HANDSHAKE_TIMEOUT_MS]. [raw] is closed when the handshake
+     * Runs a handshake on [raw] within [handshakeTimeoutMs]. [raw] is closed when the handshake
      * fails or runs late: closing is what ends a pending read on every platform (a blocking socket
      * read ignores coroutine cancellation).
      */
@@ -194,7 +198,7 @@ class TcpNearbyClient(
         var finished = false
         var late = false
         val deadline = scope.launch {
-            delay(TCP_HANDSHAKE_TIMEOUT_MS)
+            delay(handshakeTimeoutMs)
             if (lock.withLock { (!finished).also { late = it } }) raw.close()
         }
         try {
@@ -206,7 +210,7 @@ class TcpNearbyClient(
             throw e
         } catch (e: Exception) {
             raw.close()
-            throw if (lock.withLock { late }) SecureLinkException("no answer within $TCP_HANDSHAKE_TIMEOUT_MS ms") else e
+            throw if (lock.withLock { late }) SecureLinkException("no answer within $handshakeTimeoutMs ms") else e
         } finally {
             lock.withLock { finished = true }
             deadline.cancel()
