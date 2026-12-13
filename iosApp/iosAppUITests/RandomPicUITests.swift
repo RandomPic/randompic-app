@@ -232,8 +232,14 @@ final class RandomPicUITests: XCTestCase {
     /// The audit reads the colours on a screenshot: it waits until the screen holds still (a page
     /// sliding in, a dialog leaving), and the contrast of text out of sight, or cut by the edge of
     /// its list, which has no colours or only some to read, is left to an audit after scrolling to it.
+    ///
+    /// A notification of the system over the app spoils the colours too: the simulator says "Ready
+    /// for Apple Intelligence" at a moment of its own, and its banner once came during the audit of
+    /// the filters, which then failed a white text at the edge of the banner. The audit starts once
+    /// no banner is shown, and is made again, once, when one came while it ran and it found issues.
     @available(iOS 17.0, *)
-    private func audit(_ screen: String, into issues: inout [String]) throws {
+    private func audit(_ screen: String, into issues: inout [String], again: Bool = false) throws {
+        dismissTheSystemBanner()
         waitUntilTheScreenIsStill()
         let list = app.scrollViews.firstMatch
         let viewport = list.exists ? list.frame : nil
@@ -259,6 +265,15 @@ final class RandomPicUITests: XCTestCase {
             print("ACCESSIBILITY FAIL \(line)")
             found.append(line)
             return true // Kept here, and failed once all the screens are audited.
+        }
+        if !found.isEmpty {
+            // What iOS draws over the app, to find what came over the screen.
+            print("BEGIN-SYSTEM-ELEMENTS \(screen)\n\(springboard.debugDescription)\nEND-SYSTEM-ELEMENTS")
+            if !again, systemBanner.exists {
+                print("ACCESSIBILITY BANNER \(screen): a system banner came during the audit; its issues are dropped and the screen audited again")
+                printScreen(named: "audit_\(screen)_banner")
+                return try audit(screen, into: &issues, again: true)
+            }
         }
         issues += found
         if XCUIScreen.main.screenshot().pngRepresentation != before {
@@ -356,6 +371,20 @@ final class RandomPicUITests: XCTestCase {
             last = now
         }
         print("The screen was still moving after \(Int(timeout)) s.")
+    }
+
+    /// A notification that iOS shows over the app, as a banner at the top of the screen.
+    private var systemBanner: XCUIElement {
+        springboard.descendants(matching: .any).matching(identifier: "NotificationShortLookView").firstMatch
+    }
+
+    /// Swipes the system's banner away, if one is shown, or waits until it goes by itself.
+    private func dismissTheSystemBanner() {
+        let banner = systemBanner
+        guard banner.exists else { return }
+        print("SYSTEM BANNER \"\(banner.label)\": swiped away")
+        if banner.isHittable { banner.swipeUp() }
+        if !waitUntilGone(banner, timeout: 15) { print("The system banner was still there after 15 s.") }
     }
 
     private func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
