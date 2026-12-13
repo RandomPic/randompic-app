@@ -33,9 +33,8 @@ struct ImportFiltersView: View {
                 Page {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Photo filters").font(.title2.bold()).wrapping().padding(.bottom, 8)
-                        // Grey text at the body size, as in the lobby: at the subheadline size, the
-                        // accessibility audit found it too faint for so small a text (issue #52).
                         Text("Your photos are drawn at random among those these filters keep. Your albums stay on this phone.")
+                            .font(.subheadline)
                             .foregroundStyle(Palette.textSecondary)
                             .wrapping()
                             .padding(.bottom, 16)
@@ -110,7 +109,7 @@ struct ImportFiltersView: View {
     }
 
     private func note(_ text: String, color: Color) -> some View {
-        Text(text).foregroundStyle(color).wrapping().padding(.vertical, 4)
+        Text(text).font(.subheadline).foregroundStyle(color).wrapping().padding(.vertical, 4)
     }
 
     private func change(
@@ -161,10 +160,6 @@ struct ImportFiltersView: View {
 
 /// A whole row that toggles: the control in front only shows the state. Drawn by SwiftUI alone,
 /// so that the screenshot tests see it (`drawnAsImage`).
-///
-/// The button holds the text alone, and the control beside it answers a tap too: with the switch
-/// inside the button, the accessibility audit failed its white text (18:1 on the page), as if it took
-/// the switch for the text's background (issue #52).
 struct ChoiceRow: View {
     enum Control {
         case toggle(Bool)
@@ -183,23 +178,17 @@ struct ChoiceRow: View {
     let action: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            indicator
-                .frame(width: 44, alignment: .leading)
-                .contentShape(Rectangle())
-                .onTapGesture(perform: action)
-                .accessibilityHidden(true)
-            Button(action: action) {
-                HStack(spacing: 0) {
-                    Text(label).font(.body).multilineTextAlignment(.leading).wrapping()
-                    Spacer(minLength: 0)
-                }
-                .padding(.vertical, 8)
-                .contentShape(Rectangle())
+        Button(action: action) {
+            HStack(spacing: 12) {
+                indicator.frame(width: 44, alignment: .leading)
+                Text(label).font(.body).multilineTextAlignment(.leading).wrapping()
+                Spacer(minLength: 0)
             }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(control.isOn ? .isSelected : [])
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(control.isOn ? .isSelected : [])
     }
 
     @ViewBuilder
