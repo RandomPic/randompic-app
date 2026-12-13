@@ -18,20 +18,18 @@ enum Palette {
     static let error = Color(red: 0xFF / 255, green: 0x6B / 255, blue: 0x6B / 255)
 }
 
-/// The page chrome of every screen: the app gradient, with the content inside the safe area.
+/// The page chrome of every screen: the app's background, with the content inside the safe area.
+///
+/// Plain, where Android draws a faint gradient: drawn on a screen, the gradient is dithered into
+/// near shades, and the accessibility audit then read the contrast of texts wrong, failing white
+/// texts at 16:1 whose frame held two shades of it more than the text's white. On a plain
+/// background, the same texts pass (issue #52).
 struct ScreenBackground<Content: View>: View {
-    /// False for a plain background, the colour the gradient ends on.
-    var gradient = true
     @ViewBuilder var content: Content
 
     var body: some View {
         ZStack {
-            if gradient {
-                LinearGradient(colors: [Palette.surface, Palette.background], startPoint: .top, endPoint: .bottom)
-                    .ignoresSafeArea()
-            } else {
-                Palette.background.ignoresSafeArea()
-            }
+            Palette.background.ignoresSafeArea()
             content.padding(24)
         }
         .foregroundStyle(Palette.text)
@@ -40,13 +38,8 @@ struct ScreenBackground<Content: View>: View {
     }
 }
 
-/// The big rounded buttons of the game: filled with the deep purple for the main action, with the
-/// card colour for the other (6:1, where Android draws an outline). Both turn into the same grey fill
-/// once disabled, still readable (4.7:1).
-///
-/// No outline: with one drawn around its text, the accessibility audit failed the button although
-/// the text reads 8:1 on the page, as if it took the outline for the text's background; filled
-/// buttons pass (issue #52).
+/// The big rounded buttons of the game: filled for the main action, outlined for the other. Both
+/// turn into the same grey fill once disabled, still readable (4.7:1).
 struct GameButtonStyle: ButtonStyle {
     var filled = true
     @Environment(\.isEnabled) var isEnabled
@@ -58,7 +51,7 @@ struct GameButtonStyle: ButtonStyle {
 
     private var fill: Color {
         if !isEnabled { return Palette.surfaceDisabled }
-        return filled ? Palette.primary : Palette.surfaceVariant
+        return filled ? Palette.primary : Color.clear
     }
 
     func makeBody(configuration: Configuration) -> some View {
@@ -71,6 +64,8 @@ struct GameButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 56)
             .foregroundStyle(textColor)
             .background(Capsule().fill(fill))
+            // The outline takes the colour of the text: two colours only, far apart.
+            .overlay(Capsule().stroke(filled || !isEnabled ? Color.clear : textColor, lineWidth: 2))
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
