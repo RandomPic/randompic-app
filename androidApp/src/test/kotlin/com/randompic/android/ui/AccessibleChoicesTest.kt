@@ -5,13 +5,21 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.randompic.android.ui.theme.RandomPicTheme
 import com.randompic.game.GameModePresets
+import com.randompic.media.AlbumChoice
+import com.randompic.media.AlbumSummary
+import com.randompic.media.ImportFilters
+import com.randompic.media.ImportPeriod
 import com.randompic.model.GameMode
 import com.randompic.model.Player
 import org.junit.Rule
@@ -21,8 +29,8 @@ import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
 /**
- * What TalkBack hears of the choices of a game (issue #52): each one is a radio button that says
- * whether it is chosen, and the game modes go by their name in the phone's language.
+ * What TalkBack hears of the choices of a game (issue #52): each one says what kind of control it
+ * is and whether it is chosen, and the game modes go by their name in the phone's language.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [36])
@@ -76,6 +84,29 @@ class AccessibleChoicesTest {
         compose.onNodeWithText("Casual").performClick()
 
         assertEquals(listOf(GameModePresets.Casual), chosen)
+    }
+
+    @Test
+    fun eachFilterSaysItsStateWithItsLabel() {
+        compose.setContent {
+            RandomPicTheme {
+                ImportFiltersDialog(
+                    filters = ImportFilters(ImportPeriod.LAST_YEAR, AlbumChoice.EXCEPT, setOf("Moi")),
+                    albums = listOf(AlbumSummary("Camera", 40), AlbumSummary("Moi", 12)),
+                    onFiltersChanged = {},
+                    onDismiss = {}
+                )
+            }
+        }
+        val isASwitch = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)
+        val isACheckbox = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
+
+        compose.onNodeWithTag(TestTags.SCREENSHOTS_SWITCH).assert(isASwitch).assertIsOn()
+        compose.onNodeWithText("In the last year").performScrollTo().assert(isARadioButton).assertIsSelected()
+        compose.onNodeWithText("At any time").assert(isARadioButton).assertIsNotSelected()
+        compose.onNodeWithText("All folders but these").assert(isARadioButton).assertIsSelected()
+        compose.onNodeWithText("Moi (12)").performScrollTo().assert(isACheckbox).assertIsOn()
+        compose.onNodeWithText("Camera (40)").assert(isACheckbox).assertIsOff()
     }
 
     @Test

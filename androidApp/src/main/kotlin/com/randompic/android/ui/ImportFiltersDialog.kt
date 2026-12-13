@@ -1,7 +1,6 @@
 package com.randompic.android.ui
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.randompic.android.R
@@ -74,33 +76,31 @@ fun ImportFiltersDialog(
 
                 Choice(
                     label = stringResource(R.string.filters_screenshots),
+                    control = Control.Toggle(filters.excludeScreenshots),
                     onClick = { onFiltersChanged(filters.copy(excludeScreenshots = !filters.excludeScreenshots)) },
                     modifier = Modifier.testTag(TestTags.SCREENSHOTS_SWITCH)
-                ) {
-                    Switch(checked = filters.excludeScreenshots, onCheckedChange = null)
-                }
+                )
                 availableCategories.sortedBy { it.name }.forEach { category ->
                     val excluded = category in filters.excludedCategories
                     Choice(
                         label = stringResource(categoryLabel(category)),
+                        control = Control.Toggle(excluded),
                         onClick = { onFiltersChanged(filters.togglingCategory(category)) },
                         modifier = Modifier.testTag(TestTags.category(category))
-                    ) {
-                        Switch(checked = excluded, onCheckedChange = null)
-                    }
+                    )
                 }
 
                 Heading(R.string.filters_period)
                 ImportPeriod.entries.forEach { period ->
-                    Choice(stringResource(periodLabel(period)), onClick = { onFiltersChanged(filters.copy(period = period)) }) {
-                        RadioButton(selected = filters.period == period, onClick = null)
+                    Choice(stringResource(periodLabel(period)), Control.Radio(filters.period == period)) {
+                        onFiltersChanged(filters.copy(period = period))
                     }
                 }
 
                 Heading(R.string.filters_folders)
                 AlbumChoice.entries.forEach { choice ->
-                    Choice(stringResource(albumChoiceLabel(choice)), onClick = { onFiltersChanged(filters.copy(albumChoice = choice)) }) {
-                        RadioButton(selected = filters.albumChoice == choice, onClick = null)
+                    Choice(stringResource(albumChoiceLabel(choice)), Control.Radio(filters.albumChoice == choice)) {
+                        onFiltersChanged(filters.copy(albumChoice = choice))
                     }
                 }
                 if (filters.albumChoice != AlbumChoice.ALL) {
@@ -132,8 +132,8 @@ private fun AlbumList(filters: ImportFilters, albums: List<AlbumSummary>, onFilt
         Text(stringResource(R.string.filters_choose_a_folder), style = MaterialTheme.typography.bodyMedium, color = colors.error)
     }
     albums.forEach { album ->
-        Choice("${album.name} (${album.photoCount})", onClick = { onFiltersChanged(filters.togglingAlbum(album.name)) }) {
-            Checkbox(checked = album.name in filters.chosenAlbums, onCheckedChange = null)
+        Choice("${album.name} (${album.photoCount})", Control.Check(album.name in filters.chosenAlbums)) {
+            onFiltersChanged(filters.togglingAlbum(album.name))
         }
     }
 }
@@ -211,13 +211,32 @@ private fun Heading(@StringRes text: Int) {
 }
 
 /** A whole row that toggles: the control in front only shows the state. */
+/** The control in front of a row of the filters, with its state. */
+private sealed interface Control {
+    val on: Boolean
+
+    data class Toggle(override val on: Boolean) : Control
+    data class Check(override val on: Boolean) : Control
+    data class Radio(override val on: Boolean) : Control
+}
+
 @Composable
-private fun Choice(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, control: @Composable () -> Unit) {
+private fun Choice(label: String, control: Control, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    // The whole row is the control, so that TalkBack says its state with its label (issue #52).
+    val asControl = when (control) {
+        is Control.Toggle -> Modifier.toggleable(control.on, role = Role.Switch) { onClick() }
+        is Control.Check -> Modifier.toggleable(control.on, role = Role.Checkbox) { onClick() }
+        is Control.Radio -> Modifier.selectable(control.on, role = Role.RadioButton, onClick = onClick)
+    }
     Row(
-        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(4.dp),
+        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).then(asControl).padding(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        control()
+        when (control) {
+            is Control.Toggle -> Switch(checked = control.on, onCheckedChange = null)
+            is Control.Check -> Checkbox(checked = control.on, onCheckedChange = null)
+            is Control.Radio -> RadioButton(selected = control.on, onClick = null)
+        }
         Spacer(Modifier.width(12.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
     }
