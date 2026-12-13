@@ -3,7 +3,8 @@
 #   - the tests of shared/ on the iOS simulator (Apple Silicon), protocol vectors included;
 #   - the Shared framework for iPhones, which the app links;
 #   - the build of iosApp/ and its XCTests on an iPhone simulator (issue #42);
-#   - its UI tests (issue #86), on the same simulator with the test photos in its library.
+#   - its UI tests (issue #86), on the same simulator with the test photos in its library;
+#   - every text of the app in its string catalog, translated into French (issue #52).
 #
 # Needs macOS with Xcode and a JDK 21. Run from anywhere in the repository:
 #   scripts/test-ios.sh
@@ -42,6 +43,12 @@ xcode=(
 )
 # Built first: the build takes minutes (the Nearby SDK is C++), longer than the peer waits.
 xcodebuild build-for-testing "${xcode[@]}"
+
+# Every text of the app's code is in its string catalog, translated into French (issue #52). The
+# build lists the code's texts (SWIFT_EMIT_LOC_STRINGS). Checked now, failed at the end.
+strings_status=0
+python3 scripts/check-ios-strings.py iosApp/iosApp/Localizable.xcstrings iosApp/iosApp/InfoPlist.xcstrings \
+  --built iosApp/build || strings_status=$?
 
 # The JVM peer of the cross-platform test (issue #44): an XCTest of this simulator joins it over
 # TCP, with the same handshake and encryption as an Android phone. It runs with `java`, outside
@@ -86,4 +93,5 @@ xcodebuild test-without-building "${xcode[@]}" -only-testing:iosAppUITests || ui
 
 if [ "$status" -ne 0 ]; then exit "$status"; fi
 if [ "$peer_status" -ne 0 ]; then exit "$peer_status"; fi
+if [ "$strings_status" -ne 0 ]; then exit "$strings_status"; fi
 exit "$ui_status"

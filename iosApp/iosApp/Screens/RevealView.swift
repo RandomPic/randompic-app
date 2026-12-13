@@ -27,7 +27,7 @@ struct RevealView: View {
 /// The host's button to move the game on; the guests see that they wait for the host.
 struct HostOnlyButton: View {
     let isHost: Bool
-    let label: String
+    let label: LocalizedStringKey
     let action: () -> Void
 
     var body: some View {
@@ -59,7 +59,7 @@ struct ScoreView: View {
                         ForEach(Array(ranked.enumerated()), id: \.element.id) { index, player in
                             CardRow(title: "\(index + 1). \(player.name)", highlighted: showScores && index == 0) {
                                 if showScores {
-                                    Text(player.count == 1 ? "1 pt" : "\(player.count) pts")
+                                    Text("\(player.count) pts")
                                         .font(.title3.bold())
                                         .foregroundStyle(showScores && index == 0 ? Palette.text : Palette.secondary)
                                 }

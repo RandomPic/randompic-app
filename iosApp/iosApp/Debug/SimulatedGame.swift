@@ -68,7 +68,7 @@ struct SimulatedGameEntry: View {
                 .multilineTextAlignment(.center)
             HStack(spacing: 16) {
                 ForEach(2...5, id: \.self) { count in
-                    Button("\(count)") { onStart(Int32(count)) }
+                    Button(String(count)) { onStart(Int32(count)) }
                         .disabled(!enabled)
                         .accessibilityIdentifier("simulated_game_\(count)")
                 }

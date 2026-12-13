@@ -1,0 +1,1055 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@: %lld ms, %lld kB/s" : {
+      "shouldTranslate" : false
+    },
+    "%@: sending…" : {
+      "shouldTranslate" : false
+    },
+    "%@’s photo!" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La photo de %@ !"
+          }
+        }
+      }
+    },
+    "%lld photos" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld photos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld pts" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pts"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pts"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pts"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld seconds left" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld second left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld seconds left"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Encore %lld s"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Encore %lld s"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Encore %lld s"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "+" : {
+      "shouldTranslate" : false
+    },
+    "A message could not be sent." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un message n’a pas pu être envoyé."
+          }
+        }
+      }
+    },
+    "A photo could not be transferred." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une photo n’a pas pu être transférée."
+          }
+        }
+      }
+    },
+    "Accept" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accepter"
+          }
+        }
+      }
+    },
+    "Albums" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albums"
+          }
+        }
+      }
+    },
+    "All albums" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les albums"
+          }
+        }
+      }
+    },
+    "All albums but these" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous sauf ces albums"
+          }
+        }
+      }
+    },
+    "Allow access" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser l’accès"
+          }
+        }
+      }
+    },
+    "Allow access to your library to choose albums." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorise l’accès à ta photothèque pour choisir des albums."
+          }
+        }
+      }
+    },
+    "At any time" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis toujours"
+          }
+        }
+      }
+    },
+    "At least %lld photos each" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Au moins %lld photos chacun"
+          }
+        }
+      }
+    },
+    "Bring your photos" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apporte tes photos"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler"
+          }
+        }
+      }
+    },
+    "Casual" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Détente"
+          }
+        }
+      }
+    },
+    "Champion" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Championnat"
+          }
+        }
+      }
+    },
+    "Check that this code matches the one shown on the other phone. Only accept if it does — the connection will share your selected photos." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifie que ce code est le même que sur l’autre téléphone. N’accepte que s’il correspond : la connexion partagera les photos que tu as choisies."
+          }
+        }
+      }
+    },
+    "Choose at least one album." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisis au moins un album."
+          }
+        }
+      }
+    },
+    "Choose the name the other players will see" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisis le prénom que verront les autres joueurs"
+          }
+        }
+      }
+    },
+    "Code: %@" : {
+      "shouldTranslate" : false
+    },
+    "Competitive" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compétition"
+          }
+        }
+      }
+    },
+    "Connect to %@?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter à %@ ?"
+          }
+        }
+      }
+    },
+    "Connecting to the host…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion à l’hôte…"
+          }
+        }
+      }
+    },
+    "Connection was declined." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion a été refusée."
+          }
+        }
+      }
+    },
+    "Could not use the radio. Check that Bluetooth and Wi-Fi are on." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’utiliser la radio. Vérifie que le Bluetooth et le Wi-Fi sont activés."
+          }
+        }
+      }
+    },
+    "Decline" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refuser"
+          }
+        }
+      }
+    },
+    "Discover who took that photo!" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devine qui a pris cette photo !"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "Final Scores" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scores finaux"
+          }
+        }
+      }
+    },
+    "Forget the sorting" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oublier le tri"
+          }
+        }
+      }
+    },
+    "HOST GAME" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CRÉER UNE PARTIE"
+          }
+        }
+      }
+    },
+    "Host" : {
+      "shouldTranslate" : false
+    },
+    "Host is configuring the game…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’hôte prépare la partie…"
+          }
+        }
+      }
+    },
+    "IMPORT PHOTOS" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IMPORTER DES PHOTOS"
+          }
+        }
+      }
+    },
+    "In the last 3 years" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis 3 ans"
+          }
+        }
+      }
+    },
+    "In the last month" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis un mois"
+          }
+        }
+      }
+    },
+    "In the last year" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis un an"
+          }
+        }
+      }
+    },
+    "It was…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’était…"
+          }
+        }
+      }
+    },
+    "JOIN GAME" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "REJOINDRE UNE PARTIE"
+          }
+        }
+      }
+    },
+    "Join" : {
+      "shouldTranslate" : false
+    },
+    "Leave" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitter"
+          }
+        }
+      }
+    },
+    "Leave out documents and papers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écarter les documents et les papiers"
+          }
+        }
+      }
+    },
+    "Leave out other detected photos" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écarter les autres photos détectées"
+          }
+        }
+      }
+    },
+    "Leave out photos of screens" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écarter les photos d’écrans"
+          }
+        }
+      }
+    },
+    "Leave out receipts" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écarter les tickets de caisse"
+          }
+        }
+      }
+    },
+    "Leave out screenshots" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écarter les captures d’écran"
+          }
+        }
+      }
+    },
+    "Leave out selfies" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écarter les selfies"
+          }
+        }
+      }
+    },
+    "Leave out whiteboards" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écarter les tableaux blancs"
+          }
+        }
+      }
+    },
+    "Loading photo…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chargement de la photo…"
+          }
+        }
+      }
+    },
+    "Log" : {
+      "shouldTranslate" : false
+    },
+    "Looking for nearby games…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche de parties à proximité…"
+          }
+        }
+      }
+    },
+    "Lost connection to the host." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion à l’hôte est perdue."
+          }
+        }
+      }
+    },
+    "Mode: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode : %@"
+          }
+        }
+      }
+    },
+    "NEXT ROUND" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MANCHE SUIVANTE"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "shouldTranslate" : false
+    },
+    "Need at least 2 players to start a game." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il faut au moins 2 joueurs pour lancer une partie."
+          }
+        }
+      }
+    },
+    "Network test" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test réseau"
+          }
+        }
+      }
+    },
+    "None yet" : {
+      "shouldTranslate" : false
+    },
+    "Not enough photos found in your gallery. Share more, or pick the rest yourself." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas assez de photos dans ta photothèque. Partage-en plus, ou choisis les autres toi-même."
+          }
+        }
+      }
+    },
+    "Not enough photos imported to start this mode." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas assez de photos importées pour lancer ce mode."
+          }
+        }
+      }
+    },
+    "Not enough photos to start: %@ must import more." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas assez de photos pour commencer : il en manque à %@."
+          }
+        }
+      }
+    },
+    "Only these albums" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seulement ces albums"
+          }
+        }
+      }
+    },
+    "Peer: %@" : {
+      "shouldTranslate" : false
+    },
+    "Phones found (tap to connect)" : {
+      "shouldTranslate" : false
+    },
+    "Photo filters" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtres des photos"
+          }
+        }
+      }
+    },
+    "Photo sorting" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tri des photos"
+          }
+        }
+      }
+    },
+    "Photos could not be sorted on this phone. They are all kept." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les photos n’ont pas pu être triées sur ce téléphone. Elles sont toutes gardées."
+          }
+        }
+      }
+    },
+    "Photos received: %d" : {
+      "shouldTranslate" : false
+    },
+    "Pick photos myself" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir les photos moi-même"
+          }
+        }
+      }
+    },
+    "Play against simulated players" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jouer contre des joueurs simulés"
+          }
+        }
+      }
+    },
+    "RETURN TO LOBBY" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RETOUR AU SALON"
+          }
+        }
+      }
+    },
+    "RandomPic" : {
+      "shouldTranslate" : false
+    },
+    "RandomPic draws photos from your library at random, so nobody, not even you, knows which ones will come up. They are only sent to the phones in this game. You can share all your photos, or only some." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RandomPic tire des photos de ta photothèque au hasard : personne, pas même toi, ne sait lesquelles vont sortir. Elles ne sont envoyées qu’aux téléphones de cette partie. Tu peux partager toutes tes photos, ou seulement certaines."
+          }
+        }
+      }
+    },
+    "Results" : {
+      "shouldTranslate" : false
+    },
+    "Revealed photo" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo révélée"
+          }
+        }
+      }
+    },
+    "Round photo" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo de la manche"
+          }
+        }
+      }
+    },
+    "START GAME" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LANCER LA PARTIE"
+          }
+        }
+      }
+    },
+    "SUBMIT VOTE" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VOTER"
+          }
+        }
+      }
+    },
+    "Session Lobby" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salon de la partie"
+          }
+        }
+      }
+    },
+    "Something went wrong." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un problème est survenu."
+          }
+        }
+      }
+    },
+    "Sort again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trier à nouveau"
+          }
+        }
+      }
+    },
+    "Sorting your photos: %lld of %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tri de tes photos : %1$lld sur %2$lld"
+          }
+        }
+      }
+    },
+    "Speed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rapidité"
+          }
+        }
+      }
+    },
+    "Stop" : {
+      "shouldTranslate" : false
+    },
+    "Taken" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prises"
+          }
+        }
+      }
+    },
+    "The connection failed. Try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion a échoué. Réessaie."
+          }
+        }
+      }
+    },
+    "The game stopped while the app was in the background. Host or join a game again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La partie s’est arrêtée pendant que l’appli était en arrière-plan. Crée ou rejoins une nouvelle partie."
+          }
+        }
+      }
+    },
+    "The host ended the session." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’hôte a mis fin à la partie."
+          }
+        }
+      }
+    },
+    "The host refused this phone. Try joining again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’hôte a refusé ce téléphone. Essaie de rejoindre à nouveau."
+          }
+        }
+      }
+    },
+    "Transport" : {
+      "shouldTranslate" : false
+    },
+    "Unknown" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inconnu"
+          }
+        }
+      }
+    },
+    "Vote submitted. Waiting for the others…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vote envoyé. En attente des autres…"
+          }
+        }
+      }
+    },
+    "Waiting for host…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente de l’hôte…"
+          }
+        }
+      }
+    },
+    "Waiting for players to join…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente des joueurs…"
+          }
+        }
+      }
+    },
+    "Whose photo is this?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À qui est cette photo ?"
+          }
+        }
+      }
+    },
+    "Your name" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton prénom"
+          }
+        }
+      }
+    },
+    "Your photos are drawn at random among those these filters keep. Your albums stay on this phone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tes photos sont tirées au hasard parmi celles que ces filtres gardent. Tes albums restent sur ce téléphone."
+          }
+        }
+      }
+    },
+    "Your photos are sorted on this phone while you wait in the lobby. The result stays on this phone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tes photos sont triées sur ce téléphone pendant que tu attends dans le salon. Le résultat reste sur ce téléphone."
+          }
+        }
+      }
+    },
+    "Your photos are sorted. Only new photos will be sorted next time." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tes photos sont triées. La prochaine fois, seules les nouvelles photos le seront."
+          }
+        }
+      }
+    },
+    "Your photos could not be sorted on this phone: documents and screens may come up." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tes photos n’ont pas pu être triées sur ce téléphone : des documents et des écrans peuvent sortir."
+          }
+        }
+      }
+    },
+    "−" : {
+      "shouldTranslate" : false
+    }
+  },
+  "version" : "1.0"
+}

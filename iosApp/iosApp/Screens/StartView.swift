@@ -87,7 +87,7 @@ struct StartView<Extra: View>: View {
     @ViewBuilder
     private var nameField: some View {
         if drawnAsImage {
-            Text(name.isEmpty ? "Your name" : name)
+            (name.isEmpty ? Text("Your name") : Text(verbatim: name))
                 .foregroundStyle(name.isEmpty ? Palette.textSecondary : Palette.text)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {

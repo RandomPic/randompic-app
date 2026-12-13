@@ -37,10 +37,10 @@ struct ImportFiltersView: View {
                             .font(.subheadline)
                             .foregroundStyle(Palette.textSecondary)
                             .padding(.bottom, 16)
-                        ChoiceRow(label: "Leave out screenshots", control: .toggle(filters.excludeScreenshots)) {
+                        ChoiceRow(label: String(localized: "Leave out screenshots"), control: .toggle(filters.excludeScreenshots)) {
                             onChange(change(excludeScreenshots: !filters.excludeScreenshots))
                         }
-                        ChoiceRow(label: "Leave out selfies", control: .toggle(filters.excludeSelfies)) {
+                        ChoiceRow(label: String(localized: "Leave out selfies"), control: .toggle(filters.excludeSelfies)) {
                             onChange(change(excludeSelfies: !filters.excludeSelfies))
                         }
                         ForEach(categories, id: \.self) { name in
@@ -90,10 +90,10 @@ struct ImportFiltersView: View {
     @ViewBuilder
     private var albumList: some View {
         if !canChooseAlbums || albums.isEmpty {
-            note("Allow access to your library to choose albums.", color: Palette.textSecondary)
+            note(String(localized: "Allow access to your library to choose albums."), color: Palette.textSecondary)
         } else {
             if filters.albumChoice == .only && !albums.contains(where: { filters.chosenAlbums.contains($0.name) }) {
-                note("Choose at least one album.", color: Palette.error)
+                note(String(localized: "Choose at least one album."), color: Palette.error)
             }
             ForEach(albums) { album in
                 ChoiceRow(label: "\(album.name) (\(album.count))", control: .check(filters.chosenAlbums.contains(album.name))) {
@@ -103,7 +103,7 @@ struct ImportFiltersView: View {
         }
     }
 
-    private func heading(_ text: String) -> some View {
+    private func heading(_ text: LocalizedStringKey) -> some View {
         Text(text).font(.headline).padding(.top, 16).padding(.bottom, 4)
     }
 
@@ -125,35 +125,35 @@ struct ImportFiltersView: View {
     /// What the player reads for a category, as on Android.
     static func categoryLabel(_ name: String) -> String {
         switch name {
-        case "document": return "Leave out documents and papers"
-        case "screen": return "Leave out photos of screens"
-        case "receipt": return "Leave out receipts"
-        case "whiteboard": return "Leave out whiteboards"
-        default: return "Leave out other detected photos"
+        case "document": return String(localized: "Leave out documents and papers")
+        case "screen": return String(localized: "Leave out photos of screens")
+        case "receipt": return String(localized: "Leave out receipts")
+        case "whiteboard": return String(localized: "Leave out whiteboards")
+        default: return String(localized: "Leave out other detected photos")
         }
     }
 
     /// Where the sorting of the library stands, as on Android.
     static func analysisStatus(_ analysis: AnalysisProgress?) -> String {
         guard let analysis else {
-            return "Your photos are sorted on this phone while you wait in the lobby. The result stays on this phone."
+            return String(localized: "Your photos are sorted on this phone while you wait in the lobby. The result stays on this phone.")
         }
-        if analysis.classifierFailed { return "Photos could not be sorted on this phone. They are all kept." }
-        if analysis.done { return "Your photos are sorted. Only new photos will be sorted next time." }
-        return "Sorting your photos: \(analysis.analyzed) of \(analysis.toAnalyze)"
+        if analysis.classifierFailed { return String(localized: "Photos could not be sorted on this phone. They are all kept.") }
+        if analysis.done { return String(localized: "Your photos are sorted. Only new photos will be sorted next time.") }
+        return String(localized: "Sorting your photos: \(Int(analysis.analyzed)) of \(Int(analysis.toAnalyze))")
     }
 
     static let periods: [(ImportPeriod, String)] = [
-        (.anyTime, "At any time"),
-        (.lastMonth, "In the last month"),
-        (.lastYear, "In the last year"),
-        (.last3Years, "In the last 3 years"),
+        (.anyTime, String(localized: "At any time")),
+        (.lastMonth, String(localized: "In the last month")),
+        (.lastYear, String(localized: "In the last year")),
+        (.last3Years, String(localized: "In the last 3 years")),
     ]
 
     static let albumChoices: [(AlbumChoice, String)] = [
-        (.all, "All albums"),
-        (.only, "Only these albums"),
-        (.except, "All albums but these"),
+        (.all, String(localized: "All albums")),
+        (.only, String(localized: "Only these albums")),
+        (.except, String(localized: "All albums but these")),
     ]
 }
 

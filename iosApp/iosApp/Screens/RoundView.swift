@@ -30,7 +30,7 @@ struct RoundView: View {
                     if let deadlineMs {
                         TimelineView(.periodic(from: .now, by: 1)) { _ in
                             let seconds = secondsUntil(deadlineMs: deadlineMs, now: now())
-                            Text(seconds == 1 ? "1 second left" : "\(seconds) seconds left")
+                            Text("\(seconds) seconds left")
                                 .font(.headline)
                                 .foregroundStyle(seconds <= 5 ? Palette.error : Palette.textSecondary)
                         }
@@ -89,7 +89,7 @@ func secondsUntil(deadlineMs: Int64, now: Date) -> Int {
 /// at screen size, never at full size.
 struct RoundPhotoView: View {
     let uri: String?
-    let label: String
+    let label: LocalizedStringKey
     @State var image: UIImage?
     @Environment(\.drawnAsImage) var drawnAsImage
 
