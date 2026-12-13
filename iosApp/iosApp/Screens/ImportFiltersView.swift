@@ -33,10 +33,9 @@ struct ImportFiltersView: View {
                 Page {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Photo filters").font(.title2.bold()).wrapping().padding(.bottom, 8)
-                        // In white: in grey, on this page alone, the accessibility audit failed it run
-                        // after run, though it reads 7:1 (issue #52).
+                        // White, at the body size: in grey, or smaller, the accessibility audit failed it
+                        // run after run, though it reads 7:1 in grey (issue #52).
                         Text("Your photos are drawn at random among those these filters keep. Your albums stay on this phone.")
-                            .font(.subheadline)
                             .wrapping()
                             .padding(.bottom, 16)
                         ChoiceRow(label: "Leave out screenshots", control: .toggle(filters.excludeScreenshots)) {
@@ -110,7 +109,7 @@ struct ImportFiltersView: View {
     }
 
     private func note(_ text: String, color: Color) -> some View {
-        Text(text).font(.subheadline).foregroundStyle(color).wrapping().padding(.vertical, 4)
+        Text(text).foregroundStyle(color).wrapping().padding(.vertical, 4)
     }
 
     private func change(
