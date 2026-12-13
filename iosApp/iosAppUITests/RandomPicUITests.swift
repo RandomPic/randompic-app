@@ -178,7 +178,7 @@ final class RandomPicUITests: XCTestCase {
 
         app.buttons["photo_filters"].tap()
         XCTAssertTrue(app.buttons["filters_done"].waitForExistence(timeout: 10))
-        waitUntilStill(app.buttons["filters_done"]) // The sheet slides in.
+        waitUntilStill(app.buttons["filters_done"]) // The page slides in.
         try audit("filters", into: &issues)
 
         XCTAssertTrue(issues.isEmpty, "accessibility issues:\n" + issues.joined(separator: "\n"))
@@ -191,7 +191,9 @@ final class RandomPicUITests: XCTestCase {
     private func audit(_ screen: String, into issues: inout [String]) throws {
         var found: [String] = []
         try app.performAccessibilityAudit { issue in
-            let element = issue.element.map { "\($0.elementType.rawValue) \"\($0.label)\" \($0.identifier)" } ?? "no element"
+            let element = issue.element.map {
+                "\($0.elementType.rawValue) \"\($0.label)\" \($0.identifier) at \($0.frame.integral)"
+            } ?? "no element"
             let line = "\(screen): \(issue.compactDescription) (\(element)): \(issue.detailedDescription)"
             print("ACCESSIBILITY FAIL \(line)")
             found.append(line)

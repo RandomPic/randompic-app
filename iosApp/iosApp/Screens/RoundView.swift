@@ -33,12 +33,14 @@ struct RoundView: View {
                             Text(seconds == 1 ? "1 second left" : "\(seconds) seconds left")
                                 .font(.headline)
                                 .foregroundStyle(seconds <= 5 ? Palette.error : Palette.textSecondary)
+                                .wrapping()
                         }
                         .padding(.bottom, 8)
                     }
                     if hasVoted {
                         Text("Vote submitted. Waiting for the others…").font(.headline).foregroundStyle(Palette.secondary)
                             .multilineTextAlignment(.center)
+                            .wrapping()
                             .padding(.vertical, 32)
                     } else {
                         vote
@@ -51,7 +53,7 @@ struct RoundView: View {
 
     private var vote: some View {
         VStack(spacing: 12) {
-            Text("Whose photo is this?").font(.title2.bold()).multilineTextAlignment(.center)
+            Text("Whose photo is this?").font(.title2.bold()).multilineTextAlignment(.center).wrapping()
             // Two names a row, one at the largest text sizes.
             let columns = typeSize.isAccessibilitySize ? 1 : 2
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: columns), spacing: 12) {
@@ -60,6 +62,7 @@ struct RoundView: View {
                         Text(option.name)
                             .font(selected == option.id ? .headline.bold() : .headline)
                             .multilineTextAlignment(.center)
+                            .wrapping()
                             .padding(8)
                             .frame(maxWidth: .infinity, minHeight: 64)
                             .background(RoundedRectangle(cornerRadius: 16).fill(selected == option.id ? Palette.primary : Palette.surfaceVariant))

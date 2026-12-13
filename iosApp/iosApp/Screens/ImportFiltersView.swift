@@ -32,10 +32,11 @@ struct ImportFiltersView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Page {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Photo filters").font(.title2.bold()).padding(.bottom, 8)
+                        Text("Photo filters").font(.title2.bold()).wrapping().padding(.bottom, 8)
                         Text("Your photos are drawn at random among those these filters keep. Your albums stay on this phone.")
                             .font(.subheadline)
                             .foregroundStyle(Palette.textSecondary)
+                            .wrapping()
                             .padding(.bottom, 16)
                         ChoiceRow(label: "Leave out screenshots", control: .toggle(filters.excludeScreenshots)) {
                             onChange(change(excludeScreenshots: !filters.excludeScreenshots))
@@ -104,11 +105,11 @@ struct ImportFiltersView: View {
     }
 
     private func heading(_ text: String) -> some View {
-        Text(text).font(.headline).padding(.top, 16).padding(.bottom, 4)
+        Text(text).font(.headline).wrapping().padding(.top, 16).padding(.bottom, 4)
     }
 
     private func note(_ text: String, color: Color) -> some View {
-        Text(text).font(.subheadline).foregroundStyle(color).padding(.vertical, 4)
+        Text(text).font(.subheadline).foregroundStyle(color).wrapping().padding(.vertical, 4)
     }
 
     private func change(
@@ -180,7 +181,7 @@ struct ChoiceRow: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 indicator.frame(width: 44, alignment: .leading)
-                Text(label).font(.body).multilineTextAlignment(.leading)
+                Text(label).font(.body).multilineTextAlignment(.leading).wrapping()
                 Spacer(minLength: 0)
             }
             .padding(.vertical, 8)

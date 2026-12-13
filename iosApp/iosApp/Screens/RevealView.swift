@@ -12,8 +12,8 @@ struct RevealView: View {
         ScreenBackground {
             Page {
                 VStack(spacing: 0) {
-                    Text("It was…").font(.title2).foregroundStyle(Palette.textSecondary).padding(.vertical, 16)
-                    Text("\(ownerName)’s photo!").bigTitle(size: 40).multilineTextAlignment(.center)
+                    Text("It was…").font(.title2).foregroundStyle(Palette.textSecondary).wrapping().padding(.vertical, 16)
+                    Text("\(ownerName)’s photo!").bigTitle(size: 40).multilineTextAlignment(.center).wrapping()
                     Spacer().frame(height: 32)
                     RoundPhotoView(uri: photoURI, label: "Revealed photo").frame(minHeight: 240)
                     Spacer().frame(height: 48)
@@ -35,6 +35,7 @@ struct HostOnlyButton: View {
             Button(label, action: action).buttonStyle(GameButtonStyle()).padding(.horizontal, 32)
         } else {
             Text("Waiting for host…").font(.headline).foregroundStyle(Palette.textSecondary).multilineTextAlignment(.center)
+                .wrapping()
         }
     }
 }
@@ -54,7 +55,7 @@ struct ScoreView: View {
             VStack(spacing: 0) {
                 Page {
                     VStack(spacing: 12) {
-                        Text("Final Scores").bigTitle(size: 40).multilineTextAlignment(.center)
+                        Text("Final Scores").bigTitle(size: 40).multilineTextAlignment(.center).wrapping()
                             .padding(.top, 32).padding(.bottom, 36)
                         ForEach(Array(ranked.enumerated()), id: \.element.id) { index, player in
                             CardRow(title: "\(index + 1). \(player.name)", highlighted: showScores && index == 0) {
@@ -106,16 +107,19 @@ struct ConnectionConfirmView: View {
 
     private var card: some View {
         VStack(spacing: 16) {
-            Text("Connect to \(phoneName)?").font(.title3.bold()).multilineTextAlignment(.center)
+            Text("Connect to \(phoneName)?").font(.title3.bold()).multilineTextAlignment(.center).wrapping()
             Text(code).kerning(8).bigTitle(size: 40).lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(Palette.secondary)
                 .accessibilityIdentifier("connection_code")
             Text("Check that this code matches the one shown on the other phone. Only accept if it does — the connection will share your selected photos.")
                 .font(.subheadline).foregroundStyle(Palette.textSecondary).multilineTextAlignment(.center)
+                .wrapping()
             // Side by side, or one under the other at the largest text sizes.
             let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 16)) : AnyLayout(HStackLayout())
             row {
                 Button("Decline", action: onDecline).foregroundStyle(Palette.textSecondary)
-                Spacer(minLength: 0)
+                if !typeSize.isAccessibilitySize {
+                    Spacer(minLength: 0)
+                }
                 Button("Accept", action: onAccept).foregroundStyle(Palette.secondary).accessibilityIdentifier("accept_connection")
             }
             .font(.headline)
