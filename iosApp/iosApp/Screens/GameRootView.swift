@@ -11,6 +11,7 @@ struct GameRootView: View {
     @State var explainingLibrary = false
     @State var picking = false
     @State var picked: [PhotosPickerItem] = []
+    @State var showingFilters = false
 
     var body: some View {
         let state = model.state
@@ -48,6 +49,16 @@ struct GameRootView: View {
                 picked = []
             }
         }
+        .sheet(isPresented: $showingFilters) {
+            ImportFiltersView(
+                filters: model.state.importFilters,
+                albums: model.state.galleryAlbums.map { AlbumLine(name: $0.name, count: Int($0.photoCount)) },
+                canChooseAlbums: model.importRoute().sharesLibrary,
+                onChange: { model.controller.changeImportFilters(filters: $0) },
+                onDone: { showingFilters = false }
+            )
+            .preferredColorScheme(.dark)
+        }
         .preferredColorScheme(.dark)
     }
 
@@ -80,7 +91,11 @@ struct GameRootView: View {
                     },
                     onMinimumChanged: { controller.changeMinimumPhotos(minCount: Int32($0)) },
                     onLeave: { controller.leaveSession() },
-                    onImport: { importPhotos(model.importRoute()) }
+                    onImport: { importPhotos(model.importRoute()) },
+                    onFilters: {
+                        if case .library(let access) = model.importRoute() { model.loadAlbums(access: access) }
+                        showingFilters = true
+                    }
                 )
             case .inRound:
                 RoundView(

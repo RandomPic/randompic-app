@@ -25,6 +25,15 @@ class ImportFiltersTest {
     }
 
     @Test
+    fun selfiesAreLeftOutOnlyWhenThePlayerAsks() {
+        val selfie = photo.copy(isSelfie = true)
+
+        assertTrue(ImportFilters().keeps(selfie), "kept by default")
+        assertFalse(ImportFilters(excludeSelfies = true).keeps(selfie))
+        assertTrue(ImportFilters(excludeSelfies = true).keeps(photo))
+    }
+
+    @Test
     fun screenshotsCanBeKept() {
         assertTrue(ImportFilters(excludeScreenshots = false).keeps(photo.copy(isScreenshot = true)))
     }

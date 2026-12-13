@@ -29,6 +29,8 @@ final class PhotoImportTests: XCTestCase {
         XCTAssertEqual(ImportRoute(.notDetermined), .explain, "the app says why before the system asks")
         XCTAssertEqual(ImportRoute(.denied), .picker)
         XCTAssertEqual(ImportRoute(.restricted), .picker)
+        XCTAssertTrue(ImportRoute(.limited).sharesLibrary, "albums can be chosen")
+        XCTAssertFalse(ImportRoute(.denied).sharesLibrary)
     }
 
     func testALibraryPhotoIsAddressedByItsIdentifierAlone() {

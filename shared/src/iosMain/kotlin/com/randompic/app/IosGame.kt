@@ -3,7 +3,6 @@ package com.randompic.app
 import com.randompic.app.simulation.FakeNetworkGames
 import com.randompic.app.simulation.MediaFiles
 import com.randompic.app.simulation.SampleImages
-import com.randompic.media.ImportFilters
 import com.randompic.media.MediaPreparer
 import com.randompic.model.MIN_PHOTOS_RANGE
 import com.randompic.session.ClientSession
@@ -24,9 +23,6 @@ import platform.Foundation.NSDate
 import platform.Foundation.timeIntervalSince1970
 
 // What the iOS app needs to run the shared GameController (issue #47, ADR 0014).
-
-/** The import filters of a new player: Swift sees no default arguments. */
-fun defaultImportFilters(): ImportFilters = ImportFilters()
 
 /** The lowest minimum of photos the host can set (decision D1); Swift sees no `IntRange`. */
 val MIN_PHOTOS_LOWEST: Int get() = MIN_PHOTOS_RANGE.first
