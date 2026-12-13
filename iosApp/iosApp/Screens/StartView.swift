@@ -51,7 +51,7 @@ struct StartView<Extra: View>: View {
                 Text("Discover who took that photo!").font(.headline).foregroundStyle(Palette.textSecondary)
                     .padding(.bottom, 48)
                 if connecting {
-                    ProgressView().tint(Palette.primary)
+                    ProgressView().tint(Palette.secondary)
                     Text("Connecting to the host…").font(.headline).padding(.top, 16)
                 } else if discovering {
                     searching
@@ -67,7 +67,7 @@ struct StartView<Extra: View>: View {
         VStack(spacing: 16) {
             Text("Looking for nearby games…").font(.headline)
             if hosts.isEmpty {
-                ProgressView().tint(Palette.primary)
+                ProgressView().tint(Palette.secondary)
             } else {
                 ForEach(hosts) { host in
                     Button { onHostSelected(host.id) } label: {
@@ -101,7 +101,7 @@ struct StartView<Extra: View>: View {
             VStack(alignment: .leading, spacing: 6) {
                 nameField
                     .padding(16)
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Palette.surfaceVariant, lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Palette.textSecondary, lineWidth: 1))
                     .accessibilityIdentifier("name_field")
                 if !hasName {
                     Text("Choose the name the other players will see").font(.footnote).foregroundStyle(Palette.textSecondary)

@@ -178,6 +178,7 @@ final class RandomPicUITests: XCTestCase {
 
         app.buttons["photo_filters"].tap()
         XCTAssertTrue(app.buttons["filters_done"].waitForExistence(timeout: 10))
+        waitUntilStill(app.buttons["filters_done"]) // The sheet slides in.
         try audit("filters", into: &issues)
 
         XCTAssertTrue(issues.isEmpty, "accessibility issues:\n" + issues.joined(separator: "\n"))
@@ -191,15 +192,19 @@ final class RandomPicUITests: XCTestCase {
     private func audit(_ screen: String, into issues: inout [String]) throws {
         let inIssue52: XCUIAccessibilityAuditType = [.contrast, .textClipped]
         var found: [String] = []
+        var reported = false
         try app.performAccessibilityAudit { issue in
             let element = issue.element.map { "\($0.elementType.rawValue) \"\($0.label)\" \($0.identifier)" } ?? "no element"
             let line = "\(screen): \(issue.compactDescription) (\(element)): \(issue.detailedDescription)"
             let fails = !inIssue52.contains(issue.auditType)
             print("ACCESSIBILITY \(fails ? "FAIL" : "issue #52") \(line)")
             if fails { found.append(line) }
+            reported = true
             return true // Kept here, and failed once all the screens are audited.
         }
         issues += found
+        // What the audit saw, to read its findings without a Mac.
+        if reported { printScreen(named: "audit_\(screen)") }
     }
 
     // MARK: - Helpers
@@ -259,8 +264,13 @@ final class RandomPicUITests: XCTestCase {
 
     private func printScreen() {
         let test = name.split(separator: " ").last.map { String($0.dropLast()) } ?? "test"
+        printScreen(named: "ui_\(test)")
+        print("BEGIN-APP-ELEMENTS ui_\(test)\n\(app.debugDescription)\nEND-APP-ELEMENTS")
+    }
+
+    private func printScreen(named label: String) {
         let encoded = XCUIScreen.main.screenshot().pngRepresentation.base64EncodedString()
-        print("BEGIN-IOS-SCREENSHOT ui_\(test)")
+        print("BEGIN-IOS-SCREENSHOT \(label)")
         var start = encoded.startIndex
         while start < encoded.endIndex {
             let end = encoded.index(start, offsetBy: 4_000, limitedBy: encoded.endIndex) ?? encoded.endIndex
@@ -268,7 +278,18 @@ final class RandomPicUITests: XCTestCase {
             start = end
         }
         print("END-IOS-SCREENSHOT")
-        print("BEGIN-APP-ELEMENTS ui_\(test)\n\(app.debugDescription)\nEND-APP-ELEMENTS")
+    }
+
+    /// Returns once `element` holds still, so that the audit reads a screen that has stopped moving.
+    private func waitUntilStill(_ element: XCUIElement, timeout: TimeInterval = 5) {
+        var last = element.frame
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            _ = XCTWaiter().wait(for: [XCTestExpectation(description: "a moment")], timeout: 0.3)
+            let now = element.frame
+            if now == last { return }
+            last = now
+        }
     }
 
     private func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval) -> Bool {

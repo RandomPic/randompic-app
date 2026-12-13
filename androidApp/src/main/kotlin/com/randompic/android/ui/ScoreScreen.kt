@@ -91,7 +91,7 @@ private fun ScoreRow(position: Int, name: String, score: Int, showScore: Boolean
     val colors = MaterialTheme.colorScheme
     Card(
         modifier = Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(16.dp)),
-        colors = CardDefaults.cardColors(containerColor = if (highlighted) colors.primary else colors.surfaceVariant)
+        colors = CardDefaults.cardColors(containerColor = if (highlighted) colors.primaryContainer else colors.surfaceVariant)
     ) {
         Row(
             modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
@@ -109,7 +109,7 @@ private fun ScoreRow(position: Int, name: String, score: Int, showScore: Boolean
                 Text(
                     text = pluralStringResource(R.plurals.points, score, score),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                    color = if (highlighted) colors.onPrimary else colors.secondary
+                    color = if (highlighted) colors.onPrimaryContainer else colors.secondary
                 )
             }
         }

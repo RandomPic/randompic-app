@@ -16,7 +16,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.randompic.android.R
 import com.randompic.android.ui.theme.ScreenBackground
-import com.randompic.android.ui.theme.SurfaceDisabled
+import com.randompic.android.ui.theme.mainButtonColors
 import com.randompic.model.Player
 
 /**
@@ -111,10 +110,7 @@ fun RoundScreen(
                         onClick = { selectedPlayerId?.let(onVoteSubmitted) },
                         enabled = selectedPlayerId != null,
                         modifier = Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp)),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.primary,
-                            disabledContainerColor = SurfaceDisabled
-                        )
+                        colors = mainButtonColors()
                     ) {
                         Text(
                             text = stringResource(R.string.submit_vote),
@@ -138,7 +134,7 @@ private fun WaitingText(text: String, modifier: Modifier) {
 private fun PlayerOption(name: String, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val containerColor by animateColorAsState(
-        targetValue = if (isSelected) colors.primary else colors.surfaceVariant,
+        targetValue = if (isSelected) colors.primaryContainer else colors.surfaceVariant,
         animationSpec = tween(300),
         label = "playerOptionContainer"
     )

@@ -4,19 +4,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 
-private val DarkColorScheme = darkColorScheme(
-    primary = PrimaryPurple,
-    onPrimary = TextPrimary,
+/**
+ * `primary` is the light accent, so that Material's own text buttons, switches, check boxes and
+ * focused fields are readable; the deep purple fills are `primaryContainer` (issue #52).
+ */
+internal val DarkColorScheme = darkColorScheme(
+    primary = PrimaryPurpleLight,
+    onPrimary = BackgroundDark,
+    primaryContainer = PrimaryPurple,
+    onPrimaryContainer = TextPrimary,
     secondary = PrimaryPurpleLight,
-    onSecondary = TextPrimary,
+    onSecondary = BackgroundDark,
     background = BackgroundDark,
     onBackground = TextPrimary,
     surface = SurfaceDark,
     onSurface = TextPrimary,
     surfaceVariant = SurfaceVariantDark,
     onSurfaceVariant = TextSecondary,
+    outline = TextSecondary,
     error = ErrorRed,
-    onError = TextPrimary
+    onError = BackgroundDark
 )
 
 /** The app has a single dark look, as in the prototype, so there is no light scheme. */
