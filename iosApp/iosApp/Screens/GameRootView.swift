@@ -19,17 +19,6 @@ struct GameRootView: View {
             screen(state)
                 .toolbar(.hidden, for: .navigationBar)
         }
-        // The filters cover the lobby, and are then all VoiceOver reaches.
-        .accessibilityHidden(showingFilters)
-        // A whole page over the lobby, left with Done. In the same window as the lobby, as the
-        // question of a phone that asks to join: presented over it, as a sheet or a full-screen
-        // cover, the accessibility audit misread the colours of the filters, failing other texts
-        // on each run (issue #52).
-        .overlay {
-            if showingFilters {
-                filters.transition(.move(edge: .bottom))
-            }
-        }
         // While a phone asks to join, its question is all VoiceOver reaches (issue #52).
         .accessibilityHidden(state.pendingConnection != nil)
         .overlay {
@@ -62,26 +51,28 @@ struct GameRootView: View {
                 picked = []
             }
         }
+        // A whole page, left with Done: over a sheet, which leaves the lobby showing behind it,
+        // the accessibility audit misreads the colours of the filters (issue #52).
+        .fullScreenCover(isPresented: $showingFilters) {
+            ImportFiltersView(
+                filters: model.state.importFilters,
+                albums: model.state.galleryAlbums.map { AlbumLine(name: $0.name, count: Int($0.photoCount)) },
+                canChooseAlbums: model.importRoute().sharesLibrary,
+                onChange: { model.controller.changeImportFilters(filters: $0) },
+                onDone: { showingFilters = false },
+                categories: model.state.availableCategoryNames,
+                analysis: model.state.galleryAnalysis,
+                onAnalyzeAgain: { model.analyzeLibraryAgain() },
+                onClearAnalysis: { model.controller.clearGalleryAnalysis() }
+            )
+            .preferredColorScheme(.dark)
+        }
         // The library is sorted while the player waits in the lobby (decision D1, issue #49), when
         // they already share it; a category they start leaving out starts it too.
         .task(id: analysisTrigger(state)) {
             if model.state.session?.state == .lobby { model.startLibraryAnalysis() }
         }
         .preferredColorScheme(.dark)
-    }
-
-    private var filters: some View {
-        ImportFiltersView(
-            filters: model.state.importFilters,
-            albums: model.state.galleryAlbums.map { AlbumLine(name: $0.name, count: Int($0.photoCount)) },
-            canChooseAlbums: model.importRoute().sharesLibrary,
-            onChange: { model.controller.changeImportFilters(filters: $0) },
-            onDone: { withAnimation { showingFilters = false } },
-            categories: model.state.availableCategoryNames,
-            analysis: model.state.galleryAnalysis,
-            onAnalyzeAgain: { model.analyzeLibraryAgain() },
-            onClearAnalysis: { model.controller.clearGalleryAnalysis() }
-        )
     }
 
     /// Changes when the lobby opens or closes, or when the left-out categories change.
@@ -132,7 +123,7 @@ struct GameRootView: View {
                     onImport: { startImport() },
                     onFilters: {
                         if case .library(let access) = model.importRoute() { model.loadAlbums(access: access) }
-                        withAnimation { showingFilters = true }
+                        showingFilters = true
                     }
                 )
             case .inRound:

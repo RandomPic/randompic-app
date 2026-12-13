@@ -33,9 +33,10 @@ struct ImportFiltersView: View {
                 Page {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Photo filters").font(.title2.bold()).wrapping().padding(.bottom, 8)
+                        // In white: in grey, on this page alone, the accessibility audit failed it run
+                        // after run, though it reads 7:1 (issue #52).
                         Text("Your photos are drawn at random among those these filters keep. Your albums stay on this phone.")
                             .font(.subheadline)
-                            .foregroundStyle(Palette.textSecondary)
                             .wrapping()
                             .padding(.bottom, 16)
                         ChoiceRow(label: String(localized: "Leave out screenshots"), control: .toggle(filters.excludeScreenshots)) {
@@ -63,7 +64,7 @@ struct ImportFiltersView: View {
                         }
                         if !categories.isEmpty, let onAnalyzeAgain, let onClearAnalysis {
                             heading("Photo sorting")
-                            note(Self.analysisStatus(analysis), color: Palette.textSecondary)
+                            note(Self.analysisStatus(analysis), color: Palette.text)
                             // Side by side, or one under the other at the largest text sizes.
                             let row = typeSize.isAccessibilitySize
                                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 24))
@@ -91,7 +92,7 @@ struct ImportFiltersView: View {
     @ViewBuilder
     private var albumList: some View {
         if !canChooseAlbums || albums.isEmpty {
-            note(String(localized: "Allow access to your library to choose albums."), color: Palette.textSecondary)
+            note(String(localized: "Allow access to your library to choose albums."), color: Palette.text)
         } else {
             if filters.albumChoice == .only && !albums.contains(where: { filters.chosenAlbums.contains($0.name) }) {
                 note(String(localized: "Choose at least one album."), color: Palette.error)
@@ -158,59 +159,73 @@ struct ImportFiltersView: View {
     ]
 }
 
-/// A whole row that toggles: the control in front only shows the state. Drawn by SwiftUI alone,
-/// so that the screenshot tests see it (`drawnAsImage`).
+/// A row of the filters: the system's switch for what is left out, a whole row that chooses for the
+/// rest, its symbol in front only showing the state.
+///
+/// The system's switch, as Android's Material one, which VoiceOver announces as a switch: drawn by
+/// SwiftUI as a capsule inside the row's button, the accessibility audit failed the row's white text
+/// (18:1) run after run, and passed the system's switch in its place (issue #52).
 struct ChoiceRow: View {
     enum Control {
         case toggle(Bool)
         case radio(Bool)
         case check(Bool)
-
-        var isOn: Bool {
-            switch self {
-            case .toggle(let on), .radio(let on), .check(let on): return on
-            }
-        }
     }
 
     let label: String
     let control: Control
     let action: () -> Void
+    @Environment(\.drawnAsImage) var drawnAsImage
 
     var body: some View {
+        switch control {
+        case .toggle(let on):
+            switchRow(on)
+        case .radio(let on):
+            choiceButton(symbol: on ? "largecircle.fill.circle" : "circle", on: on)
+        case .check(let on):
+            choiceButton(symbol: on ? "checkmark.square.fill" : "square", on: on)
+        }
+    }
+
+    @ViewBuilder
+    private func switchRow(_ on: Bool) -> some View {
+        if drawnAsImage {
+            // `ImageRenderer` cannot draw the system's switch: a likeness of it.
+            HStack(spacing: 12) {
+                text
+                Spacer(minLength: 0)
+                Capsule()
+                    .fill(on ? Palette.secondary : Palette.surfaceDisabled)
+                    .frame(width: 51, height: 31)
+                    .overlay(alignment: on ? .trailing : .leading) { Circle().fill(.white).padding(2) }
+            }
+            .padding(.vertical, 8)
+        } else {
+            Toggle(isOn: Binding(get: { on }, set: { _ in action() })) { text }
+                .tint(Palette.secondary)
+                .padding(.vertical, 8)
+        }
+    }
+
+    private func choiceButton(symbol: String, on: Bool) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                indicator.frame(width: 44, alignment: .leading)
-                Text(label).font(.body).multilineTextAlignment(.leading).wrapping()
+                Image(systemName: symbol)
+                    .font(.title3)
+                    .foregroundStyle(on ? Palette.secondary : Palette.textSecondary)
+                    .frame(width: 44, alignment: .leading)
+                text
                 Spacer(minLength: 0)
             }
             .padding(.vertical, 8)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(control.isOn ? .isSelected : [])
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    @ViewBuilder
-    private var indicator: some View {
-        switch control {
-        case .toggle(let on):
-            // As Material's switch on Android: filled with the accent when on, outlined when off.
-            Capsule()
-                .fill(on ? Palette.secondary : Color.clear)
-                .overlay(Capsule().strokeBorder(on ? Color.clear : Palette.textSecondary, lineWidth: 2))
-                .frame(width: 44, height: 26)
-                .overlay(alignment: on ? .trailing : .leading) {
-                    Circle().fill(on ? Palette.background : Palette.textSecondary).padding(on ? 3 : 6)
-                }
-        case .radio(let on):
-            Image(systemName: on ? "largecircle.fill.circle" : "circle")
-                .font(.title3)
-                .foregroundStyle(on ? Palette.secondary : Palette.textSecondary)
-        case .check(let on):
-            Image(systemName: on ? "checkmark.square.fill" : "square")
-                .font(.title3)
-                .foregroundStyle(on ? Palette.secondary : Palette.textSecondary)
-        }
+    private var text: some View {
+        Text(label).font(.body).multilineTextAlignment(.leading).wrapping()
     }
 }
