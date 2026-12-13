@@ -64,7 +64,8 @@ leur texte avec l'application. L'écran « Licences » de l'app devra donc les a
 
 ## Outils de développement et de test
 
-Ils ne sont pas livrés dans l'application : Gradle et le plugin Android (Apache 2.0), JUnit 4
+Ils ne sont pas livrés dans l'application : Gradle et le plugin Android (Apache 2.0), le plugin Gradle
+AboutLibraries, qui écrit au build la liste des bibliothèques de l'écran « Licences » (Apache 2.0), JUnit 4
 (Eclipse Public License 1.0), Robolectric (MIT), Roborazzi (Apache 2.0), AndroidX Test (Apache 2.0).
 Les scripts Python utilisent Pillow (licence MIT-CMU), pillow-heif (BSD-3-Clause) et ai-edge-litert
 (Apache 2.0), installés à part et non copiés ici. Le relais des bug reports (`tools/report-worker/`)
