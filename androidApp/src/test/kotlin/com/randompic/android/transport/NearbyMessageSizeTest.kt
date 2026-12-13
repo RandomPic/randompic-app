@@ -1,11 +1,11 @@
 package com.randompic.android.transport
 
 import com.google.android.gms.nearby.connection.ConnectionsClient
-import com.randompic.model.FixedPointScoring
 import com.randompic.model.GameMode
 import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.MultiRoundTournament
 import com.randompic.model.Player
+import com.randompic.model.PointScoring
 import com.randompic.model.Session
 import com.randompic.model.SessionState
 import com.randompic.model.TimedReveal
@@ -29,7 +29,7 @@ class NearbyMessageSizeTest {
         val session = Session(
             id = "session",
             hostId = "player-1",
-            mode = GameMode("Competitive", FixedPointScoring, MinimumPhotosConstraint(1), MultiRoundTournament(20), TimedReveal(30_000)),
+            mode = GameMode("Competitive", PointScoring(), MinimumPhotosConstraint(1), MultiRoundTournament(20), TimedReveal(30_000)),
             players = players,
             pickPool = pool,
             mediaOwners = pool.associateWith { "player-1" },
