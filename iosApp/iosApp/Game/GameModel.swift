@@ -64,12 +64,28 @@ final class GameModel: ObservableObject {
 
     /// Draws the photos the player still needs from the library, through the player's filters.
     func importFromLibrary(access: MediaAccess) {
-        controller.importFromGallery(source: IosMediaKt.iosMediaSource(swift: PhotoLibrarySource(access: access)))
+        controller.importFromGallery(source: library(access))
+    }
+
+    /// Sorts the shared library while the player waits in the lobby (decision D1, issue #49): only
+    /// the photos added since the last time, and only when the player leaves out a category. The
+    /// lobby never asks for the library by itself.
+    func startLibraryAnalysis() {
+        if case .library(let access) = importRoute() { controller.startGalleryAnalysis(source: library(access)) }
+    }
+
+    /// Forgets the sorting and sorts the shared library again from the start.
+    func analyzeLibraryAgain() {
+        if case .library(let access) = importRoute() { controller.analyzeGalleryAgain(source: library(access)) }
+    }
+
+    private func library(_ access: MediaAccess) -> MediaSource {
+        IosMediaKt.iosMediaSource(swift: PhotoLibrarySource(access: access))
     }
 
     /// Lists the library's albums for the filters. They stay in the controller, on this phone.
     func loadAlbums(access: MediaAccess) {
-        controller.loadGalleryAlbums(source: IosMediaKt.iosMediaSource(swift: PhotoLibrarySource(access: access)))
+        controller.loadGalleryAlbums(source: library(access))
     }
 
     /// Brings the photos picked in the system picker. Each is copied to the app's caches under a
@@ -124,7 +140,9 @@ final class GameModel: ObservableObject {
             players: UserDefaultsPlayerStore(),
             sessions: sessions,
             preparer: preparer,
-            simulatedGames: simulated
+            simulatedGames: simulated,
+            classifier: IosClassifierKt.iosVisionClassifier(swift: VisionPhotoClassifier()),
+            analysisStore: FileAnalysisStore.forApp()
         )
         return GameModel(controller: controller, pickedDirectory: preparer.pickedDirectory)
     }

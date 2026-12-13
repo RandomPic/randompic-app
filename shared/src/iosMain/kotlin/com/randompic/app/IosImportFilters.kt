@@ -58,6 +58,23 @@ fun ImportFilters.changing(
     excludeSelfies = excludeSelfies ?: this.excludeSelfies
 )
 
+/** [this] with the category named [name] left out if it was kept, and kept if it was left out. */
+fun ImportFilters.togglingCategory(name: String): ImportFilters {
+    val category = PhotoCategory(name)
+    return copy(
+        excludedCategories = if (category in excludedCategories) excludedCategories - category else excludedCategories + category
+    )
+}
+
+/** True when the player leaves out the category named [name]. */
+fun ImportFilters.excludesCategory(name: String): Boolean = PhotoCategory(name) in excludedCategories
+
+/** The names of the categories the player leaves out, sorted: what the lobby watches. */
+val ImportFilters.excludedCategoryNames: List<String> get() = excludedCategories.map { it.name }.sorted()
+
+/** The names of the categories this phone can find, in the order the filters list them, as on Android. */
+val GameUiState.availableCategoryNames: List<String> get() = availableCategories.map { it.name }.sorted()
+
 private fun NSUserDefaults.strings(key: String): List<String>? =
     arrayForKey(key)?.filterIsInstance<String>()
 

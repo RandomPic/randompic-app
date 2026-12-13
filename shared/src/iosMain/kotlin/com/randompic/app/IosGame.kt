@@ -3,7 +3,10 @@ package com.randompic.app
 import com.randompic.app.simulation.FakeNetworkGames
 import com.randompic.app.simulation.MediaFiles
 import com.randompic.app.simulation.SampleImages
+import com.randompic.media.AnalysisStore
 import com.randompic.media.MediaPreparer
+import com.randompic.media.NoClassifier
+import com.randompic.media.PhotoClassifier
 import com.randompic.model.MIN_PHOTOS_RANGE
 import com.randompic.session.ClientSession
 import com.randompic.session.ClientSessionController
@@ -57,14 +60,20 @@ fun iosGameController(
     players: LocalPlayerStore,
     sessions: SessionFactory,
     preparer: SwiftPhotoPreparer,
-    simulatedGames: SimulatedGames?
+    simulatedGames: SimulatedGames?,
+    /** Vision (issue #49), or null for none: no photo is then left out for its category. */
+    classifier: PhotoClassifier?,
+    /** Keeps the analyses between launches (issue #49), or null to keep them for this process. */
+    analysisStore: AnalysisStore?
 ): GameController = GameController(
     players = players,
     sessions = sessions,
     preparer = CallbackMediaPreparer(preparer),
     scope = MainScope(),
     simulatedGames = simulatedGames,
-    clock = ::iosNowMs
+    clock = ::iosNowMs,
+    classifier = classifier ?: NoClassifier,
+    analysisStore = analysisStore
 )
 
 /** The state the screens show now; `uiState.value` reaches Swift untyped. */

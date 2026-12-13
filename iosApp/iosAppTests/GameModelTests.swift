@@ -32,7 +32,9 @@ final class GameModelTests: XCTestCase {
             simulatedGames: IosGameKt.iosSimulatedGames(
                 files: SimulatedGameFiles(directory: directory.appendingPathComponent("received")),
                 sampleImages: DrawnSampleImages()
-            )
+            ),
+            classifier: nil,
+            analysisStore: nil
         )
         let made = GameModel(controller: controller)
         game = made

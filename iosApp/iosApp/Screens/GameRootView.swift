@@ -55,11 +55,25 @@ struct GameRootView: View {
                 albums: model.state.galleryAlbums.map { AlbumLine(name: $0.name, count: Int($0.photoCount)) },
                 canChooseAlbums: model.importRoute().sharesLibrary,
                 onChange: { model.controller.changeImportFilters(filters: $0) },
-                onDone: { showingFilters = false }
+                onDone: { showingFilters = false },
+                categories: model.state.availableCategoryNames,
+                analysis: model.state.galleryAnalysis,
+                onAnalyzeAgain: { model.analyzeLibraryAgain() },
+                onClearAnalysis: { model.controller.clearGalleryAnalysis() }
             )
             .preferredColorScheme(.dark)
         }
+        // The library is sorted while the player waits in the lobby (decision D1, issue #49), when
+        // they already share it; a category they start leaving out starts it too.
+        .task(id: analysisTrigger(state)) {
+            if model.state.session?.state == .lobby { model.startLibraryAnalysis() }
+        }
         .preferredColorScheme(.dark)
+    }
+
+    /// Changes when the lobby opens or closes, or when the left-out categories change.
+    private func analysisTrigger(_ state: GameUiState) -> String {
+        "\(state.session?.state == .lobby)|\(state.importFilters.excludedCategoryNames.joined(separator: ","))"
     }
 
     /// The lobby's import button. Right after the system's own question, `importPhotos` is called

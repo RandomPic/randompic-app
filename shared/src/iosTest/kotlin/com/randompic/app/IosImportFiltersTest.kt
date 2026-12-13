@@ -59,4 +59,26 @@ class IosImportFiltersTest {
         assertEquals(setOf("Me"), filters.chosenAlbums)
         assertEquals(emptySet(), filters.togglingAlbum("Me").chosenAlbums)
     }
+
+    @Test
+    fun swiftLeavesOutACategoryByItsName() {
+        // Documents and screens are left out by default.
+        val filters = ImportFilters().togglingCategory("screen")
+
+        assertEquals(setOf(PhotoCategory.DOCUMENT), filters.excludedCategories)
+        assertEquals(true, filters.excludesCategory("document"))
+        assertEquals(false, filters.excludesCategory("screen"))
+        assertEquals(setOf(PhotoCategory.DOCUMENT, PhotoCategory.SCREEN), filters.togglingCategory("screen").excludedCategories)
+    }
+
+    @Test
+    fun theCategoriesAreListedAsOnAndroid() {
+        val state = GameUiState(
+            localPlayerId = "me",
+            displayName = "Me",
+            availableCategories = setOf(PhotoCategory.SCREEN, PhotoCategory.DOCUMENT)
+        )
+
+        assertEquals(listOf("document", "screen"), state.availableCategoryNames)
+    }
 }
