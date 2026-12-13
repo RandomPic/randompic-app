@@ -295,14 +295,17 @@ final class RandomPicUITests: XCTestCase {
         print("END-IOS-SCREENSHOT")
     }
 
-    /// Until two screenshots half a second apart are the same, or `timeout`.
+    /// Until three screenshots half a second apart are the same, or `timeout`: a list that a swipe
+    /// set scrolling can look still for half a second as it slows down.
     private func waitUntilTheScreenIsStill(timeout: TimeInterval = 10) {
         var last = XCUIScreen.main.screenshot().pngRepresentation
+        var same = 0
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             _ = XCTWaiter().wait(for: [XCTestExpectation(description: "a moment")], timeout: 0.5)
             let now = XCUIScreen.main.screenshot().pngRepresentation
-            if now == last { return }
+            same = now == last ? same + 1 : 0
+            if same == 2 { return }
             last = now
         }
         print("The screen was still moving after \(Int(timeout)) s.")
