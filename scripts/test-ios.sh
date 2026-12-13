@@ -3,6 +3,7 @@
 #   - the tests of shared/ on the iOS simulator (Apple Silicon), protocol vectors included;
 #   - the Shared framework for iPhones, which the app links;
 #   - the build of iosApp/ and its XCTests on an iPhone simulator (issue #42);
+#   - the data of the licenses screen in the built app (issue #142);
 #   - its UI tests (issue #86), on the same simulator with the test photos in its library;
 #   - every text of the app in its string catalog, translated into French (issue #52).
 #
@@ -43,6 +44,9 @@ xcode=(
 )
 # Built first: the build takes minutes (the Nearby SDK is C++), longer than the peer waits.
 xcodebuild build-for-testing "${xcode[@]}"
+
+# The data of the licenses screen (issue #142), as the app's build phase copied it.
+python3 scripts/check-ios-licenses.py iosApp/build/Build/Products/Debug-iphonesimulator/iosApp.app/licenses
 
 # Every text of the app's code is in its string catalog, translated into French (issue #52). The
 # build lists the code's texts (SWIFT_EMIT_LOC_STRINGS). Checked now, failed at the end.
