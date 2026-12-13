@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">RandomPic</string>
+    <string name="app_name" translatable="false">RandomPic</string>
 
     <!-- Start -->
     <string name="app_tagline">Discover who took that photo!</string>
@@ -75,6 +75,11 @@
     <string name="minimum_photos">At least %1$d photos each</string>
     <string name="game_mode">Game Mode</string>
     <string name="mode_button">Mode: %1$s</string>
+    <!-- The presets of GameModePresets, by name: the name itself also travels between phones. -->
+    <string name="mode_casual">Casual</string>
+    <string name="mode_competitive">Competitive</string>
+    <string name="mode_speed">Speed</string>
+    <string name="mode_champion">Champion</string>
     <string name="done">Done</string>
     <string name="leave">Leave</string>
 
@@ -95,6 +100,6 @@
 
     <!-- Scores -->
     <string name="final_scores">Final Scores</string>
-    <string name="ranked_player">%1$d. %2$s</string>
+    <string name="ranked_player" translatable="false">%1$d. %2$s</string>
     <string name="return_to_lobby">RETURN TO LOBBY</string>
 </resources>

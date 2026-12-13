@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -95,11 +96,11 @@ fun LobbyScreen(
                 }
                 if (isHost) {
                     TextButton(onClick = { showModes = true }) {
-                        Text(stringResource(R.string.mode_button, currentMode.name), color = colors.secondary)
+                        Text(stringResource(R.string.mode_button, modeLabel(currentMode)), color = colors.secondary)
                     }
                 } else {
                     Text(
-                        text = currentMode.name,
+                        text = modeLabel(currentMode),
                         style = MaterialTheme.typography.bodyLarge,
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.padding(12.dp)
@@ -271,24 +272,29 @@ private fun GameModeDialog(
                     color = colors.onSurface
                 )
                 modes.forEach { mode ->
+                    // One radio button per row for TalkBack: the row is the control, not the dot.
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable { onModeChanged(mode) }
+                            .selectable(
+                                selected = currentMode.name == mode.name,
+                                role = Role.RadioButton,
+                                onClick = { onModeChanged(mode) }
+                            )
                             .padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
                             selected = currentMode.name == mode.name,
-                            onClick = { onModeChanged(mode) },
+                            onClick = null,
                             colors = RadioButtonDefaults.colors(
                                 selectedColor = colors.primary,
                                 unselectedColor = colors.onSurfaceVariant
                             )
                         )
                         Spacer(Modifier.width(12.dp))
-                        Text(text = mode.name, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
+                        Text(text = modeLabel(mode), style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
                     }
                 }
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {

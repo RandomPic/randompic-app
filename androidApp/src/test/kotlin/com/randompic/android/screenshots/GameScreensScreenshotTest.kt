@@ -60,10 +60,46 @@ class GameScreensScreenshotTest {
         reportingScreenshotFailure(name) { compose.onRoot().captureRoboImage(referencePath(name)) }
     }
 
-    @Test
-    fun start() = capture("start") {
+    @Composable
+    private fun Start() =
         StartScreen("Alice", discovering = false, connecting = false, endpoints = emptyList(), {}, {}, {}, {}, {})
+
+    @Composable
+    private fun LobbyAsHost() = LobbyScreen(
+        players = listOf(alice, bob, chloe),
+        manifestSizes = mapOf("alice" to 3, "bob" to 1, "chloe" to 0),
+        isHost = true,
+        currentMode = GameModePresets.Competitive,
+        modes = GameModePresets.beta,
+        canStart = true,
+        onImportClicked = {},
+        onStartGameClicked = {},
+        onModeChanged = {},
+        onBackClicked = {},
+        onFiltersClicked = {}
+    )
+
+    @Composable
+    private fun RoundWhileThePhotoArrives() =
+        RoundScreen(null, "m1", listOf(alice, bob, chloe), hasVoted = false, secondsRemaining = 12, onVoteSubmitted = {})
+
+    @Composable
+    private fun RevealForTheHost() = RevealScreen(null, "Bob", isHost = true, onNextRoundClicked = {})
+
+    @Composable
+    private fun Scores() = ScoreScreen(
+        mapOf("alice" to 1, "bob" to 3, "chloe" to 2), listOf(alice, bob, chloe), isHost = true, showScores = true, onReturnToLobbyClicked = {}
+    )
+
+    private fun captureConnectionDialog(name: String) {
+        compose.setContent { RandomPicTheme { ConnectionConfirmDialog(PendingConnection("e1", "Bob", "4821"), {}, {}) } }
+        compose.waitForIdle()
+        // The dialog is a window of its own: capture the whole screen, not one compose root.
+        reportingScreenshotFailure(name) { captureScreenRoboImage(referencePath(name)) }
     }
+
+    @Test
+    fun start() = capture("start") { Start() }
 
     @Test
     fun startWhileJoining() = capture("start_joining") {
@@ -77,12 +113,7 @@ class GameScreensScreenshotTest {
     }
 
     @Test
-    fun connectionDialog() {
-        compose.setContent { RandomPicTheme { ConnectionConfirmDialog(PendingConnection("e1", "Bob", "4821"), {}, {}) } }
-        compose.waitForIdle()
-        // The dialog is a window of its own: capture the whole screen, not one compose root.
-        reportingScreenshotFailure("connection_dialog") { captureScreenRoboImage(referencePath("connection_dialog")) }
-    }
+    fun connectionDialog() = captureConnectionDialog("connection_dialog")
 
     @Test
     fun importFiltersDialog() {
@@ -101,21 +132,7 @@ class GameScreensScreenshotTest {
     }
 
     @Test
-    fun lobbyAsHost() = capture("lobby_host") {
-        LobbyScreen(
-            players = listOf(alice, bob, chloe),
-            manifestSizes = mapOf("alice" to 3, "bob" to 1, "chloe" to 0),
-            isHost = true,
-            currentMode = GameModePresets.Competitive,
-            modes = GameModePresets.beta,
-            canStart = true,
-            onImportClicked = {},
-            onStartGameClicked = {},
-            onModeChanged = {},
-            onBackClicked = {},
-            onFiltersClicked = {}
-        )
-    }
+    fun lobbyAsHost() = capture("lobby_host") { LobbyAsHost() }
 
     @Test
     fun lobbyAsGuest() = capture("lobby_guest") {
@@ -134,9 +151,7 @@ class GameScreensScreenshotTest {
     }
 
     @Test
-    fun roundWhileThePhotoArrives() = capture("round_loading") {
-        RoundScreen(null, "m1", listOf(alice, bob, chloe), hasVoted = false, secondsRemaining = 12, onVoteSubmitted = {})
-    }
+    fun roundWhileThePhotoArrives() = capture("round_loading") { RoundWhileThePhotoArrives() }
 
     @Test
     fun roundWithThePhoto() {
@@ -159,9 +174,7 @@ class GameScreensScreenshotTest {
     }
 
     @Test
-    fun revealForTheHost() = capture("reveal_host") {
-        RevealScreen(null, "Bob", isHost = true, onNextRoundClicked = {})
-    }
+    fun revealForTheHost() = capture("reveal_host") { RevealForTheHost() }
 
     @Test
     fun revealForAGuest() = capture("reveal_guest") {
@@ -169,14 +182,38 @@ class GameScreensScreenshotTest {
     }
 
     @Test
-    fun scores() = capture("scores") {
-        ScoreScreen(mapOf("alice" to 1, "bob" to 3, "chloe" to 2), listOf(alice, bob, chloe), isHost = true, showScores = true, onReturnToLobbyClicked = {})
-    }
+    fun scores() = capture("scores") { Scores() }
 
     @Test
     fun scoresWithoutPoints() = capture("scores_without_points") {
         ScoreScreen(emptyMap(), listOf(alice, bob), isHost = false, showScores = false, onReturnToLobbyClicked = {})
     }
+
+    // The same screens on a phone in French (issue #52): the longest texts, and the plurals.
+
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR)
+    fun startInFrench() = capture("start_fr") { Start() }
+
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR)
+    fun connectionDialogInFrench() = captureConnectionDialog("connection_dialog_fr")
+
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR)
+    fun lobbyAsHostInFrench() = capture("lobby_host_fr") { LobbyAsHost() }
+
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR)
+    fun roundInFrench() = capture("round_loading_fr") { RoundWhileThePhotoArrives() }
+
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR)
+    fun revealInFrench() = capture("reveal_host_fr") { RevealForTheHost() }
+
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR)
+    fun scoresInFrench() = capture("scores_fr") { Scores() }
 
     /** A fixed picture (four colored quarters), written where the app's cache would hold a received photo. */
     private fun samplePhoto(): File {
