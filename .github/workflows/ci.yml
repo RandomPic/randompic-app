@@ -88,8 +88,16 @@ jobs:
               echo "emulator=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
+            # Only the first page lists files (300 at most); the next ones hold the rest of the
+            # commits, without a files field.
             gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$last...$HEAD_SHA?per_page=100" \
-              --jq '.files[].filename' > files.txt
+              --jq '.files[]?.filename' > files.txt
+            if [ "$(wc -l < files.txt)" -ge 300 ]; then
+              echo "300 files or more changed: the list may be cut, run everything."
+              echo "build=true" >> "$GITHUB_OUTPUT"
+              echo "emulator=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           else
             # Up to 3,000 files, which is the API limit for a pull request.
             gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" \
