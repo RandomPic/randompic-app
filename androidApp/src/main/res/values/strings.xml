@@ -102,4 +102,13 @@
     <string name="final_scores">Final Scores</string>
     <string name="ranked_player" translatable="false">%1$d. %2$s</string>
     <string name="return_to_lobby">RETURN TO LOBBY</string>
+    <!-- Open source licenses (issue #142) -->
+    <string name="licenses_title">Open source licenses</string>
+    <string name="licenses_intro">RandomPic is made with these open source components. Tap one to read its license.</string>
+    <string name="licenses_libraries">Libraries</string>
+    <string name="licenses_embedded">Code inside these libraries</string>
+    <string name="licenses_embedded_in">In %1$s</string>
+    <string name="licenses_read">read the license</string>
+    <string name="licenses_link_only">%1$s, to read at %2$s</string>
+    <string name="back">Back</string>
 </resources>

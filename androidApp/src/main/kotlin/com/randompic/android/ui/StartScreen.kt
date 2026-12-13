@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -58,7 +59,9 @@ fun StartScreen(
     onEndpointSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
     /** Shown under the host and join buttons: the debug build's simulated game (issue #19). */
-    extraActions: @Composable () -> Unit = {}
+    extraActions: @Composable () -> Unit = {},
+    /** Opens the open source licenses (issue #142). */
+    onLicensesClicked: () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
 
@@ -168,6 +171,10 @@ fun StartScreen(
                         )
                     }
                     extraActions()
+                    Spacer(Modifier.height(16.dp))
+                    TextButton(onClick = onLicensesClicked, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.licenses_title), color = colors.onSurfaceVariant)
+                    }
                 }
             }
         }
