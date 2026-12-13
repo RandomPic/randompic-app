@@ -188,10 +188,14 @@ struct ChoiceRow: View {
     private var indicator: some View {
         switch control {
         case .toggle(let on):
+            // As Material's switch on Android: filled with the accent when on, outlined when off.
             Capsule()
-                .fill(on ? Palette.primary : Palette.surfaceDisabled)
+                .fill(on ? Palette.secondary : Color.clear)
+                .overlay(Capsule().strokeBorder(on ? Color.clear : Palette.textSecondary, lineWidth: 2))
                 .frame(width: 44, height: 26)
-                .overlay(alignment: on ? .trailing : .leading) { Circle().fill(Palette.text).padding(3) }
+                .overlay(alignment: on ? .trailing : .leading) {
+                    Circle().fill(on ? Palette.background : Palette.textSecondary).padding(on ? 3 : 6)
+                }
         case .radio(let on):
             Image(systemName: on ? "largecircle.fill.circle" : "circle")
                 .font(.title3)

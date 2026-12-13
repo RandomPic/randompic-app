@@ -15,7 +15,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -34,9 +33,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.randompic.android.R
+import com.randompic.android.ui.theme.mainButtonColors
 import com.randompic.media.AlbumChoice
-import com.randompic.media.AnalysisProgress
 import com.randompic.media.AlbumSummary
+import com.randompic.media.AnalysisProgress
 import com.randompic.media.ImportFilters
 import com.randompic.media.ImportPeriod
 import com.randompic.media.PhotoCategory
@@ -112,7 +112,7 @@ fun ImportFiltersDialog(
                 }
 
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                    Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = colors.primary)) {
+                    Button(onClick = onDismiss, colors = mainButtonColors()) {
                         Text(stringResource(R.string.done))
                     }
                 }

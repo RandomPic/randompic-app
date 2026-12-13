@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +20,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.randompic.android.R
 import com.randompic.android.ui.theme.ScreenBackground
+import com.randompic.android.ui.theme.mainButtonColors
 
 /** Whose photo it was. Only the host moves on to the next round. */
 @Composable
@@ -66,7 +66,7 @@ internal fun HostOnlyButton(isHost: Boolean, label: String, onClick: () -> Unit)
         Button(
             onClick = onClick,
             modifier = Modifier.fillMaxWidth(0.8f).height(64.dp).clip(RoundedCornerShape(32.dp)),
-            colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
+            colors = mainButtonColors()
         ) {
             Text(text = label, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
         }

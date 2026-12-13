@@ -1,6 +1,5 @@
 package com.randompic.android.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,6 +36,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.randompic.android.R
 import com.randompic.android.ui.theme.ScreenBackground
+import com.randompic.android.ui.theme.mainButtonColors
+import com.randompic.android.ui.theme.outlinedButtonBorder
+import com.randompic.android.ui.theme.outlinedButtonColors
 import com.randompic.transport.DiscoveredEndpoint
 
 /**
@@ -137,7 +138,7 @@ fun StartScreen(
                             focusedTextColor = colors.onSurface,
                             unfocusedTextColor = colors.onSurface,
                             focusedBorderColor = colors.primary,
-                            unfocusedBorderColor = colors.surfaceVariant,
+                            unfocusedBorderColor = colors.outline,
                             focusedLabelColor = colors.primary,
                             unfocusedLabelColor = colors.onSurfaceVariant
                         )
@@ -146,7 +147,7 @@ fun StartScreen(
                         onClick = onHostClicked,
                         enabled = hasName,
                         modifier = Modifier.fillMaxWidth(0.8f).height(64.dp).clip(RoundedCornerShape(32.dp)),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.primary)
+                        colors = mainButtonColors()
                     ) {
                         Text(
                             text = stringResource(R.string.host_game),
@@ -158,8 +159,8 @@ fun StartScreen(
                         onClick = onJoinClicked,
                         enabled = hasName,
                         modifier = Modifier.fillMaxWidth(0.8f).height(64.dp).clip(RoundedCornerShape(32.dp)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.secondary),
-                        border = BorderStroke(2.dp, if (hasName) colors.primary else colors.surfaceVariant)
+                        colors = outlinedButtonColors(),
+                        border = outlinedButtonBorder(enabled = hasName)
                     ) {
                         Text(
                             text = stringResource(R.string.join_game),
