@@ -178,8 +178,13 @@ final class RandomPicUITests: XCTestCase {
 
         app.buttons["photo_filters"].tap()
         XCTAssertTrue(app.buttons["filters_done"].waitForExistence(timeout: 10))
-        waitUntilStill(app.buttons["filters_done"]) // The page slides in.
+        // The sorting of the library rewrites its status line until it ends.
+        let sorting = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Sorting your photos'")).firstMatch
+        _ = waitUntilGone(sorting, timeout: 120)
         try audit("filters", into: &issues)
+        // The end of the page, scrolled into sight, audited in turn.
+        app.swipeUp()
+        try audit("filters_end", into: &issues)
 
         XCTAssertTrue(issues.isEmpty, "accessibility issues:\n" + issues.joined(separator: "\n"))
     }
@@ -187,14 +192,23 @@ final class RandomPicUITests: XCTestCase {
     /// Audits the screen on display and keeps its issues, so that one run lists those of every screen.
     /// Every kind of issue fails the test, contrast and text clipped at large sizes included since
     /// issue #52. Each one is printed in the log, with the screen the audit read.
+    ///
+    /// The audit reads the colours on a screenshot: it waits until the screen holds still (a page
+    /// sliding in, a dialog leaving), and the contrast of text scrolled out of sight, which has no
+    /// colours to read, is left to an audit after scrolling to it.
     @available(iOS 17.0, *)
     private func audit(_ screen: String, into issues: inout [String]) throws {
+        waitUntilTheScreenIsStill()
         var found: [String] = []
         try app.performAccessibilityAudit { issue in
             let element = issue.element.map {
                 "\($0.elementType.rawValue) \"\($0.label)\" \($0.identifier) at \($0.frame.integral)"
             } ?? "no element"
             let line = "\(screen): \(issue.compactDescription) (\(element)): \(issue.detailedDescription)"
+            if issue.auditType == .contrast, let shown = issue.element, shown.exists, !shown.isHittable {
+                print("ACCESSIBILITY OFF SCREEN \(line)")
+                return true
+            }
             print("ACCESSIBILITY FAIL \(line)")
             found.append(line)
             return true // Kept here, and failed once all the screens are audited.
@@ -277,16 +291,17 @@ final class RandomPicUITests: XCTestCase {
         print("END-IOS-SCREENSHOT")
     }
 
-    /// Returns once `element` holds still, so that the audit reads a screen that has stopped moving.
-    private func waitUntilStill(_ element: XCUIElement, timeout: TimeInterval = 5) {
-        var last = element.frame
+    /// Until two screenshots half a second apart are the same, or `timeout`.
+    private func waitUntilTheScreenIsStill(timeout: TimeInterval = 10) {
+        var last = XCUIScreen.main.screenshot().pngRepresentation
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
-            _ = XCTWaiter().wait(for: [XCTestExpectation(description: "a moment")], timeout: 0.3)
-            let now = element.frame
+            _ = XCTWaiter().wait(for: [XCTestExpectation(description: "a moment")], timeout: 0.5)
+            let now = XCUIScreen.main.screenshot().pngRepresentation
             if now == last { return }
             last = now
         }
+        print("The screen was still moving after \(Int(timeout)) s.")
     }
 
     private func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
