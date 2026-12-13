@@ -1,3 +1,4 @@
+import PhotosUI
 import Shared
 import SwiftUI
 
@@ -5,6 +6,11 @@ import SwiftUI
 /// (issue #47). The same screens as Android, from the same `GameUiState`.
 struct GameRootView: View {
     @ObservedObject var model: GameModel
+    // The import (decision D1): why the library is asked for, then the picker as the fallback.
+    // Not private: that would make the memberwise init private too.
+    @State var explainingLibrary = false
+    @State var picking = false
+    @State var picked: [PhotosPickerItem] = []
 
     var body: some View {
         let state = model.state
@@ -27,7 +33,30 @@ struct GameRootView: View {
                 ErrorBanner(text: errorText(error)) { model.controller.dismissError() }
             }
         }
+        .alert("Bring your photos", isPresented: $explainingLibrary) {
+            Button("Allow access") { Task { importPhotos(await model.askForLibrary()) } }
+            Button("Pick photos myself") { picking = true }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(libraryExplanation)
+        }
+        .photosPicker(isPresented: $picking, selection: $picked, matching: .images, photoLibrary: .shared())
+        .onChange(of: picked) { items in
+            guard !items.isEmpty else { return }
+            Task {
+                await model.importPicked(items)
+                picked = []
+            }
+        }
         .preferredColorScheme(.dark)
+    }
+
+    private func importPhotos(_ route: ImportRoute) {
+        switch route {
+        case .library(let access): model.importFromLibrary(access: access)
+        case .explain: explainingLibrary = true
+        case .picker: picking = true
+        }
     }
 
     @ViewBuilder
@@ -50,7 +79,8 @@ struct GameRootView: View {
                         if let mode = controller.availableModes.first(where: { $0.name == name }) { controller.changeMode(mode: mode) }
                     },
                     onMinimumChanged: { controller.changeMinimumPhotos(minCount: Int32($0)) },
-                    onLeave: { controller.leaveSession() }
+                    onLeave: { controller.leaveSession() },
+                    onImport: { importPhotos(model.importRoute()) }
                 )
             case .inRound:
                 RoundView(
@@ -121,3 +151,6 @@ struct ErrorBanner: View {
             .accessibilityIdentifier("error_banner")
     }
 }
+
+/// Said before the system asks for the library, as on Android: why, and where the photos go.
+let libraryExplanation = "RandomPic draws photos from your library at random, so nobody, not even you, knows which ones will come up. They are only sent to the phones in this game. You can share all your photos, or only some."
