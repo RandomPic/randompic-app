@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.randompic.android.R
 import com.randompic.android.ui.theme.ScreenBackground
@@ -56,6 +57,7 @@ fun ScoreScreen(
                 text = stringResource(R.string.final_scores),
                 style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold),
                 color = colors.onBackground,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 32.dp, bottom = 48.dp)
             )
             LazyColumn(

@@ -86,7 +86,8 @@ fun RoundScreen(
                     Text(
                         text = stringResource(R.string.whose_photo),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = colors.onBackground
+                        color = colors.onBackground,
+                        textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(12.dp))
                     // Two names a row; a short list, so no lazy grid that would claim a fixed share.
