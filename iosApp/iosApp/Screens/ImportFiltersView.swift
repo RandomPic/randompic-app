@@ -33,8 +33,8 @@ struct ImportFiltersView: View {
                 Page {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Photo filters").font(.title2.bold()).wrapping().padding(.bottom, 8)
-                        // Grey text at the body size, as in the lobby: smaller, the accessibility audit
-                        // reads its thin strokes as too faint (issue #52).
+                        // Grey text at the body size, as in the lobby: at the subheadline size, the
+                        // accessibility audit found it too faint for so small a text (issue #52).
                         Text("Your photos are drawn at random among those these filters keep. Your albums stay on this phone.")
                             .foregroundStyle(Palette.textSecondary)
                             .wrapping()
@@ -162,9 +162,9 @@ struct ImportFiltersView: View {
 /// A whole row that toggles: the control in front only shows the state. Drawn by SwiftUI alone,
 /// so that the screenshot tests see it (`drawnAsImage`).
 ///
-/// The button holds the text alone, and the control beside it answers a tap too: the accessibility
-/// audit reads the colours of the whole button, and took the filled switch for the text's background
-/// (issue #52).
+/// The button holds the text alone, and the control beside it answers a tap too: with the switch
+/// inside the button, the accessibility audit failed its white text (18:1 on the page), as if it took
+/// the switch for the text's background (issue #52).
 struct ChoiceRow: View {
     enum Control {
         case toggle(Bool)
