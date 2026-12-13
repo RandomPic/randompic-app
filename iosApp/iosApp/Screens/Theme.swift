@@ -34,8 +34,13 @@ struct ScreenBackground<Content: View>: View {
     }
 }
 
-/// The big rounded buttons of the game: filled for the main action, outlined for the other. Both
-/// turn into the same grey fill once disabled, still readable (4.7:1).
+/// The big rounded buttons of the game: filled with the deep purple for the main action, with the
+/// card colour for the other (6:1, where Android draws an outline). Both turn into the same grey fill
+/// once disabled, still readable (4.7:1).
+///
+/// No outline: with one drawn around its text, the accessibility audit failed the button although
+/// the text reads 8:1 on the page, as if it took the outline for the text's background; filled
+/// buttons pass (issue #52).
 struct GameButtonStyle: ButtonStyle {
     var filled = true
     @Environment(\.isEnabled) var isEnabled
@@ -47,7 +52,7 @@ struct GameButtonStyle: ButtonStyle {
 
     private var fill: Color {
         if !isEnabled { return Palette.surfaceDisabled }
-        return filled ? Palette.primary : Color.clear
+        return filled ? Palette.primary : Palette.surfaceVariant
     }
 
     func makeBody(configuration: Configuration) -> some View {
@@ -60,8 +65,6 @@ struct GameButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 56)
             .foregroundStyle(textColor)
             .background(Capsule().fill(fill))
-            // The outline takes the colour of the text: two colours only, far apart.
-            .overlay(Capsule().stroke(filled || !isEnabled ? Color.clear : textColor, lineWidth: 2))
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
