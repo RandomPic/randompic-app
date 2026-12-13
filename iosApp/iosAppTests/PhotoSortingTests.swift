@@ -87,7 +87,8 @@ final class PhotoSortingTests: XCTestCase {
             preparer: PhotoPreparer(directory: directory.appendingPathComponent("prepared")),
             simulatedGames: IosGameKt.iosSimulatedGames(
                 files: SimulatedGameFiles(directory: directory.appendingPathComponent("received")),
-                sampleImages: DrawnSampleImages()
+                sampleImages: DrawnSampleImages(),
+                resultsWaitForTheHost: false
             ),
             classifier: IosClassifierKt.iosVisionClassifier(swift: vision),
             analysisStore: store

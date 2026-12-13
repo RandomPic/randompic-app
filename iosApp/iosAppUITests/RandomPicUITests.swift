@@ -97,6 +97,66 @@ final class RandomPicUITests: XCTestCase {
         close.tap()
     }
 
+    // MARK: - A whole game (spec §1)
+
+    /// A game against two simulated players, played through the screens: the host starts it with
+    /// the players' photos, votes on each photo, sees whose it was and moves on, up to the scores,
+    /// then goes back to the lobby. The round, the result and the scores pass the accessibility
+    /// audit. Here each result waits for the host's tap (`--results-wait-for-the-host`), so that
+    /// the audit reads a screen that holds still; the move on its own is tested in shared/.
+    func testAWholeGameFromTheLobbyToTheScores() throws {
+        guard #available(iOS 17.0, *) else {
+            return XCTFail("the audit needs an iOS 17 simulator or newer")
+        }
+        app.launchArguments.append("--results-wait-for-the-host")
+        openLobby()
+        let start = app.buttons["start_game"]
+        XCTAssertTrue(wait(until: NSPredicate(format: "isEnabled == true"), on: start, timeout: 30),
+                      "the simulated players' photos are enough to start")
+        start.tap()
+
+        var issues: [String] = []
+        let vote = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "vote_")).firstMatch
+        let next = app.buttons["NEXT ROUND"]
+        let scores = app.staticTexts["Final Scores"]
+        var rounds = 0
+        var votes = 0
+        repeat {
+            rounds += 1
+            XCTAssertTrue(vote.waitForExistence(timeout: 30), "round \(rounds): whose photo is this?")
+            XCTAssertFalse(app.buttons["submit_vote"].isEnabled, "no vote before a name is chosen")
+            if rounds == 1 { try audit("round", into: &issues) }
+            // The round's 30 s timer runs on during the audit: on a slow simulator, it may have ended
+            // the round already, and the result is then on screen.
+            if rounds > 1 || vote.exists {
+                vote.tap()
+                XCTAssertTrue(vote.isSelected, "the chosen name is marked as such")
+                app.buttons["submit_vote"].tap()
+                votes += 1
+            }
+
+            XCTAssertTrue(next.waitForExistence(timeout: 30), "round \(rounds): everyone has voted")
+            XCTAssertTrue(app.staticTexts["It was…"].exists)
+            if rounds == 1 { try audit("result", into: &issues) }
+            next.tap()
+            XCTAssertTrue(wait(until: NSPredicate { _, _ in vote.exists || scores.exists }, on: nil, timeout: 30),
+                          "after round \(rounds): the next photo or the scores")
+        } while !scores.exists && rounds < 10
+
+        XCTAssertEqual(rounds, 6, "one round per photo: three for each simulated player")
+        XCTAssertGreaterThanOrEqual(votes, 5, "this player voted in every round, the audited one aside")
+        XCTAssertTrue(scores.exists)
+        for player in ["Alex", "Ana (sim)", "Ben (sim)"] {
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", ". \(player)")).firstMatch.exists,
+                          "\(player) is ranked")
+        }
+        try audit("scores", into: &issues)
+
+        app.buttons["RETURN TO LOBBY"].tap()
+        XCTAssertTrue(app.buttons["start_game"].waitForExistence(timeout: 30), "back in the lobby")
+        XCTAssertTrue(issues.isEmpty, "accessibility issues:\n" + issues.joined(separator: "\n"))
+    }
+
     // MARK: - Accessibility (issue #52)
 
     func testTheMainScreensPassTheAccessibilityAudit() throws {
@@ -215,7 +275,7 @@ final class RandomPicUITests: XCTestCase {
         wait(until: NSPredicate(format: "exists == false"), on: element, timeout: timeout)
     }
 
-    private func wait(until predicate: NSPredicate, on element: XCUIElement, timeout: TimeInterval) -> Bool {
+    private func wait(until predicate: NSPredicate, on element: XCUIElement?, timeout: TimeInterval) -> Bool {
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
         return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
     }

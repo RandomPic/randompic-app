@@ -43,13 +43,14 @@ class FakeNetworkGamesTest {
 
     private val me = LocalPlayer("me", "Me")
 
-    private fun TestScope.games(): FakeNetworkGames = FakeNetworkGames(
+    private fun TestScope.games(revealHoldMs: Long? = DEFAULT_REVEAL_HOLD_MS): FakeNetworkGames = FakeNetworkGames(
         files = files,
         sampleImages = samples,
         clock = { testScheduler.currentTime },
         random = Random(19),
         photosPerPlayer = 2,
-        voteDelayMs = 1_000L..4_000L
+        voteDelayMs = 1_000L..4_000L,
+        revealHoldMs = revealHoldMs
     )
 
     private fun TestScope.mainScope(): CoroutineScope =
@@ -62,8 +63,8 @@ class FakeNetworkGamesTest {
     }
 
     /** Hosts against [count] simulated players and accepts each one, as the player would tap. */
-    private fun TestScope.hostWithAllJoined(count: Int): HostSession {
-        val host = games().host(me, mainScope(), count)
+    private fun TestScope.hostWithAllJoined(count: Int, revealHoldMs: Long? = DEFAULT_REVEAL_HOLD_MS): HostSession {
+        val host = games(revealHoldMs).host(me, mainScope(), count)
         host.start()
         repeat(count) {
             settle(100)
@@ -158,6 +159,27 @@ class FakeNetworkGamesTest {
         }
         assertEquals(SessionState.ENDED, host.state.value.session.state)
         assertEquals(4, rounds, "two photos per simulated player")
+    }
+
+    @Test
+    fun withoutAHoldEachResultWaitsForTheHost() = runTest {
+        val host = hostWithAllJoined(2, revealHoldMs = null)
+        host.startGame()
+        settle()
+        val round = assertNotNull(host.state.value.session.currentRound)
+        host.submitVote(host.state.value.session.players.first().id)
+        settle(100)
+        assertEquals(SessionState.REVEAL, host.state.value.session.state)
+
+        // Far longer than the usual hold, and well past the round's timer: the result stays.
+        settle(DEFAULT_REVEAL_HOLD_MS * 20)
+        assertEquals(SessionState.REVEAL, host.state.value.session.state, "the result waits for the host")
+        assertEquals(round.mediaItemId, host.state.value.session.currentRound?.mediaItemId)
+
+        host.nextRound()
+        settle(100)
+        assertEquals(SessionState.IN_ROUND, host.state.value.session.state, "the host moves on")
+        assertTrue(host.state.value.session.currentRound?.mediaItemId != round.mediaItemId)
     }
 
     @Test

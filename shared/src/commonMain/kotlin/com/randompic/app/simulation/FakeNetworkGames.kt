@@ -24,6 +24,10 @@ import kotlinx.coroutines.cancel
  *
  * Everything runs on the thread of the host's scope, the main thread in the apps: the fake network
  * and the controllers are not thread-safe. Debug builds only: the apps' release builds never make one.
+ *
+ * [revealHoldMs] is how long each result stays before the next photo comes on its own, as in a real
+ * game; null keeps it until the host taps "Next round", so that a UI test reads a screen that holds
+ * still.
  */
 class FakeNetworkGames(
     private val files: MediaFiles,
@@ -31,7 +35,8 @@ class FakeNetworkGames(
     private val clock: () -> Long,
     private val random: Random = Random.Default,
     private val photosPerPlayer: Int = 3,
-    private val voteDelayMs: LongRange = 1_500L..5_000L
+    private val voteDelayMs: LongRange = 1_500L..5_000L,
+    private val revealHoldMs: Long? = DEFAULT_REVEAL_HOLD_MS
 ) : SimulatedGames {
 
     override fun host(player: LocalPlayer, scope: CoroutineScope, simulatedPlayers: Int): HostSession {
@@ -47,7 +52,7 @@ class FakeNetworkGames(
             clock,
             Random(random.nextLong()),
             mode = withoutMinimum(GameModePresets.Competitive),
-            revealHoldMs = DEFAULT_REVEAL_HOLD_MS
+            revealHoldMs = revealHoldMs
         )
 
         repeat(simulatedPlayers) { index ->

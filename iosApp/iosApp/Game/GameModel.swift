@@ -128,7 +128,9 @@ final class GameModel: ObservableObject {
         #if DEBUG
         let simulated: SimulatedGames? = IosGameKt.iosSimulatedGames(
             files: SimulatedGameFiles(directory: caches.appendingPathComponent("simulated-game", isDirectory: true)),
-            sampleImages: DrawnSampleImages()
+            sampleImages: DrawnSampleImages(),
+            // The UI tests' whole game (issue #86) audits each result: it must hold still.
+            resultsWaitForTheHost: ProcessInfo.processInfo.arguments.contains("--results-wait-for-the-host")
         )
         #else
         let simulated: SimulatedGames? = nil

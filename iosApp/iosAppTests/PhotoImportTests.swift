@@ -155,7 +155,8 @@ final class PhotoImportTests: XCTestCase {
             preparer: preparer,
             simulatedGames: IosGameKt.iosSimulatedGames(
                 files: SimulatedGameFiles(directory: directory.appendingPathComponent("received")),
-                sampleImages: DrawnSampleImages()
+                sampleImages: DrawnSampleImages(),
+                resultsWaitForTheHost: false
             ),
             classifier: nil,
             analysisStore: nil

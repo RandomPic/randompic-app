@@ -31,7 +31,8 @@ final class GameModelTests: XCTestCase {
             preparer: CopyingPreparer(directory: directory.appendingPathComponent("prepared")),
             simulatedGames: IosGameKt.iosSimulatedGames(
                 files: SimulatedGameFiles(directory: directory.appendingPathComponent("received")),
-                sampleImages: DrawnSampleImages()
+                sampleImages: DrawnSampleImages(),
+                resultsWaitForTheHost: false
             ),
             classifier: nil,
             analysisStore: nil
