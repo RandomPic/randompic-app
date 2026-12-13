@@ -33,15 +33,17 @@ struct ImportFiltersView: View {
                 Page {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Photo filters").font(.title2.bold()).wrapping().padding(.bottom, 8)
+                        // EXPERIMENT (issue #52): grey text at the body size; the sorting note keeps the
+                        // subheadline size, to compare their audits.
                         Text("Your photos are drawn at random among those these filters keep. Your albums stay on this phone.")
-                            .font(.subheadline)
                             .foregroundStyle(Palette.textSecondary)
                             .wrapping()
                             .padding(.bottom, 16)
-                        ChoiceRow(label: "Leave out screenshots", control: .toggle(filters.excludeScreenshots)) {
+                        // EXPERIMENT (issue #52): three ways to draw a switch row, to compare their audits.
+                        ChoiceRow(label: "Leave out screenshots", control: .toggle(filters.excludeScreenshots), layout: .native) {
                             onChange(change(excludeScreenshots: !filters.excludeScreenshots))
                         }
-                        ChoiceRow(label: "Leave out selfies", control: .toggle(filters.excludeSelfies)) {
+                        ChoiceRow(label: "Leave out selfies", control: .toggle(filters.excludeSelfies), layout: .split) {
                             onChange(change(excludeSelfies: !filters.excludeSelfies))
                         }
                         ForEach(categories, id: \.self) { name in
@@ -173,22 +175,54 @@ struct ChoiceRow: View {
         }
     }
 
+    /// EXPERIMENT (issue #52): the whole row as one button, the control beside a button that holds
+    /// the text alone, or the system's switch.
+    enum Layout { case whole, split, native }
+
     let label: String
     let control: Control
+    var layout: Layout = .whole
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                indicator.frame(width: 44, alignment: .leading)
-                Text(label).font(.body).multilineTextAlignment(.leading).wrapping()
-                Spacer(minLength: 0)
+        switch layout {
+        case .whole:
+            Button(action: action) {
+                HStack(spacing: 12) {
+                    indicator.frame(width: 44, alignment: .leading)
+                    Text(label).font(.body).multilineTextAlignment(.leading).wrapping()
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, 8)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(control.isOn ? .isSelected : [])
+        case .split:
+            HStack(spacing: 12) {
+                indicator
+                    .frame(width: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: action)
+                    .accessibilityHidden(true)
+                Button(action: action) {
+                    HStack(spacing: 0) {
+                        Text(label).font(.body).multilineTextAlignment(.leading).wrapping()
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 8)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(control.isOn ? .isSelected : [])
+            }
+        case .native:
+            Toggle(isOn: Binding(get: { control.isOn }, set: { _ in action() })) {
+                Text(label).font(.body).wrapping()
+            }
+            .tint(Palette.secondary)
             .padding(.vertical, 8)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(control.isOn ? .isSelected : [])
     }
 
     @ViewBuilder
