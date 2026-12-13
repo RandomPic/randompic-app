@@ -75,6 +75,7 @@ interface SwiftKeyPair {
  * The iOS app's TCP transport: the shared logic over [TcpNearbyClient], with [network] and
  * [crypto] from Swift. Received photos go to [receivedMediaDirectory].
  */
+@OptIn(ExperimentalForeignApi::class)
 fun iosTcpSessionTransport(
     network: SwiftLanNetwork,
     crypto: SwiftCrypto,
