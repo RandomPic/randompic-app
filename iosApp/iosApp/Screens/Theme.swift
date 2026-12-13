@@ -20,12 +20,18 @@ enum Palette {
 
 /// The page chrome of every screen: the app gradient, with the content inside the safe area.
 struct ScreenBackground<Content: View>: View {
+    /// False for a plain background, the colour the gradient ends on.
+    var gradient = true
     @ViewBuilder var content: Content
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Palette.surface, Palette.background], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
+            if gradient {
+                LinearGradient(colors: [Palette.surface, Palette.background], startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+            } else {
+                Palette.background.ignoresSafeArea()
+            }
             content.padding(24)
         }
         .foregroundStyle(Palette.text)

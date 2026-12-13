@@ -28,7 +28,9 @@ struct ImportFiltersView: View {
     @Environment(\.dynamicTypeSize) var typeSize
 
     var body: some View {
-        ScreenBackground {
+        // Plain: on the gradient, the accessibility audit failed the intro run after run, in grey as
+        // in white, at the subheadline as at the body size (issue #52).
+        ScreenBackground(gradient: false) {
             VStack(alignment: .leading, spacing: 8) {
                 Page {
                     VStack(alignment: .leading, spacing: 2) {
