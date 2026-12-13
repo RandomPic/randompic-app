@@ -182,8 +182,15 @@ final class RandomPicUITests: XCTestCase {
         let sorting = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Sorting your photos'")).firstMatch
         _ = waitUntilGone(sorting, timeout: 120)
         try audit("filters", into: &issues)
-        // The end of the page, scrolled into sight, audited in turn.
-        app.swipeUp()
+        // The end of the page, scrolled into sight, audited in turn. Dragged and held before the
+        // finger lifts: a swipe sets the list gliding on, and the audit read it on the move.
+        let page = app.scrollViews.firstMatch
+        page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).press(
+            forDuration: 0.1,
+            thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)),
+            withVelocity: .slow,
+            thenHoldForDuration: 0.5
+        )
         try audit("filters_end", into: &issues)
 
         XCTAssertTrue(issues.isEmpty, "accessibility issues:\n" + issues.joined(separator: "\n"))
@@ -223,11 +230,14 @@ final class RandomPicUITests: XCTestCase {
     /// issue #52. Each one is printed in the log, with the screen the audit read.
     ///
     /// The audit reads the colours on a screenshot: it waits until the screen holds still (a page
-    /// sliding in, a dialog leaving), and the contrast of text scrolled out of sight, which has no
-    /// colours to read, is left to an audit after scrolling to it.
+    /// sliding in, a dialog leaving), and the contrast of text out of sight, or cut by the edge of
+    /// its list, which has no colours or only some to read, is left to an audit after scrolling to it.
     @available(iOS 17.0, *)
     private func audit(_ screen: String, into issues: inout [String]) throws {
         waitUntilTheScreenIsStill()
+        let list = app.scrollViews.firstMatch
+        let viewport = list.exists ? list.frame : nil
+        let before = XCUIScreen.main.screenshot().pngRepresentation
         var found: [String] = []
         var reported = false
         try app.performAccessibilityAudit { issue in
@@ -238,15 +248,22 @@ final class RandomPicUITests: XCTestCase {
             reported = true
             // What else the audit knows of a node it could not match to an element.
             if issue.element == nil { print("ACCESSIBILITY DETAIL \(screen): \(String(reflecting: issue))") }
-            if issue.auditType == .contrast, let shown = issue.element, shown.exists, !shown.isHittable {
-                print("ACCESSIBILITY OFF SCREEN \(line)")
-                return true
+            if issue.auditType == .contrast, let shown = issue.element, shown.exists {
+                let frame = shown.frame
+                let cut = viewport.map { frame.intersects($0) && !$0.contains(frame) } ?? false
+                if !shown.isHittable || cut {
+                    print("ACCESSIBILITY OFF SCREEN \(line)")
+                    return true
+                }
             }
             print("ACCESSIBILITY FAIL \(line)")
             found.append(line)
             return true // Kept here, and failed once all the screens are audited.
         }
         issues += found
+        if XCUIScreen.main.screenshot().pngRepresentation != before {
+            print("ACCESSIBILITY MOVED \(screen): the screen changed during the audit")
+        }
         // What the audit saw, to read its findings without a Mac.
         if reported { printScreen(named: "audit_\(screen)") }
     }
