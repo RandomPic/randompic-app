@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -90,7 +91,7 @@ fun ScoreScreen(
 private fun ScoreRow(position: Int, name: String, score: Int, showScore: Boolean, highlighted: Boolean) {
     val colors = MaterialTheme.colorScheme
     Card(
-        modifier = Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(16.dp)),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(16.dp)),
         colors = CardDefaults.cardColors(containerColor = if (highlighted) colors.primaryContainer else colors.surfaceVariant)
     ) {
         Row(

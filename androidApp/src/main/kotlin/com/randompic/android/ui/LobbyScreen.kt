@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -41,6 +42,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.randompic.android.R
@@ -152,13 +154,14 @@ fun LobbyScreen(
 
             OutlinedButton(
                 onClick = onImportClicked,
-                modifier = Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp)),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(28.dp)),
                 colors = outlinedButtonColors(),
                 border = outlinedButtonBorder()
             ) {
                 Text(
                     text = stringResource(R.string.import_photos),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    textAlign = TextAlign.Center
                 )
             }
 
@@ -174,12 +177,13 @@ fun LobbyScreen(
                 Button(
                     onClick = onStartGameClicked,
                     enabled = canStart,
-                    modifier = Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp)),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(28.dp)),
                     colors = mainButtonColors()
                 ) {
                     Text(
                         text = stringResource(R.string.start_game),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        textAlign = TextAlign.Center
                     )
                 }
             } else {
@@ -217,7 +221,14 @@ private fun MinimumPhotosRow(
         ) {
             Text("−", style = MaterialTheme.typography.headlineSmall)
         }
-        Text(text = label, style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
+        // Takes what the buttons leave, on several lines at large font sizes, so the + stays in sight.
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.onBackground,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f, fill = false)
+        )
         TextButton(
             onClick = { onMinimumPhotosChanged((minimum + MINIMUM_STEP).coerceAtMost(MIN_PHOTOS_RANGE.last)) },
             enabled = minimum < MIN_PHOTOS_RANGE.last,
@@ -232,7 +243,7 @@ private fun MinimumPhotosRow(
 private fun PlayerRow(name: String, importedCount: Int, isShort: Boolean) {
     val colors = MaterialTheme.colorScheme
     Card(
-        modifier = Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(16.dp)),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp)),
         colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)
     ) {
         Row(
