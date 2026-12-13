@@ -62,6 +62,17 @@ struct GameRootView: View {
         .preferredColorScheme(.dark)
     }
 
+    /// The lobby's import button. Right after the system's own question, `importPhotos` is called
+    /// directly: the player has just chosen which photos to share.
+    private func startImport() {
+        let route = model.importRoute()
+        if route.offersToChangeSharedPhotos {
+            model.changeSharedPhotos { importPhotos(route) }
+        } else {
+            importPhotos(route)
+        }
+    }
+
     private func importPhotos(_ route: ImportRoute) {
         switch route {
         case .library(let access): model.importFromLibrary(access: access)
@@ -91,7 +102,7 @@ struct GameRootView: View {
                     },
                     onMinimumChanged: { controller.changeMinimumPhotos(minCount: Int32($0)) },
                     onLeave: { controller.leaveSession() },
-                    onImport: { importPhotos(model.importRoute()) },
+                    onImport: { startImport() },
                     onFilters: {
                         if case .library(let access) = model.importRoute() { model.loadAlbums(access: access) }
                         showingFilters = true
