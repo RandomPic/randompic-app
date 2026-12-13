@@ -3,6 +3,7 @@
 #   - the tests of shared/ on the iOS simulator (Apple Silicon), protocol vectors included;
 #   - the Shared framework for iPhones, which the app links;
 #   - the build of iosApp/ and its XCTests on an iPhone simulator (issue #42);
+#   - the data of the licenses screen in the built app (issue #142);
 #   - its UI tests (issue #86), on the same simulator with the test photos in its library.
 #
 # Needs macOS with Xcode and a JDK 21. Run from anywhere in the repository:
@@ -42,6 +43,9 @@ xcode=(
 )
 # Built first: the build takes minutes (the Nearby SDK is C++), longer than the peer waits.
 xcodebuild build-for-testing "${xcode[@]}"
+
+# The data of the licenses screen (issue #142), as the app's build phase copied it.
+python3 scripts/check-ios-licenses.py iosApp/build/Build/Products/Debug-iphonesimulator/iosApp.app/licenses
 
 # The JVM peer of the cross-platform test (issue #44): an XCTest of this simulator joins it over
 # TCP, with the same handshake and encryption as an Android phone. It runs with `java`, outside

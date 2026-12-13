@@ -1,0 +1,84 @@
+{
+  "kotlin": [
+    {
+      "group": "org.jetbrains.kotlin",
+      "organization": "JetBrains",
+      "website": "https://kotlinlang.org",
+      "licenses": ["Apache-2.0"]
+    },
+    {
+      "group": "org.jetbrains.kotlinx",
+      "organization": "JetBrains",
+      "website": "https://github.com/Kotlin",
+      "licenses": ["Apache-2.0"]
+    }
+  ],
+  "swiftPackages": [
+    {
+      "identity": "nearby",
+      "revision": "ab274aefceba1e9b35253ad9edeeb07ec46e9554",
+      "name": "Nearby Connections",
+      "organization": "Google",
+      "website": "https://github.com/google/nearby",
+      "licenses": ["Apache-2.0"]
+    },
+    {
+      "identity": "abseil-cpp-swiftpm",
+      "revision": "ecabd65f38702137240fd2599f710b0f5cd89cf1",
+      "name": "Abseil",
+      "organization": "The Abseil Authors",
+      "website": "https://github.com/abseil/abseil-cpp",
+      "licenses": ["Apache-2.0"]
+    },
+    {
+      "identity": "boringssl-swiftpm",
+      "revision": "734a8247442fde37df4364c21f6a0085b6a36728",
+      "name": "BoringSSL",
+      "organization": "Google",
+      "website": "https://boringssl.googlesource.com/boringssl",
+      "licenses": ["BoringSSL"]
+    }
+  ],
+  "licenses": {
+    "Apache-2.0": {
+      "name": "Apache License 2.0",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0"
+    },
+    "BoringSSL": {
+      "name": "OpenSSL, SSLeay, ISC and MIT licenses",
+      "url": "https://boringssl.googlesource.com/boringssl/+/HEAD/LICENSE"
+    }
+  },
+  "notices": [
+    {
+      "name": "UKEY2",
+      "libraries": ["nearby"],
+      "license": "Apache-2.0",
+      "source": "https://github.com/google/ukey2/blob/34c625a1476cfe04e5372be9af175fec74b6339b/LICENSE"
+    },
+    {
+      "name": "Protocol Buffers",
+      "libraries": ["nearby"],
+      "file": "notices/protobuf.txt",
+      "source": "https://github.com/protocolbuffers/protobuf/blob/5a5c44c0cfb4926249e2ae6024acdda513cbd3ff/LICENSE"
+    },
+    {
+      "name": "utf8_range",
+      "libraries": ["nearby"],
+      "file": "notices/utf8_range.txt",
+      "source": "https://github.com/protocolbuffers/protobuf/blob/5a5c44c0cfb4926249e2ae6024acdda513cbd3ff/third_party/utf8_range/LICENSE"
+    },
+    {
+      "name": "JSON for Modern C++",
+      "libraries": ["nearby"],
+      "file": "notices/nlohmann-json.txt",
+      "source": "https://github.com/nlohmann/json/blob/bc889afb4c5bf1c0d8ee29ef35eaaf4c8bef8a5d/LICENSE.MIT"
+    },
+    {
+      "name": "MurmurHash3",
+      "libraries": ["nearby"],
+      "file": "notices/murmurhash3.txt",
+      "source": "https://github.com/aappleby/smhasher/blob/61a0530f28277f2e850bfc39600ce61d02b518de/src/MurmurHash3.cpp"
+    }
+  ]
+}
