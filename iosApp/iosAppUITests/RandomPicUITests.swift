@@ -207,6 +207,8 @@ final class RandomPicUITests: XCTestCase {
             } ?? "no element"
             let line = "\(screen): \(issue.compactDescription) (\(element)): \(issue.detailedDescription)"
             reported = true
+            // What else the audit knows of a node it could not match to an element.
+            if issue.element == nil { print("ACCESSIBILITY DETAIL \(screen): \(String(reflecting: issue))") }
             if issue.auditType == .contrast, let shown = issue.element, shown.exists, !shown.isHittable {
                 print("ACCESSIBILITY OFF SCREEN \(line)")
                 return true
