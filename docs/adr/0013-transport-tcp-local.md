@@ -95,17 +95,29 @@ version ; aucune donnée de jeu ne passe avant que les deux joueurs acceptent.
   de poignées de main qu'on voulait, sans action d'un joueur. Un intermédiaire qui connaît le code
   du joueur trompé pouvait donc couper chaque tentative au code différent, jusqu'à ce que l'hôte
   affiche le bon (environ 10 000 tentatives, quelques minutes). Il n'avait même pas besoin d'aller
-  au bout : il connaît le code dès qu'il a la clé de l'hôte. Désormais, une connexion entrante qui
-  se termine avant la réponse de l'hôte, une fois la clé de l'hôte envoyée, coûte une tentative d'un
-  budget de 5. Ce budget revient en
-  entier à chaque réponse de l'hôte, et d'une tentative par minute sinon ; une fois épuisé, les
-  nouvelles connexions sont fermées tout de suite.
-- **Plafond** : au plus 8 connexions entrantes non acceptées à la fois (poignée de main ou demande en
-  attente).
+  au bout : il connaît le code dès qu'il a la clé de l'hôte, et pouvait aussi « refuser » lui-même
+  la demande au lieu de partir.
+  Désormais, les connexions entrantes partagent un **budget de 8 tentatives** :
+  - une connexion prend une tentative en arrivant ;
+  - elle la rend si elle se termine avant que l'hôte envoie sa clé (autre protocole, connexion
+    muette), ou quand l'hôte répond à sa demande ;
+  - elle la garde si elle se termine sans réponse de l'hôte une fois sa clé partie, qu'elle soit
+    retirée, refusée par son auteur ou perdue ;
+  - les tentatives gardées reviennent une par minute, ou toutes à la fois quand l'hôte répond à une
+    demande ;
+  - sans tentative libre, une nouvelle connexion est fermée tout de suite.
+
+  Le budget plafonne aussi les connexions non acceptées à 8 à la fois.
 - **Délai** : une poignée de main dispose de 10 s, des deux côtés. Passé ce délai, la connexion est
-  fermée, ce qui débloque aussi une lecture de socket en cours.
+  fermée, ce qui débloque aussi une lecture de socket en cours. Avant elle, la connexion TCP a son
+  propre délai de 10 s sur chaque plateforme (sur Android, plus 10 s pour la résolution NSD).
 - Le joueur ferme sa connexion quand sa poignée de main échoue.
 - iOS vide au lancement du transport le dossier des photos en cours de réception, comme Android.
+
+**Le prix du budget** : un appareil du réseau qui l'épuise sans cesse empêche les joueurs de
+rejoindre (ils voient une connexion qui échoue), comme pourrait le faire quiconque brouille le
+Wi-Fi. Héberger une nouvelle partie repart d'un budget plein. Quand #51 branchera ce transport dans
+le jeu, l'hôte devra voir que des connexions sont refusées.
 
 **Reste ouvert** :
 - **Longueur du code** (4 ou 6 chiffres) : décision du porteur du projet. Avec le budget, un

@@ -7,6 +7,7 @@ import com.randompic.transport.nearby.NearbyStrategy
 import com.randompic.transport.nearby.TransferStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.launch
@@ -200,36 +201,89 @@ class TcpNearbyClientLimitsTest {
     }
 
     @Test
-    fun requestsThatVanishUnansweredSpendABudgetThatComesBackWithTheHostsAnswer() = runTest {
+    fun requestsThatVanishUnansweredSpendTheBudgetWhichComesBackOneAMinute() = runTest {
         val (client, platform, events) = host()
 
-        // Five requests withdrawn before the host answers, as a man in the middle drawing codes would.
-        repeat(TCP_UNANSWERED_BUDGET) {
+        // Requests withdrawn before the host answers, as a man in the middle drawing codes would.
+        repeat(TCP_ATTEMPT_BUDGET) {
             requestFrom(platform, "Zoé").close()
             runCurrent()
         }
-        assertEquals(TCP_UNANSWERED_BUDGET, events.requests.size)
-        assertEquals(TCP_UNANSWERED_BUDGET, events.disconnected.size)
+        assertEquals(TCP_ATTEMPT_BUDGET, events.requests.size)
+        assertEquals(TCP_ATTEMPT_BUDGET, events.disconnected.size)
 
         val (_, refused) = connectTo(platform)
         runCurrent()
         assertTrue(refused.closed, "the budget is spent: closed before any handshake")
 
-        // One attempt comes back a minute later.
+        // One attempt a minute comes back, not the whole burst.
         advanceTimeBy(TCP_BUDGET_REFILL_MS + 1)
         runCurrent()
-        requestFrom(platform, "Zoé")
+        val back = requestFrom(platform, "Zoé")
+        val (_, second) = connectTo(platform)
         runCurrent()
-        assertEquals(TCP_UNANSWERED_BUDGET + 1, events.requests.size)
+        assertEquals(TCP_ATTEMPT_BUDGET + 1, events.requests.size)
+        assertTrue(second.closed, "a single attempt came back")
 
-        // The host answers it: the whole budget is back.
+        // The host answers that request: every attempt is back.
         client.rejectConnection(events.requests.last()) {}
         runCurrent()
-        repeat(TCP_UNANSWERED_BUDGET) {
+        back.close()
+        repeat(TCP_ATTEMPT_BUDGET) {
             requestFrom(platform, "Zoé").close()
             runCurrent()
         }
-        assertEquals(2 * TCP_UNANSWERED_BUDGET + 1, events.requests.size)
+        assertEquals(2 * TCP_ATTEMPT_BUDGET + 1, events.requests.size)
+    }
+
+    @Test
+    fun hostingAgainStartsWithTheWholeBudget() = runTest {
+        val (client, platform, events) = host()
+        repeat(TCP_ATTEMPT_BUDGET) {
+            requestFrom(platform, "Zoé").close()
+            runCurrent()
+        }
+
+        client.stopAllEndpoints()
+        client.startAdvertising("Host", "game", NearbyStrategy.P2P_STAR) {}
+        runCurrent()
+        requestFrom(platform, "Zoé")
+
+        assertEquals(TCP_ATTEMPT_BUDGET + 1, events.requests.size)
+    }
+
+    @Test
+    fun aRequestItsSenderRejectsStillSpendsAnAttempt() = runTest {
+        val (_, platform, events) = host()
+        repeat(TCP_ATTEMPT_BUDGET) {
+            val (caller, _) = connectTo(platform)
+            val sender = backgroundScope.async { SecureLink.initiate(caller, crypto, "Zoé") }
+            runCurrent()
+            sender.await().send(byteArrayOf(2)) // The guest's "reject", instead of leaving.
+            runCurrent()
+        }
+        assertEquals(TCP_ATTEMPT_BUDGET, events.requests.size)
+
+        val (_, refused) = connectTo(platform)
+        runCurrent()
+        assertTrue(refused.closed)
+    }
+
+    @Test
+    fun connectionsInFlightHoldTheirAttemptBeforeTheyEnd() = runTest {
+        val (_, platform, _) = host()
+        // Handshakes that got the host's key and have not ended yet.
+        val drawing = List(TCP_ATTEMPT_BUDGET) {
+            connectTo(platform).first.also { caller ->
+                caller.write(frame(byteArrayOf(SecureLink.VERSION, 1) + crypto.sha256(crypto.newKeyPair().publicKey)))
+            }
+        }
+        runCurrent()
+
+        val (_, refused) = connectTo(platform)
+        runCurrent()
+        assertTrue(refused.closed, "no more than the budget at once, spent or not")
+        drawing.forEach { it.close() }
     }
 
     @Test
@@ -238,7 +292,7 @@ class TcpNearbyClientLimitsTest {
 
         // The initiator can work out the code as soon as it has the host's key; it then gives up
         // without revealing its own, and the host never shows a request.
-        repeat(TCP_UNANSWERED_BUDGET) {
+        repeat(TCP_ATTEMPT_BUDGET) {
             val (caller, _) = connectTo(platform)
             caller.write(frame(byteArrayOf(SecureLink.VERSION, 1) + crypto.sha256(crypto.newKeyPair().publicKey)))
             runCurrent()
@@ -256,7 +310,7 @@ class TcpNearbyClientLimitsTest {
     @Test
     fun connectionsThatAreNotOurProtocolSpendNothing() = runTest {
         val (_, platform, _) = host()
-        repeat(TCP_UNANSWERED_BUDGET + 2) {
+        repeat(TCP_ATTEMPT_BUDGET + 2) {
             val (caller, _) = connectTo(platform)
             caller.write(byteArrayOf(0, 0, 0, 3) + "GET".encodeToByteArray())
             runCurrent()
@@ -271,14 +325,14 @@ class TcpNearbyClientLimitsTest {
     @Test
     fun aRequestTheHostAcceptsSpendsNothingWhenItEnds() = runTest {
         val (client, platform, events) = host()
-        repeat(TCP_UNANSWERED_BUDGET + 2) {
+        repeat(TCP_ATTEMPT_BUDGET + 2) {
             val guest = requestFrom(platform, "Guest $it")
             client.acceptConnection(events.requests.last()) {}
             runCurrent()
             guest.close()
             runCurrent()
         }
-        assertEquals(TCP_UNANSWERED_BUDGET + 2, events.requests.size, "every request reached the host")
+        assertEquals(TCP_ATTEMPT_BUDGET + 2, events.requests.size, "every request reached the host")
     }
 
     private fun frame(payload: ByteArray): ByteArray =

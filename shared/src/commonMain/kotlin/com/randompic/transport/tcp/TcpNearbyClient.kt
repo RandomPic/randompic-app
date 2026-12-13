@@ -20,13 +20,13 @@ import kotlin.random.Random
 /** A handshake is three small frames: on a local network, well under a second. */
 internal const val TCP_HANDSHAKE_TIMEOUT_MS = 10_000L
 
-/** Incoming connections in their handshake or waiting for an answer, at once. */
-internal const val TCP_MAX_UNACCEPTED = 8
+/**
+ * Incoming connections that this phone has not answered yet: those in their handshake or waiting
+ * for the user, plus those that ended unanswered in the last minutes (see [TcpNearbyClient]).
+ */
+internal const val TCP_ATTEMPT_BUDGET = 8
 
-/** Incoming requests that may end unanswered before the user answers one. */
-internal const val TCP_UNANSWERED_BUDGET = 5
-
-/** How long a spent attempt takes to come back. */
+/** How often one attempt spent by an unanswered connection comes back. */
 internal const val TCP_BUDGET_REFILL_MS = 60_000L
 
 /**
@@ -46,13 +46,16 @@ internal const val TCP_BUDGET_REFILL_MS = 60_000L
  *
  * Limits against a device on the same network (security review, issue #172):
  * - a handshake has [TCP_HANDSHAKE_TIMEOUT_MS], on both sides; its connection is closed after that;
- * - at most [TCP_MAX_UNACCEPTED] incoming connections wait at once, in their handshake or for an answer;
- * - an incoming connection that ends before this phone answers it spends an attempt of a budget,
- *   once this phone has sent its key (the other side can then work out the code). The budget
- *   comes back whole when the user answers a request, and one attempt a minute otherwise. Once it
- *   is spent, new connections are closed at once. Without it, a man in the middle could run
- *   thousands of handshakes, dropping each one whose code differs from the guest's, until the
- *   host shows a request whose code matches: the 1-in-10 000 chance holds for one attempt only.
+ * - incoming connections share a budget of [TCP_ATTEMPT_BUDGET] attempts. A connection takes one
+ *   when it comes in, and gives it back when it ends before this phone sent its key (not our
+ *   protocol, or a stall) or when the user answers its request. One that ends unanswered once the
+ *   key is out keeps it: the other side could work out the code from then on. Spent attempts come
+ *   back one a minute, or all at once when the user answers a request. With no attempt left, new
+ *   connections are closed at once. Without this, a man in the middle could run thousands of
+ *   handshakes, dropping each one whose code differs from the guest's, until the host showed a
+ *   request whose code matched: the 1-in-10 000 chance holds for one attempt only.
+ * - The cost: a device that keeps spending the budget keeps guests out (they see a failed
+ *   connection), as anyone able to jam the Wi-Fi could. Hosting again starts a new budget.
  */
 class TcpNearbyClient(
     private val platform: LanPlatform,
@@ -67,7 +70,9 @@ class TcpNearbyClient(
         var received = 0L
     }
 
-    private inner class Peer(val id: String, val link: SecureLink, val incomingRequest: Boolean) {
+    private inner class Peer(val id: String, val link: SecureLink, incomingRequest: Boolean) {
+        /** An incoming request that holds an attempt of the budget until the user answers it. */
+        var holdsAnAttempt = incomingRequest
         var state = State.PENDING
         var acceptedHere = false
         var acceptedThere = false
@@ -92,14 +97,18 @@ class TcpNearbyClient(
     private var nextIncoming = 0
     private var serverJob: Job? = null
 
-    /** Incoming connections in their handshake: with the pending peers, at most [TCP_MAX_UNACCEPTED]. */
-    private var handshaking = 0
+    /** Attempts held by incoming connections in their handshake or waiting for the user. */
+    private var attemptsHeld = 0
 
-    /** Incoming requests that may still end before this phone answers them. */
-    private var unansweredBudget = TCP_UNANSWERED_BUDGET
+    /** Attempts spent by connections that ended unanswered, until they come back. */
+    private var attemptsSpent = 0
+    private var refill: Job? = null
 
     override fun startAdvertising(name: String, serviceId: String, strategy: NearbyStrategy, onFailure: (String) -> Unit) {
-        lock.withLock { ownName = name }
+        lock.withLock {
+            ownName = name
+            attemptsSpent = 0 // A new game starts with the whole budget.
+        }
         serverJob = scope.launch {
             try {
                 val port = platform.startServer { link -> admit(link) }
@@ -138,38 +147,42 @@ class TcpNearbyClient(
         }
     }
 
-    /** Answers a new incoming connection, or closes it at once when the limits say no. */
+    /** Answers a new incoming connection with an attempt of the budget, or closes it at once. */
     private fun admit(raw: ByteLink) {
         val admitted = lock.withLock {
-            val unaccepted = handshaking + peers.values.count { it.incomingRequest && it.state == State.PENDING }
-            (unaccepted < TCP_MAX_UNACCEPTED && unansweredBudget > 0).also { if (it) handshaking++ }
+            (attemptsHeld + attemptsSpent < TCP_ATTEMPT_BUDGET).also { if (it) attemptsHeld++ }
         }
         if (!admitted) return raw.close()
         scope.launch { answer(raw) }
     }
 
     private suspend fun answer(raw: ByteLink) {
-        var keySent = false
+        var keySending = false
         val link = try {
-            handshake(raw) { SecureLink.respond(it, crypto, lock.withLock { ownName }) { keySent = true } }
+            handshake(raw) { SecureLink.respond(it, crypto, lock.withLock { ownName }) { keySending = true } }
         } catch (e: CancellationException) {
-            lock.withLock { handshaking-- }
+            lock.withLock { attemptsHeld-- }
             throw e
         } catch (e: Exception) {
             // Not our protocol, a failed or a stalled handshake: nothing to tell the user. Once our
-            // key was out, the other side may have drawn a code and given up on it: that counts.
+            // key was on its way, the other side may have drawn a code and given up on it.
             lock.withLock {
-                handshaking--
-                if (keySent) spendAnAttempt()
+                attemptsHeld--
+                if (keySending) spendAnAttempt()
             }
             return
         }
-        // From the handshakes to the pending requests in one step, so that the cap never misses it.
-        val peer = lock.withLock {
-            handshaking--
-            Peer("tcp-${++nextIncoming}", link, incomingRequest = true).also { peers[it.id] = it }
-        }
+        // The request keeps its attempt until the user answers it, or it ends.
+        val peer = lock.withLock { Peer("tcp-${++nextIncoming}", link, incomingRequest = true).also { peers[it.id] = it } }
         run(peer)
+    }
+
+    /** The user answered [peer]'s request: its attempt comes back, and so do the spent ones. */
+    private fun answered(peer: Peer) {
+        if (!peer.holdsAnAttempt) return
+        peer.holdsAnAttempt = false
+        attemptsHeld--
+        attemptsSpent = 0
     }
 
     /**
@@ -221,18 +234,30 @@ class TcpNearbyClient(
         val wasOpen = lock.withLock {
             if (peers[peer.id] !== peer) return
             peers.remove(peer.id)
-            if (peer.incomingRequest && peer.state == State.PENDING && !peer.acceptedHere) spendAnAttempt()
+            if (peer.holdsAnAttempt) {
+                // Withdrawn, rejected by its sender or lost before the user answered.
+                peer.holdsAnAttempt = false
+                attemptsHeld--
+                spendAnAttempt()
+            }
             (peer.state != State.CLOSED).also { peer.state = State.CLOSED }
         }
         if (wasOpen) listener.onDisconnected(peer.id)
     }
 
-    /** An incoming connection ended before this phone answered it; the attempt comes back in a minute. */
+    /** An incoming connection ended unanswered once the key was out: one attempt a minute comes back. */
     private fun spendAnAttempt() {
-        unansweredBudget--
-        scope.launch {
-            delay(TCP_BUDGET_REFILL_MS)
-            lock.withLock { unansweredBudget = minOf(unansweredBudget + 1, TCP_UNANSWERED_BUDGET) }
+        attemptsSpent++
+        if (refill?.isActive == true) return
+        refill = scope.launch {
+            var more = true
+            while (more) {
+                delay(TCP_BUDGET_REFILL_MS)
+                more = lock.withLock {
+                    attemptsSpent = maxOf(attemptsSpent - 1, 0)
+                    attemptsSpent > 0
+                }
+            }
         }
     }
 
@@ -346,7 +371,7 @@ class TcpNearbyClient(
             val peer = peers[endpointId]?.takeIf { it.state == State.PENDING }
                 ?: return onFailure("no pending connection with $endpointId")
             peer.acceptedHere = true
-            unansweredBudget = TCP_UNANSWERED_BUDGET // The user answered: the requests are watched.
+            answered(peer)
             peer to peer.connectIfBothAccepted()
         }
         peer.outbox.trySend(Outbound.Message(byteArrayOf(ACCEPT)))
@@ -357,7 +382,7 @@ class TcpNearbyClient(
         val peer = lock.withLock {
             peers[endpointId]?.takeIf { it.state == State.PENDING }?.also {
                 it.state = State.CLOSED
-                unansweredBudget = TCP_UNANSWERED_BUDGET // The user answered: the requests are watched.
+                answered(it)
             }
         } ?: return onFailure("no pending connection with $endpointId")
         peer.outbox.trySend(Outbound.Message(byteArrayOf(REJECT)))
@@ -409,7 +434,13 @@ class TcpNearbyClient(
         stopDiscovery()
         serverJob?.cancel()
         val dropped = lock.withLock {
-            peers.values.toList().also { peers.clear() }.onEach { it.state = State.CLOSED }
+            peers.values.toList().also { peers.clear() }.onEach {
+                it.state = State.CLOSED
+                if (it.holdsAnAttempt) { // This phone left: nothing was withdrawn.
+                    it.holdsAnAttempt = false
+                    attemptsHeld--
+                }
+            }
         }
         dropped.forEach { peer ->
             // The writer sends what is queued, cancelling photos, then closes the link; a peer
