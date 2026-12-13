@@ -7,6 +7,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -37,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -46,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.randompic.android.R
+import com.randompic.android.ui.theme.LARGE_TEXT_SCALE
 import com.randompic.android.ui.theme.ScreenBackground
 import com.randompic.android.ui.theme.mainButtonColors
 import com.randompic.android.ui.theme.outlinedButtonBorder
@@ -78,7 +82,6 @@ fun LobbyScreen(
     /** Opens this player's photo filters; null hides the button (no gallery access in this build). */
     onFiltersClicked: (() -> Unit)? = null
 ) {
-    val colors = MaterialTheme.colorScheme
     var showModes by remember { mutableStateOf(false) }
     val minimum = (currentMode.importConstraint as? MinimumPhotosConstraint)?.minCount
 
@@ -91,51 +94,38 @@ fun LobbyScreen(
         )
     }
 
+    // At large font sizes the header and the buttons scroll with the players, as on iOS: fixed,
+    // they would leave the list a sliver of the screen.
+    val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+    val header = @Composable {
+        LobbyHeader(
+            isHost = isHost,
+            currentMode = currentMode,
+            minimum = minimum,
+            onBackClicked = onBackClicked,
+            onModesClicked = { showModes = true },
+            onMinimumPhotosChanged = onMinimumPhotosChanged
+        )
+    }
+    val actions = @Composable {
+        LobbyActions(
+            isHost = isHost,
+            canStart = canStart,
+            onImportClicked = onImportClicked,
+            onStartGameClicked = onStartGameClicked,
+            onFiltersClicked = onFiltersClicked
+        )
+    }
+
     ScreenBackground(modifier = modifier) {
         Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = onBackClicked) {
-                    Text(stringResource(R.string.leave), color = colors.onBackground)
-                }
-                if (isHost) {
-                    TextButton(onClick = { showModes = true }) {
-                        Text(stringResource(R.string.mode_button, modeLabel(currentMode)), color = colors.secondary)
-                    }
-                } else {
-                    Text(
-                        text = modeLabel(currentMode),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
-            }
-
-            Text(
-                text = stringResource(R.string.session_lobby),
-                style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-                color = colors.onBackground,
-                modifier = Modifier.padding(top = 24.dp, bottom = 8.dp)
-            )
-            Text(
-                text = stringResource(R.string.waiting_for_players),
-                style = MaterialTheme.typography.bodyLarge,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = if (minimum == null) 32.dp else 8.dp)
-            )
-            if (minimum != null) {
-                MinimumPhotosRow(
-                    minimum = minimum,
-                    isHost = isHost,
-                    onMinimumPhotosChanged = onMinimumPhotosChanged,
-                    modifier = Modifier.padding(bottom = 16.dp)
-                )
-            }
+            if (!largeText) header()
 
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (largeText) item { header() }
                 items(players, key = { it.id }) { player ->
                     // Keyed on the player, so a recycled row does not replay the entrance.
                     var isVisible by remember(player.id) { mutableStateOf(false) }
@@ -148,57 +138,132 @@ fun LobbyScreen(
                         PlayerRow(name = player.displayName, importedCount = count, isShort = minimum != null && count < minimum)
                     }
                 }
+                if (largeText) item { actions() }
             }
 
-            Spacer(Modifier.height(24.dp))
+            if (!largeText) {
+                Spacer(Modifier.height(24.dp))
+                actions()
+            }
+        }
+    }
+}
 
-            OutlinedButton(
-                onClick = onImportClicked,
+/** Leave, the mode, the title, and the host's minimum of photos. */
+@Composable
+private fun LobbyHeader(
+    isHost: Boolean,
+    currentMode: GameMode,
+    minimum: Int?,
+    onBackClicked: () -> Unit,
+    onModesClicked: () -> Unit,
+    onMinimumPhotosChanged: (Int) -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = onBackClicked) {
+                Text(stringResource(R.string.leave), color = colors.onBackground)
+            }
+            if (isHost) {
+                TextButton(onClick = onModesClicked) {
+                    Text(stringResource(R.string.mode_button, modeLabel(currentMode)), color = colors.secondary)
+                }
+            } else {
+                Text(
+                    text = modeLabel(currentMode),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
+        }
+
+        Text(
+            text = stringResource(R.string.session_lobby),
+            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+            color = colors.onBackground,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 24.dp, bottom = 8.dp)
+        )
+        Text(
+            text = stringResource(R.string.waiting_for_players),
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(bottom = if (minimum == null) 32.dp else 8.dp)
+        )
+        if (minimum != null) {
+            MinimumPhotosRow(
+                minimum = minimum,
+                isHost = isHost,
+                onMinimumPhotosChanged = onMinimumPhotosChanged,
+                modifier = Modifier.padding(bottom = 16.dp)
+            )
+        }
+    }
+}
+
+/** Import, the photo filters, and the host's start (or what the guests wait for). */
+@Composable
+private fun LobbyActions(
+    isHost: Boolean,
+    canStart: Boolean,
+    onImportClicked: () -> Unit,
+    onStartGameClicked: () -> Unit,
+    onFiltersClicked: (() -> Unit)?
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        OutlinedButton(
+            onClick = onImportClicked,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(28.dp)),
+            colors = outlinedButtonColors(),
+            border = outlinedButtonBorder()
+        ) {
+            Text(
+                text = stringResource(R.string.import_photos),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                textAlign = TextAlign.Center
+            )
+        }
+
+        if (onFiltersClicked != null) {
+            TextButton(onClick = onFiltersClicked, modifier = Modifier.testTag(TestTags.FILTERS_BUTTON)) {
+                Text(stringResource(R.string.filters_button), color = colors.secondary)
+            }
+        } else {
+            Spacer(Modifier.height(16.dp))
+        }
+
+        if (isHost) {
+            Button(
+                onClick = onStartGameClicked,
+                enabled = canStart,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(28.dp)),
-                colors = outlinedButtonColors(),
-                border = outlinedButtonBorder()
+                colors = mainButtonColors()
             ) {
                 Text(
-                    text = stringResource(R.string.import_photos),
+                    text = stringResource(R.string.start_game),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     textAlign = TextAlign.Center
                 )
             }
-
-            if (onFiltersClicked != null) {
-                TextButton(onClick = onFiltersClicked, modifier = Modifier.testTag(TestTags.FILTERS_BUTTON)) {
-                    Text(stringResource(R.string.filters_button), color = colors.secondary)
-                }
-            } else {
-                Spacer(Modifier.height(16.dp))
-            }
-
-            if (isHost) {
-                Button(
-                    onClick = onStartGameClicked,
-                    enabled = canStart,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(28.dp)),
-                    colors = mainButtonColors()
-                ) {
-                    Text(
-                        text = stringResource(R.string.start_game),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        textAlign = TextAlign.Center
-                    )
-                }
-            } else {
-                Text(
-                    text = stringResource(R.string.host_configuring),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant
-                )
-            }
+        } else {
+            Text(
+                text = stringResource(R.string.host_configuring),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
 
 /** How far each tap on − or + moves the host's minimum, within [MIN_PHOTOS_RANGE]. */
 private const val MINIMUM_STEP = 10
+
+private val STEP_BUTTON_PADDING = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
 
 @Composable
 private fun MinimumPhotosRow(
@@ -217,7 +282,9 @@ private fun MinimumPhotosRow(
         TextButton(
             onClick = { onMinimumPhotosChanged((minimum - MINIMUM_STEP).coerceAtLeast(MIN_PHOTOS_RANGE.first)) },
             enabled = minimum > MIN_PHOTOS_RANGE.first,
-            modifier = Modifier.testTag(TestTags.FEWER_PHOTOS)
+            // Narrow buttons that keep a 48 dp touch target, so the label holds on one line.
+            modifier = Modifier.widthIn(min = 48.dp).testTag(TestTags.FEWER_PHOTOS),
+            contentPadding = STEP_BUTTON_PADDING
         ) {
             Text("−", style = MaterialTheme.typography.headlineSmall)
         }
@@ -232,7 +299,8 @@ private fun MinimumPhotosRow(
         TextButton(
             onClick = { onMinimumPhotosChanged((minimum + MINIMUM_STEP).coerceAtMost(MIN_PHOTOS_RANGE.last)) },
             enabled = minimum < MIN_PHOTOS_RANGE.last,
-            modifier = Modifier.testTag(TestTags.MORE_PHOTOS)
+            modifier = Modifier.widthIn(min = 48.dp).testTag(TestTags.MORE_PHOTOS),
+            contentPadding = STEP_BUTTON_PADDING
         ) {
             Text("+", style = MaterialTheme.typography.headlineSmall)
         }
@@ -243,19 +311,25 @@ private fun MinimumPhotosRow(
 private fun PlayerRow(name: String, importedCount: Int, isShort: Boolean) {
     val colors = MaterialTheme.colorScheme
     Card(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(16.dp)),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
         colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)
     ) {
+        // At least 64 dp, taller when large text wraps; the content stays centred.
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = name, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
+            Text(
+                text = name,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.onSurface,
+                modifier = Modifier.weight(1f)
+            )
             Text(
                 text = pluralStringResource(R.plurals.photos_imported, importedCount, importedCount),
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (isShort) colors.error else colors.onSurfaceVariant
+                color = if (isShort) colors.error else colors.onSurfaceVariant,
+                modifier = Modifier.padding(start = 12.dp)
             )
         }
     }

@@ -52,10 +52,11 @@ struct StartView<Extra: View>: View {
                     Text("RandomPic").bigTitle(size: 52).lineLimit(1).minimumScaleFactor(0.5).padding(.bottom, 8)
                     Text("Discover who took that photo!").font(.headline).foregroundStyle(Palette.textSecondary)
                         .multilineTextAlignment(.center)
+                        .wrapping()
                         .padding(.bottom, 48)
                     if connecting {
                         ProgressView().tint(Palette.secondary)
-                        Text("Connecting to the host…").font(.headline).padding(.top, 16)
+                        Text("Connecting to the host…").font(.headline).multilineTextAlignment(.center).wrapping().padding(.top, 16)
                     } else if discovering {
                         searching
                     } else {
@@ -69,7 +70,7 @@ struct StartView<Extra: View>: View {
 
     private var searching: some View {
         VStack(spacing: 16) {
-            Text("Looking for nearby games…").font(.headline)
+            Text("Looking for nearby games…").font(.headline).multilineTextAlignment(.center).wrapping()
             if hosts.isEmpty {
                 ProgressView().tint(Palette.secondary)
             } else {
@@ -109,6 +110,7 @@ struct StartView<Extra: View>: View {
                     .accessibilityIdentifier("name_field")
                 if !hasName {
                     Text("Choose the name the other players will see").font(.footnote).foregroundStyle(Palette.textSecondary)
+                        .wrapping()
                 }
             }
             .padding(.bottom, 8)

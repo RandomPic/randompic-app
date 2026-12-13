@@ -33,12 +33,14 @@ struct RoundView: View {
                             Text("\(seconds) seconds left")
                                 .font(.headline)
                                 .foregroundStyle(seconds <= 5 ? Palette.error : Palette.textSecondary)
+                                .wrapping()
                         }
                         .padding(.bottom, 8)
                     }
                     if hasVoted {
                         Text("Vote submitted. Waiting for the others…").font(.headline).foregroundStyle(Palette.secondary)
                             .multilineTextAlignment(.center)
+                            .wrapping()
                             .padding(.vertical, 32)
                     } else {
                         vote
@@ -51,24 +53,21 @@ struct RoundView: View {
 
     private var vote: some View {
         VStack(spacing: 12) {
-            Text("Whose photo is this?").font(.title2.bold()).multilineTextAlignment(.center)
-            // Two names a row, one at the largest text sizes.
+            Text("Whose photo is this?").font(.title2.bold()).multilineTextAlignment(.center).wrapping()
+            // Two names a row, one at the largest text sizes. Not a lazy grid: a name scrolled out of
+            // sight would leave the screen, and with it the text size the audit follows.
             let columns = typeSize.isAccessibilitySize ? 1 : 2
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: columns), spacing: 12) {
-                ForEach(options) { option in
-                    Button { selected = option.id } label: {
-                        Text(option.name)
-                            .font(selected == option.id ? .headline.bold() : .headline)
-                            .multilineTextAlignment(.center)
-                            .padding(8)
-                            .frame(maxWidth: .infinity, minHeight: 64)
-                            .background(RoundedRectangle(cornerRadius: 16).fill(selected == option.id ? Palette.primary : Palette.surfaceVariant))
-                            .overlay(RoundedRectangle(cornerRadius: 16).stroke(selected == option.id ? Palette.secondary : .clear, lineWidth: 2))
+            VStack(spacing: 12) {
+                ForEach(Array(stride(from: 0, to: options.count, by: columns)), id: \.self) { start in
+                    HStack(spacing: 12) {
+                        ForEach(options[start..<min(start + columns, options.count)]) { option in
+                            optionButton(option)
+                        }
+                        // An odd last name keeps the width of the others.
+                        if options.count - start < columns {
+                            Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                        }
                     }
-                    .buttonStyle(.plain)
-                    // VoiceOver says which name is chosen, as the colours show it.
-                    .accessibilityAddTraits(selected == option.id ? .isSelected : [])
-                    .accessibilityIdentifier("vote_\(option.id)")
                 }
             }
             Button("SUBMIT VOTE") { selected.map(onVote) }
@@ -77,6 +76,23 @@ struct RoundView: View {
                 .padding(.top, 4)
                 .accessibilityIdentifier("submit_vote")
         }
+    }
+
+    private func optionButton(_ option: PlayerLine) -> some View {
+        Button { selected = option.id } label: {
+            Text(option.name)
+                .font(selected == option.id ? .headline.bold() : .headline)
+                .multilineTextAlignment(.center)
+                .wrapping()
+                .padding(8)
+                .frame(maxWidth: .infinity, minHeight: 64)
+                .background(RoundedRectangle(cornerRadius: 16).fill(selected == option.id ? Palette.primary : Palette.surfaceVariant))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(selected == option.id ? Palette.secondary : .clear, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        // VoiceOver says which name is chosen, as the colours show it.
+        .accessibilityAddTraits(selected == option.id ? .isSelected : [])
+        .accessibilityIdentifier("vote_\(option.id)")
     }
 }
 

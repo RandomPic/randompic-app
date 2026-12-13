@@ -86,14 +86,17 @@ struct LobbyView: View {
                 Spacer(minLength: 0)
                 if isHost {
                     modeMenu
+                        .wrapping()
                         .foregroundStyle(Palette.secondary)
                         .accessibilityIdentifier("mode_menu")
                 } else {
-                    Text(modeLabel(modeName)).foregroundStyle(Palette.textSecondary)
+                    Text(modeLabel(modeName)).foregroundStyle(Palette.textSecondary).wrapping()
                 }
             }
-            Text("Session Lobby").font(.largeTitle.bold()).multilineTextAlignment(.center).padding(.top, 24).padding(.bottom, 8)
+            Text("Session Lobby").font(.largeTitle.bold()).multilineTextAlignment(.center).wrapping()
+                .padding(.top, 24).padding(.bottom, 8)
             Text("Waiting for players to join…").foregroundStyle(Palette.textSecondary).multilineTextAlignment(.center)
+                .wrapping()
                 .padding(.bottom, minimum == nil ? 32 : 8)
             if let minimum {
                 minimumRow(minimum).padding(.bottom, 16)
@@ -115,6 +118,7 @@ struct LobbyView: View {
             } else {
                 Text("Host is configuring the game…").font(.subheadline).foregroundStyle(Palette.textSecondary)
                     .multilineTextAlignment(.center)
+                    .wrapping()
             }
         }
     }
@@ -134,7 +138,7 @@ struct LobbyView: View {
 
     @ViewBuilder
     private func minimumRow(_ minimum: Int) -> some View {
-        let label = Text("At least \(minimum) photos each").font(.headline).multilineTextAlignment(.center)
+        let label = Text("At least \(minimum) photos each").font(.headline).multilineTextAlignment(.center).wrapping()
         if isHost {
             HStack {
                 Button("−") { onMinimumChanged(max(minimum - Self.minimumStep, minimumRange.lowerBound)) }

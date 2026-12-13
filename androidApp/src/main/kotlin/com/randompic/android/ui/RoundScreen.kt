@@ -86,7 +86,8 @@ fun RoundScreen(
                     Text(
                         text = stringResource(R.string.whose_photo),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = colors.onBackground
+                        color = colors.onBackground,
+                        textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(12.dp))
                     // Two names a row; a short list, so no lazy grid that would claim a fixed share.
@@ -149,19 +150,24 @@ private fun PlayerOption(name: String, isSelected: Boolean, onClick: () -> Unit,
     val shape = RoundedCornerShape(16.dp)
     Card(
         modifier = modifier
-            .heightIn(min = 64.dp)
             .clip(shape)
             .border(width = if (isSelected) 2.dp else 0.dp, color = borderColor, shape = shape)
             .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        // At least 64 dp, taller when a large name wraps. Not fillMaxSize: in the screen's column, it
+        // would take the height of the photo.
+        Box(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(8.dp),
+            contentAlignment = Alignment.Center
+        ) {
             Text(
                 text = name,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                 ),
-                color = colors.onSurface
+                color = colors.onSurface,
+                textAlign = TextAlign.Center
             )
         }
     }

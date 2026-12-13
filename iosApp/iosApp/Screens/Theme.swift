@@ -35,7 +35,7 @@ struct ScreenBackground<Content: View>: View {
 }
 
 /// The big rounded buttons of the game: filled for the main action, outlined for the other. Both
-/// turn grey once disabled, still readable.
+/// turn into the same grey fill once disabled, still readable (4.7:1).
 struct GameButtonStyle: ButtonStyle {
     var filled = true
     @Environment(\.isEnabled) var isEnabled
@@ -45,19 +45,23 @@ struct GameButtonStyle: ButtonStyle {
         return filled ? Palette.text : Palette.secondary
     }
 
+    private var fill: Color {
+        if !isEnabled { return Palette.surfaceDisabled }
+        return filled ? Palette.primary : Color.clear
+    }
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline.bold())
             .multilineTextAlignment(.center)
+            .wrapping()
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 56)
             .foregroundStyle(textColor)
-            .background(
-                Capsule().fill(filled ? (isEnabled ? Palette.primary : Palette.surfaceDisabled) : Color.clear)
-            )
+            .background(Capsule().fill(fill))
             // The outline takes the colour of the text: two colours only, far apart.
-            .overlay(Capsule().stroke(filled ? Color.clear : textColor, lineWidth: 2))
+            .overlay(Capsule().stroke(filled || !isEnabled ? Color.clear : textColor, lineWidth: 2))
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
@@ -74,9 +78,11 @@ struct CardRow<Trailing: View>: View {
         let row = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
         row {
-            Text(title).font(highlighted ? .title3.bold() : .title3)
-            Spacer(minLength: 0)
-            trailing
+            Text(title).font(highlighted ? .title3.bold() : .title3).wrapping()
+            if !typeSize.isAccessibilitySize {
+                Spacer(minLength: 0)
+            }
+            trailing.wrapping()
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
@@ -140,8 +146,20 @@ struct AtLeastHeight: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for subview in subviews {
-            subview.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+            // Taller than the screen: the content at its own height, where every text has all its
+            // lines. A stack given an exact height shares it out, and can cut a text to one line.
+            let own = subview.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+            let height: CGFloat? = own >= bounds.height ? nil : bounds.height
+            subview.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: height))
         }
+    }
+}
+
+extension View {
+    /// Keeps a text whole: all the lines it needs at the player's text size. Without it, a stack
+    /// that shares out its height can give a text less than it needs and cut it short (issue #52).
+    func wrapping() -> some View {
+        fixedSize(horizontal: false, vertical: true)
     }
 }
 

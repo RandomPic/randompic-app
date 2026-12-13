@@ -80,6 +80,7 @@ fun StartScreen(
                 text = stringResource(R.string.app_tagline),
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.padding(bottom = 48.dp)
             )
 
@@ -90,7 +91,8 @@ fun StartScreen(
                     Text(
                         text = stringResource(R.string.connecting),
                         style = MaterialTheme.typography.titleMedium,
-                        color = colors.onBackground
+                        color = colors.onBackground,
+                        textAlign = TextAlign.Center
                     )
                 }
 
@@ -99,6 +101,7 @@ fun StartScreen(
                         text = stringResource(R.string.looking_for_games),
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.onBackground,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
                     if (endpoints.isEmpty()) {
@@ -184,13 +187,13 @@ private fun EndpointRow(name: String, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)
     ) {
+        // At least 64 dp, taller when large text wraps; the name stays centred.
         Box(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 8.dp),
             contentAlignment = Alignment.CenterStart
         ) {
             Text(text = name, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
