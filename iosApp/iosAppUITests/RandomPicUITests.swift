@@ -196,6 +196,37 @@ final class RandomPicUITests: XCTestCase {
         XCTAssertTrue(issues.isEmpty, "accessibility issues:\n" + issues.joined(separator: "\n"))
     }
 
+    // MARK: - Open source licenses (issue #142)
+
+    /// The licenses screen of the built app names what the app ships, shows their texts, and passes
+    /// the accessibility audit.
+    func testTheLicensesNameWhatTheAppShipsWithTheirTexts() throws {
+        guard #available(iOS 17.0, *) else {
+            return XCTFail("the audit needs an iOS 17 simulator or newer")
+        }
+        app.launch()
+        let licenses = app.buttons["licenses"]
+        XCTAssertTrue(licenses.waitForExistence(timeout: 60))
+        licenses.tap()
+        XCTAssertTrue(app.buttons["library_nearby"].waitForExistence(timeout: 10))
+        for id in ["library_org.jetbrains.kotlin:kotlin-stdlib", "library_boringssl-swiftpm", "notice_Protocol Buffers"] {
+            XCTAssertTrue(app.buttons[id].exists, "\(id) is not on the screen")
+        }
+        var issues: [String] = []
+        try audit("licenses", into: &issues)
+
+        app.buttons["library_boringssl-swiftpm"].tap()
+        let openSSL = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'OpenSSL Project'")).firstMatch
+        XCTAssertTrue(openSSL.waitForExistence(timeout: 10), "the text of BoringSSL's license")
+        try audit("license_text", into: &issues)
+
+        app.buttons["licenses_back"].tap()
+        XCTAssertTrue(app.buttons["library_nearby"].waitForExistence(timeout: 10))
+        app.buttons["licenses_back"].tap()
+        XCTAssertTrue(app.buttons["host_game"].waitForExistence(timeout: 10))
+        XCTAssertTrue(issues.isEmpty, "accessibility issues:\n" + issues.joined(separator: "\n"))
+    }
+
     // MARK: - Languages (issue #52)
 
     /// On a phone in French, the app speaks French: its own texts, and the lobby passes the audit

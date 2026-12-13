@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@, to read at %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, à lire sur %2$@"
+          }
+        }
+      }
+    },
     "%@: %lld ms, %lld kB/s" : {
       "shouldTranslate" : false
     },
@@ -258,6 +268,16 @@
         }
       }
     },
+    "Back" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retour"
+          }
+        }
+      }
+    },
     "Bring your photos" : {
       "localizations" : {
         "fr" : {
@@ -324,6 +344,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisis le prénom que verront les autres joueurs"
+          }
+        }
+      }
+    },
+    "Code inside these libraries" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code inclus dans ces bibliothèques"
           }
         }
       }
@@ -470,6 +500,16 @@
         }
       }
     },
+    "In %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans %@"
+          }
+        }
+      }
+    },
     "In the last 3 years" : {
       "localizations" : {
         "fr" : {
@@ -603,6 +643,16 @@
         }
       }
     },
+    "Libraries" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bibliothèques"
+          }
+        }
+      }
+    },
     "Loading photo…" : {
       "localizations" : {
         "fr" : {
@@ -722,6 +772,16 @@
         }
       }
     },
+    "Open source licenses" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Licences open source"
+          }
+        }
+      }
+    },
     "Peer: %@" : {
       "shouldTranslate" : false
     },
@@ -803,6 +863,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "RandomPic tire des photos de ta photothèque au hasard : personne, pas même toi, ne sait lesquelles vont sortir. Elles ne sont envoyées qu’aux téléphones de cette partie. Tu peux partager toutes tes photos, ou seulement certaines."
+          }
+        }
+      }
+    },
+    "RandomPic is made with these open source components. Tap one to read its license." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RandomPic est fait avec ces composants open source. Touche-en un pour lire sa licence."
+          }
+        }
+      }
+    },
+    "Read the license" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire la licence"
           }
         }
       }
