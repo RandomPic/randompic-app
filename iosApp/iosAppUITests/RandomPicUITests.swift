@@ -263,6 +263,7 @@ final class RandomPicUITests: XCTestCase {
         issues += found
         if XCUIScreen.main.screenshot().pngRepresentation != before {
             print("ACCESSIBILITY MOVED \(screen): the screen changed during the audit")
+            printScreen(named: "audit_\(screen)_before", png: before)
         }
         // What the audit saw, to read its findings without a Mac.
         if reported { printScreen(named: "audit_\(screen)") }
@@ -329,8 +330,8 @@ final class RandomPicUITests: XCTestCase {
         print("BEGIN-APP-ELEMENTS ui_\(test)\n\(app.debugDescription)\nEND-APP-ELEMENTS")
     }
 
-    private func printScreen(named label: String) {
-        let encoded = XCUIScreen.main.screenshot().pngRepresentation.base64EncodedString()
+    private func printScreen(named label: String, png: Data? = nil) {
+        let encoded = (png ?? XCUIScreen.main.screenshot().pngRepresentation).base64EncodedString()
         print("BEGIN-IOS-SCREENSHOT \(label)")
         var start = encoded.startIndex
         while start < encoded.endIndex {

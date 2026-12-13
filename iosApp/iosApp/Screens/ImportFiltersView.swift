@@ -33,8 +33,6 @@ struct ImportFiltersView: View {
                 Page {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Photo filters").font(.title2.bold()).wrapping().padding(.bottom, 8)
-                        // White, at the body size: in grey, or smaller, the accessibility audit failed it
-                        // run after run, though it reads 7:1 in grey (issue #52).
                         Text("Your photos are drawn at random among those these filters keep. Your albums stay on this phone.")
                             .wrapping()
                             .padding(.bottom, 16)
@@ -161,9 +159,8 @@ struct ImportFiltersView: View {
 /// A row of the filters: the system's switch for what is left out, a whole row that chooses for the
 /// rest, its symbol in front only showing the state.
 ///
-/// The system's switch, as Android's Material one, which VoiceOver announces as a switch: drawn by
-/// SwiftUI as a capsule inside the row's button, the accessibility audit failed the row's white text
-/// (18:1) run after run, and passed the system's switch in its place (issue #52).
+/// The system's switch, as Android's Material one: VoiceOver announces it as a switch, on or off,
+/// where it announced the capsule drawn by SwiftUI before as a selected button (issue #52).
 struct ChoiceRow: View {
     enum Control {
         case toggle(Bool)
