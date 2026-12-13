@@ -2,7 +2,8 @@
 # iOS checks of RandomPic, the same on the macOS CI (.github/workflows/ci-ios.yml) and on a Mac:
 #   - the tests of shared/ on the iOS simulator (Apple Silicon), protocol vectors included;
 #   - the Shared framework for iPhones, which the app links;
-#   - the build of iosApp/ and its XCTests on an iPhone simulator (issue #42).
+#   - the build of iosApp/ and its XCTests on an iPhone simulator (issue #42);
+#   - its UI tests (issue #86), on the same simulator with the test photos in its library.
 #
 # Needs macOS with Xcode and a JDK 21. Run from anywhere in the repository:
 #   scripts/test-ios.sh
@@ -58,7 +59,7 @@ done
 # TEST_RUNNER_ variables reach the tests without their prefix.
 status=0
 TEST_RUNNER_RANDOMPIC_LAN_PEER="127.0.0.1:$peer_port" TEST_RUNNER_RANDOMPIC_LAN_PEER_DIR="$peer_dir" \
-  xcodebuild test-without-building "${xcode[@]}" || status=$?
+  xcodebuild test-without-building "${xcode[@]}" -only-testing:iosAppTests || status=$?
 
 # The peer checks its side too, and ends once the iPhone has left.
 peer_status=0
@@ -74,5 +75,15 @@ fi
 wait "$peer_pid" || peer_status=$?
 echo "--- JVM peer log ---"
 cat "$peer_dir/peer.log"
+
+# The UI tests launch the app on the simulator, whose library holds the test photos (issue #77).
+# They ask for the photo access themselves, after resetting it.
+xcrun simctl boot "$simulator" 2>/dev/null || true
+xcrun simctl bootstatus "$simulator" -b > /dev/null
+scripts/seed-ios-simulator.sh testdata/photos "$simulator"
+ui_status=0
+xcodebuild test-without-building "${xcode[@]}" -only-testing:iosAppUITests || ui_status=$?
+
 if [ "$status" -ne 0 ]; then exit "$status"; fi
-exit "$peer_status"
+if [ "$peer_status" -ne 0 ]; then exit "$peer_status"; fi
+exit "$ui_status"

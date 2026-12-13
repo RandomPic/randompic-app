@@ -94,3 +94,24 @@ struct Scrolling<Content: View>: View {
         }
     }
 }
+
+/// The game's big bold titles, at sizes of their own (Android's, in sp) that still follow the
+/// player's text size (Dynamic Type): the accessibility audit of issue #86 asks for it.
+struct BigTitle: ViewModifier {
+    @ScaledMetric var size: CGFloat
+
+    init(size: CGFloat) {
+        _size = ScaledMetric(wrappedValue: size, relativeTo: .largeTitle)
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: .bold))
+    }
+}
+
+extension View {
+    /// A bold title of `size` points at the default text size, larger or smaller with the player's.
+    func bigTitle(size: CGFloat) -> some View {
+        modifier(BigTitle(size: size))
+    }
+}

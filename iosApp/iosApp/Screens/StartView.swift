@@ -47,7 +47,7 @@ struct StartView<Extra: View>: View {
         ScreenBackground {
             VStack(spacing: 0) {
                 Spacer()
-                Text("RandomPic").font(.system(size: 52, weight: .bold)).padding(.bottom, 8)
+                Text("RandomPic").bigTitle(size: 52).padding(.bottom, 8)
                 Text("Discover who took that photo!").font(.headline).foregroundStyle(Palette.textSecondary)
                     .padding(.bottom, 48)
                 if connecting {
@@ -109,7 +109,9 @@ struct StartView<Extra: View>: View {
             }
             .padding(.bottom, 8)
             Button("HOST GAME", action: onHost).buttonStyle(GameButtonStyle()).disabled(!hasName)
+                .accessibilityIdentifier("host_game")
             Button("JOIN GAME", action: onJoin).buttonStyle(GameButtonStyle(filled: false)).disabled(!hasName)
+                .accessibilityIdentifier("join_game")
             extra
         }
         .padding(.horizontal, 16)
