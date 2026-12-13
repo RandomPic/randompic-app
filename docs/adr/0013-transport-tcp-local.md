@@ -123,9 +123,10 @@ rejoindre (ils voient une connexion qui échoue), comme pourrait le faire quicon
 Wi-Fi. Héberger une nouvelle partie repart d'un budget plein. Quand #51 branchera ce transport dans
 le jeu, l'hôte devra voir que des connexions sont refusées.
 
+**Longueur du code** : 4 chiffres, avec le budget (choix du porteur du projet, 13 déc. 2026). Un
+attaquant patient garde environ 2 % de chances sur une soirée de 3 heures, contre environ 0,02 % à 6
+chiffres.
+
 **Reste ouvert** :
-- **Longueur du code** (4 ou 6 chiffres) : décision du porteur du projet. Avec le budget, un
-  attaquant patient garde environ 2 % de chances sur une soirée de 3 heures à 4 chiffres, et environ
-  0,02 % à 6 chiffres.
 - **Prénoms en clair** dans les deux premières trames, comme dans l'annonce mDNS de l'hôte. C'est à
   dire dans PRIVACY.md avec #51.
