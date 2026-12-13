@@ -57,6 +57,8 @@ struct RoundView: View {
                             .overlay(RoundedRectangle(cornerRadius: 16).stroke(selected == option.id ? Palette.secondary : .clear, lineWidth: 2))
                     }
                     .buttonStyle(.plain)
+                    // VoiceOver says which name is chosen, as the colours show it.
+                    .accessibilityAddTraits(selected == option.id ? .isSelected : [])
                     .accessibilityIdentifier("vote_\(option.id)")
                 }
             }

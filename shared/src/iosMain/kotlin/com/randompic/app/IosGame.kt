@@ -103,6 +103,15 @@ class IosSessionFactory(newTransport: () -> SessionTransport) : SessionFactory {
     override fun release() = Unit
 }
 
-/** Debug builds only (issue #19): games against simulated players, with the app's files and images. */
-fun iosSimulatedGames(files: MediaFiles, sampleImages: SampleImages): SimulatedGames =
-    FakeNetworkGames(files, sampleImages, clock = ::iosNowMs)
+/**
+ * Debug builds only (issue #19): games against simulated players, with the app's files and images.
+ * With [resultsWaitForTheHost], each result stays until the host taps "Next round" (the UI tests,
+ * issue #86); otherwise the next photo comes on its own, as in a real game.
+ */
+fun iosSimulatedGames(files: MediaFiles, sampleImages: SampleImages, resultsWaitForTheHost: Boolean): SimulatedGames =
+    FakeNetworkGames(
+        files,
+        sampleImages,
+        clock = ::iosNowMs,
+        revealHoldMs = if (resultsWaitForTheHost) null else DEFAULT_REVEAL_HOLD_MS
+    )
