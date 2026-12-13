@@ -63,6 +63,11 @@ voulu, enregistre les références et relis les PNG dans le diff. Tu peux ouvrir
 écran sans émulateur. En CI, une capture qui diffère imprime dans le journal son image de comparaison
 (référence | différence | nouvelle capture) en base64, entre `BEGIN-SCREENSHOT` et `END-SCREENSHOT`.
 
+Côté iOS, `ScreenshotTests` (iosAppTests) dessine les écrans SwiftUI avec `ImageRenderer` et les
+compare aux PNG de `iosApp/iosAppTests/Screenshots/`. Une capture absente ou différente échoue et
+s'imprime en base64 entre `BEGIN-IOS-SCREENSHOT <nom>` et `END-IOS-SCREENSHOT` dans le journal de la CI
+macOS : décode-la, relis-la, puis ajoute-la au dossier.
+
 **App iOS** : projet Xcode écrit à la main (ADR 0011). Un fichier Swift ajouté doit aussi l'être
 dans `iosApp/iosApp.xcodeproj/project.pbxproj` (fichier sensible). Sans Mac, seule la CI macOS le
 compile : lis son journal.
