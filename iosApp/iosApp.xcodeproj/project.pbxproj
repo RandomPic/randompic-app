@@ -60,6 +60,7 @@
 		96389A492EF9E82CBE5A8922 /* GameModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2A92837D143F3157062174 /* GameModelTests.swift */; };
 		13888331FA424AC359EA5719 /* ScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA4DE2EBA094094A0E187FFE /* ScreenshotTests.swift */; };
 		DE860427231BE0C351BB2174 /* Screenshots in Resources */ = {isa = PBXBuildFile; fileRef = 1E3A9833A1AC0EB7FE3CEEB9 /* Screenshots */; };
+		AE4539D3284F9A331897CDB6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7C358B74A4CA806BA3E2DE4C /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -103,6 +104,7 @@
 		BAFAE48E48605CA39A74B0D8 /* NetworkTestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkTestTests.swift; sourceTree = "<group>"; };
 		FF90B0E695CFD46B166A379F /* CryptoKitSessionCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CryptoKitSessionCrypto.swift; sourceTree = "<group>"; };
 		F2F49AB87211C09F7F79E4C6 /* LanNetwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanNetwork.swift; sourceTree = "<group>"; };
+		7C358B74A4CA806BA3E2DE4C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		BD70A8FACA0C2146AED33BE0 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		E368E67EA2E6C2C92D9D9F0C /* GameModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameModel.swift; sourceTree = "<group>"; };
 		EF37BC43D222D2B3DF467BA2 /* ErrorMessages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorMessages.swift; sourceTree = "<group>"; };
@@ -196,6 +198,7 @@
 				2B664D805DF0D588A98402DD /* Bytes.swift */,
 				2427FF751A408E41BDE05E75 /* Transport */,
 				C98D37F1CD8A71E88AC257B7 /* Debug */,
+				7C358B74A4CA806BA3E2DE4C /* Assets.xcassets */,
 				BD70A8FACA0C2146AED33BE0 /* Info.plist */,
 			);
 			path = iosApp;
@@ -367,6 +370,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AE4539D3284F9A331897CDB6 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -557,6 +561,7 @@
 		5E77E6D8966B1FB11E9B39F4 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
@@ -588,6 +593,7 @@
 		948450DCD7C05E3F4F9E2C81 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
