@@ -145,6 +145,12 @@ tasks.withType<Test>().configureEach {
     // A changed reference must run the tests again, never reuse a cached result.
     // A file tree, not inputs.dir: the folder does not exist before the first recording.
     inputs.files(fileTree("src/test/screenshots")).withPropertyName("screenshotReferences")
+    // Files outside this module that tests read: the iOS and Play Store icons (LauncherIconTest).
+    // Without them, a change there reuses old results.
+    inputs.files(
+        "../iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png",
+        "../store/play/icon-512.png",
+    ).withPropertyName("storeIcons")
     // Agent sessions cannot download the CI test reports: print each failure's full message,
     // which for a screenshot says how much of the image changed.
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
