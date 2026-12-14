@@ -268,6 +268,7 @@ final class RandomPicUITests: XCTestCase {
     /// for Apple Intelligence" at a moment of its own, and its banner once came during the audit of
     /// the filters, which then failed a white text at the edge of the banner. The audit starts once
     /// no banner is shown, and is made again, once, when one came while it ran and it found issues.
+    /// It is made again, once too, when XCTest says it could not complete it in time.
     @available(iOS 17.0, *)
     private func audit(_ screen: String, into issues: inout [String], again: Bool = false) throws {
         dismissTheSystemBanner()
@@ -277,25 +278,34 @@ final class RandomPicUITests: XCTestCase {
         let before = XCUIScreen.main.screenshot().pngRepresentation
         var found: [String] = []
         var reported = false
-        try app.performAccessibilityAudit { issue in
-            let element = issue.element.map {
-                "\($0.elementType.rawValue) \"\($0.label)\" \($0.identifier) at \($0.frame.integral)"
-            } ?? "no element"
-            let line = "\(screen): \(issue.compactDescription) (\(element)): \(issue.detailedDescription)"
-            reported = true
-            // What else the audit knows of a node it could not match to an element.
-            if issue.element == nil { print("ACCESSIBILITY DETAIL \(screen): \(String(reflecting: issue))") }
-            if issue.auditType == .contrast, let shown = issue.element, shown.exists {
-                let frame = shown.frame
-                let cut = viewport.map { frame.intersects($0) && !$0.contains(frame) } ?? false
-                if !shown.isHittable || cut {
-                    print("ACCESSIBILITY OFF SCREEN \(line)")
-                    return true
+        do {
+            try app.performAccessibilityAudit { issue in
+                let element = issue.element.map {
+                    "\($0.elementType.rawValue) \"\($0.label)\" \($0.identifier) at \($0.frame.integral)"
+                } ?? "no element"
+                let line = "\(screen): \(issue.compactDescription) (\(element)): \(issue.detailedDescription)"
+                reported = true
+                // What else the audit knows of a node it could not match to an element.
+                if issue.element == nil { print("ACCESSIBILITY DETAIL \(screen): \(String(reflecting: issue))") }
+                if issue.auditType == .contrast, let shown = issue.element, shown.exists {
+                    let frame = shown.frame
+                    let cut = viewport.map { frame.intersects($0) && !$0.contains(frame) } ?? false
+                    if !shown.isHittable || cut {
+                        print("ACCESSIBILITY OFF SCREEN \(line)")
+                        return true
+                    }
                 }
+                print("ACCESSIBILITY FAIL \(line)")
+                found.append(line)
+                return true // Kept here, and failed once all the screens are audited.
             }
-            print("ACCESSIBILITY FAIL \(line)")
-            found.append(line)
-            return true // Kept here, and failed once all the screens are audited.
+        } catch let error as NSError where error.domain == "com.apple.xcode.xctest.accessibilityAudit"
+            && error.code == -56 && !again {
+            // "Audit failed to complete in time": XCTest gave up before the end of the screen, twice in
+            // one run on a slow CI Mac (PR 181), once on the still start screen. The screen is audited
+            // again from the start, once: a second time-out fails the test, as any other error does.
+            print("ACCESSIBILITY TIMEOUT \(screen): \(error.localizedDescription); the screen is audited again")
+            return try audit(screen, into: &issues, again: true)
         }
         if !found.isEmpty {
             // What iOS draws over the app, to find what came over the screen.

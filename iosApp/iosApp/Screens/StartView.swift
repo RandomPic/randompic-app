@@ -123,11 +123,18 @@ struct StartView<Extra: View>: View {
             Button("JOIN GAME", action: onJoin).buttonStyle(GameButtonStyle(filled: false)).disabled(!hasName)
                 .accessibilityIdentifier("join_game")
             extra
-            Button("Open source licenses", action: onLicenses)
-                .font(.subheadline)
-                .foregroundStyle(Palette.textSecondary)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier("licenses")
+            // The frame goes on the label: on the button, it left the text's 19 points to tap, which
+            // the accessibility audit refused.
+            Button(action: onLicenses) {
+                Text("Open source licenses")
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .wrapping()
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("licenses")
         }
         .padding(.horizontal, 16)
     }

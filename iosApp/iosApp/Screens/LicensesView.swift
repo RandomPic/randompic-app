@@ -148,7 +148,8 @@ private struct BackButton: View {
     var body: some View {
         Button(action: action) {
             Label("Back", systemImage: "chevron.left").font(.headline).foregroundStyle(Palette.text)
-                .frame(minHeight: 44)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .accessibilityIdentifier("licenses_back")
     }
