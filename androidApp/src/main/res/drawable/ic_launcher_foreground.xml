@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Stacked photo frames with a question mark, "whose photo is this?", ported from the prototype
      (tag legacy-v0) for issue #54. The colours are the app's two purples (ui/theme/Color.kt).
-     scripts/render-app-icon.py draws the iOS and store icons from this file. -->
+     scripts/render-app-icon.mjs draws the iOS and store icons from this file. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
