@@ -145,9 +145,9 @@ tasks.withType<Test>().configureEach {
     // A changed reference must run the tests again, never reuse a cached result.
     // A file tree, not inputs.dir: the folder does not exist before the first recording.
     inputs.files(fileTree("src/test/screenshots")).withPropertyName("screenshotReferences")
-    // Files outside this module that tests read: the store listings (StoreListingTest, issue #54)
+    // Files outside this module that tests read: the store listings and their screenshots (issue #54)
     // and the iOS palette (PaletteContrastTest). Without them, a change there reuses old results.
-    inputs.files(fileTree("../store") { include("**/*.txt") }).withPropertyName("storeListings")
+    inputs.files(fileTree("../store") { include("**/*.txt", "**/*.png", "**/*.jpg") }).withPropertyName("storeListings")
     inputs.files("../iosApp/iosApp/Screens/Theme.swift").withPropertyName("iosPalette")
     // Agent sessions cannot download the CI test reports: print each failure's full message,
     // which for a screenshot says how much of the image changed.
