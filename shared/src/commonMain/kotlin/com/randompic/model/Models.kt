@@ -62,19 +62,38 @@ sealed interface ScoringStrategy
 @SerialName("scoring.none")
 data object NoScoring : ScoringStrategy
 
-/** +1 point per correct guess. */
+/**
+ * The points a round gives (spec §1). Every value is a rule of the mode, not a constant of the
+ * engine, so that the scale can be tuned after playtests (issue #107); [RoundScoring] applies it.
+ *
+ * The default is the scale of the beta's scored modes: +1 for a right guess, the owner's included,
+ * and +1 to the owner for each player who guessed someone else.
+ */
 @Serializable
-@SerialName("scoring.fixed")
-data object FixedPointScoring : ScoringStrategy
-
-/** Up to [maxPoints], losing a point per [decayIntervalMs] elapsed, floored at [minPoints]. */
-@Serializable
-@SerialName("scoring.timeWeighted")
-data class TimeWeightedScoring(
-    val maxPoints: Int = 5,
-    val minPoints: Int = 1,
-    val decayIntervalMs: Long = 2_000
+@SerialName("scoring.points")
+data class PointScoring(
+    /** For a player who names the owner of the photo. */
+    val correctGuess: Int = 1,
+    /** For the owner who recognizes their own photo: players do not always (spec §1). */
+    val ownPhotoRecognized: Int = 1,
+    /** For the owner, per player other than them who named someone else. */
+    val perPlayerFooled: Int = 1,
+    /** On top, for the quickest right guess of the round, the owner's included; shared on a tie. */
+    val firstCorrectBonus: Int = 0,
+    /** On top of every right guess, the owner's included, for answering quickly; none if null. */
+    val speedBonus: SpeedBonus? = null
 ) : ScoringStrategy
+
+/**
+ * Up to [maxPoints] more for a right guess, one fewer per [decayIntervalMs] since the round
+ * started, never below zero. A [decayIntervalMs] of zero or less gives [maxPoints] to every right
+ * guess.
+ */
+@Serializable
+data class SpeedBonus(
+    val maxPoints: Int,
+    val decayIntervalMs: Long
+)
 
 @Serializable
 sealed interface ImportConstraint

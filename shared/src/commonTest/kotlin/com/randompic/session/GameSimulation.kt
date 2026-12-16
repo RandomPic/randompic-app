@@ -3,10 +3,10 @@
 package com.randompic.session
 
 import com.randompic.game.voteOptions
-import com.randompic.model.FixedPointScoring
 import com.randompic.model.GameMode
 import com.randompic.model.MultiRoundTournament
 import com.randompic.model.NoScoring
+import com.randompic.model.PointScoring
 import com.randompic.model.Session
 import com.randompic.model.SessionState
 import com.randompic.model.SingleSession
@@ -291,7 +291,7 @@ class GameSimulation(
     private fun addExpectedPoints(ownerId: String, votes: Map<String, String>) {
         when (mode.scoringStrategy) {
             NoScoring -> Unit
-            FixedPointScoring -> {
+            PointScoring() -> {
                 // The owner's own wrong guess fools no one; their right guess scores like anyone's.
                 val fooled = votes.count { it.key != ownerId && it.value != ownerId }
                 votes.filterValues { it == ownerId }.keys.forEach { expectedScores[it] = (expectedScores[it] ?: 0) + 1 }
