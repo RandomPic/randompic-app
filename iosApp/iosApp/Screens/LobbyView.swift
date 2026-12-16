@@ -4,6 +4,18 @@ import SwiftUI
 /// The minimum the host can set (decision D1), from shared/.
 let minimumRange: ClosedRange<Int> = Int(IosGameKt.MIN_PHOTOS_LOWEST)...Int(IosGameKt.MIN_PHOTOS_HIGHEST)
 
+/// What the player reads for a game mode. Its `name` stays the identifier the phones exchange, so
+/// phones in different languages play the same game.
+func modeLabel(_ name: String) -> String {
+    switch name {
+    case "Casual": return String(localized: "Casual")
+    case "Competitive": return String(localized: "Competitive")
+    case "Speed": return String(localized: "Speed")
+    case "Champion": return String(localized: "Champion")
+    default: return name
+    }
+}
+
 /// A player as the lobby, the vote and the scores list them.
 struct PlayerLine: Identifiable, Equatable {
     let id: String
@@ -46,7 +58,7 @@ struct LobbyView: View {
                         header
                         ForEach(players) { player in
                             CardRow(title: player.name) {
-                                Text(player.count == 1 ? "1 photo" : "\(player.count) photos")
+                                Text("\(player.count) photos")
                                     .foregroundStyle(minimum.map { player.count < $0 } == true ? Palette.error : Palette.textSecondary)
                             }
                             .padding(.bottom, 12)
@@ -78,7 +90,7 @@ struct LobbyView: View {
                         .foregroundStyle(Palette.secondary)
                         .accessibilityIdentifier("mode_menu")
                 } else {
-                    Text(modeName).foregroundStyle(Palette.textSecondary).wrapping()
+                    Text(modeLabel(modeName)).foregroundStyle(Palette.textSecondary).wrapping()
                 }
             }
             Text("Session Lobby").font(.largeTitle.bold()).multilineTextAlignment(.center).wrapping()
@@ -114,11 +126,11 @@ struct LobbyView: View {
     @ViewBuilder
     private var modeMenu: some View {
         if drawnAsImage {
-            Text("Mode: \(modeName)")
+            Text("Mode: \(modeLabel(modeName))")
         } else {
-            Menu("Mode: \(modeName)") {
+            Menu("Mode: \(modeLabel(modeName))") {
                 ForEach(modeNames, id: \.self) { name in
-                    Button(name) { onModeSelected(name) }
+                    Button(modeLabel(name)) { onModeSelected(name) }
                 }
             }
         }

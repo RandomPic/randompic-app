@@ -17,6 +17,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -25,11 +26,15 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.randompic.android.R
 import com.randompic.android.game.GameViewModel
+import com.randompic.android.licenses.ShippedNotices
 import com.randompic.android.media.GalleryPermissions
 import com.randompic.game.voteOptions
+import com.randompic.licenses.OpenSourceNotices
 import com.randompic.model.NoScoring
 import com.randompic.model.SessionState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** Routes the [viewModel]'s state to the screen it calls for, and each tap back to it. */
 @Composable
@@ -53,6 +58,11 @@ fun GameApp(viewModel: GameViewModel) {
     val context = LocalContext.current
     val galleryDeclared = remember(context) { GalleryPermissions.declared(context) }
     var showFilters by remember { mutableStateOf(false) }
+    // The open source licenses (issue #142), over the first screen; read once, off the main thread.
+    var showLicenses by remember { mutableStateOf(false) }
+    val notices by produceState<OpenSourceNotices?>(null, showLicenses) {
+        if (showLicenses && value == null) value = withContext(Dispatchers.IO) { ShippedNotices.read(context) }
+    }
 
     LaunchedEffect(state.error) {
         state.error?.let {
@@ -105,7 +115,16 @@ fun GameApp(viewModel: GameViewModel) {
         val modifier = Modifier.padding(padding)
         val session = state.session
         when (session?.state) {
-            null -> StartScreen(
+            null -> if (showLicenses) {
+                notices?.let { read ->
+                    LicensesScreen(
+                        notices = read,
+                        licenseText = { ShippedNotices.licenseText(context, it) },
+                        onBack = { showLicenses = false },
+                        modifier = modifier
+                    )
+                }
+            } else StartScreen(
                 displayName = state.displayName,
                 discovering = state.discovering,
                 connecting = state.connecting,
@@ -119,7 +138,8 @@ fun GameApp(viewModel: GameViewModel) {
                 // Debug builds only; empty in release. Needs no radio, so no permission.
                 extraActions = {
                     SimulatedGameEntry(enabled = state.displayName.isNotEmpty(), onStart = viewModel::hostSimulatedGame)
-                }
+                },
+                onLicensesClicked = { showLicenses = true }
             )
 
             SessionState.LOBBY -> LobbyScreen(

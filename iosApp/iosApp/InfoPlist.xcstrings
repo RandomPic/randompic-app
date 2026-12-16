@@ -1,0 +1,42 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "shouldTranslate" : false
+    },
+    "NSBluetoothAlwaysUsageDescription" : {
+      "comment" : "Bluetooth: finding the phones in the room.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RandomPic utilise le Bluetooth pour trouver les téléphones des autres joueurs dans la pièce."
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "comment" : "Local network: playing and sending the photos.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RandomPic utilise le réseau local pour jouer avec les téléphones de la pièce et leur envoyer les photos de la partie."
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryUsageDescription" : {
+      "comment" : "Photo library: drawing photos at random.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RandomPic tire des photos de ta photothèque au hasard pour la partie. Elles ne sont envoyées qu’aux téléphones des joueurs présents dans la pièce."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
