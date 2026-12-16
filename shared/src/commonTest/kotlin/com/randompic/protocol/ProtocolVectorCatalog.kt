@@ -1,18 +1,18 @@
 package com.randompic.protocol
 
-import com.randompic.model.FixedPointScoring
 import com.randompic.model.GameMode
 import com.randompic.model.ImmediateReveal
 import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.MultiRoundTournament
 import com.randompic.model.NoConstraint
 import com.randompic.model.NoScoring
+import com.randompic.model.PointScoring
 import com.randompic.model.Player
 import com.randompic.model.Round
 import com.randompic.model.Session
 import com.randompic.model.SessionState
 import com.randompic.model.SingleSession
-import com.randompic.model.TimeWeightedScoring
+import com.randompic.model.SpeedBonus
 import com.randompic.model.TimedReveal
 import com.randompic.model.Vote
 
@@ -83,7 +83,7 @@ object ProtocolVectorCatalog {
                     hostId = "p1",
                     mode = GameMode(
                         name = "Champion",
-                        scoringStrategy = FixedPointScoring,
+                        scoringStrategy = PointScoring(),
                         importConstraint = MinimumPhotosConstraint(minCount = 10),
                         sessionStructure = MultiRoundTournament(totalRounds = 10),
                         revealPolicy = TimedReveal(durationMs = 30_000)
@@ -112,11 +112,17 @@ object ProtocolVectorCatalog {
         ),
         ProtocolVector(
             "mode_time_weighted",
-            "Host to everyone: a mode with time-weighted scoring and a timed reveal.",
+            "Host to everyone: points with a bonus for the quickest and for speed, and a timed reveal.",
             NetMessage.ModeChanged(
                 GameMode(
                     name = "Speed",
-                    scoringStrategy = TimeWeightedScoring(maxPoints = 5, minPoints = 1, decayIntervalMs = 2_000),
+                    scoringStrategy = PointScoring(
+                        correctGuess = 1,
+                        ownPhotoRecognized = 2,
+                        perPlayerFooled = 3,
+                        firstCorrectBonus = 1,
+                        speedBonus = SpeedBonus(maxPoints = 4, decayIntervalMs = 2_000)
+                    ),
                     importConstraint = NoConstraint,
                     sessionStructure = SingleSession,
                     revealPolicy = TimedReveal(durationMs = 15_000)
@@ -125,11 +131,11 @@ object ProtocolVectorCatalog {
         ),
         ProtocolVector(
             "mode_fixed_points",
-            "Host to everyone: fixed points, a minimum photo count, a tournament and an immediate reveal.",
+            "Host to everyone: the default points, a minimum photo count, a tournament and an immediate reveal.",
             NetMessage.ModeChanged(
                 GameMode(
                     name = "Competitive",
-                    scoringStrategy = FixedPointScoring,
+                    scoringStrategy = PointScoring(),
                     importConstraint = MinimumPhotosConstraint(minCount = 50),
                     sessionStructure = MultiRoundTournament(totalRounds = 20),
                     revealPolicy = ImmediateReveal

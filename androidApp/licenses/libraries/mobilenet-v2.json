@@ -1,0 +1,8 @@
+{
+  "uniqueId": "org.tensorflow:mobilenet_v2_1.0_224_quant",
+  "artifactVersion": "2018-05-08",
+  "name": "MobileNet V2 (1.0, 224, quantized) and its ImageNet labels",
+  "website": "https://www.tensorflow.org/lite/models",
+  "organization": { "name": "The TensorFlow Authors" },
+  "licenses": ["Apache-2.0"]
+}

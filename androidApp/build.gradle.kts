@@ -1,9 +1,37 @@
 import com.android.build.api.artifact.SingleArtifact
 import javax.xml.parsers.DocumentBuilderFactory
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedArtifactResult
+import java.util.TreeSet
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.aboutlibraries.android)
+}
+
+// The open source licenses screen (issue #142). The AboutLibraries plugin lists, at build time,
+// every library of the variant from its Maven POM, into res/raw/aboutlibraries.json; nothing goes
+// on the network (offline mode) and nothing of the plugin ships in the app. A library under a
+// license that is not allowed below fails the build. The model, which is no Maven library, is
+// declared in licenses/libraries.
+aboutLibraries {
+    offlineMode = true
+    collect {
+        configPath = file("licenses")
+        fetchRemoteLicense = false
+        fetchRemoteFunding = false
+    }
+    export {
+        excludeFields.addAll("developers", "funding", "scm", "description")
+    }
+    license {
+        strictMode = com.mikepenz.aboutlibraries.plugin.StrictMode.FAIL
+        allowedLicenses.addAll("Apache-2.0")
+        // The Play services libraries (Nearby), under Google's terms, which allow shipping them.
+        allowedLicensesMap = mapOf("ASDKL" to listOf("com.google.android.gms"))
+    }
 }
 
 android {
@@ -278,7 +306,82 @@ abstract class VerifyReleaseBuild : DefaultTask() {
     }
 }
 
+// The texts the licenses screen shows besides the list (issue #142), as assets under licenses/:
+// - the license texts of LICENSES/ at the root of the repository;
+// - notices.json, the notices that libraries carry inside their AAR for the code they embed: the
+//   Play services index them in third_party_licenses.json and .txt, LiteRT gives one
+//   THIRD_PARTY_NOTICE.txt for its native code. Each notice is kept once, with the libraries that
+//   carry it, and each text once.
+abstract class CollectLicenseAssets : DefaultTask() {
+    @get:Internal
+    abstract val artifacts: SetProperty<ResolvedArtifactResult>
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val artifactFiles: ConfigurableFileCollection
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val licenseTexts: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun collect() {
+        val out = outputDir.get().asFile.resolve("licenses")
+        out.deleteRecursively()
+        out.mkdirs()
+        licenseTexts.get().asFile.listFiles { file -> file.extension == "txt" }!!.forEach { it.copyTo(out.resolve(it.name)) }
+
+        // name -> (text -> libraries that carry it), in a stable order.
+        val notices = sortedMapOf<String, LinkedHashMap<String, TreeSet<String>>>()
+        fun add(name: String, text: String, library: String) {
+            notices.getOrPut(name) { LinkedHashMap() }.getOrPut(text.trim()) { TreeSet() }.add(library)
+        }
+        artifacts.get().sortedBy { it.id.componentIdentifier.displayName }.forEach { artifact ->
+            val id = artifact.id.componentIdentifier
+            val library = if (id is ModuleComponentIdentifier) "${id.group}:${id.module}" else return@forEach
+            ZipFile(artifact.file).use { zip ->
+                val index = zip.getEntry("third_party_licenses.json")
+                val texts = zip.getEntry("third_party_licenses.txt")
+                if (index != null && texts != null) {
+                    val bytes = zip.getInputStream(texts).readBytes()
+                    @Suppress("UNCHECKED_CAST")
+                    val ranges = groovy.json.JsonSlurper().parse(zip.getInputStream(index)) as Map<String, Map<String, Int>>
+                    ranges.forEach { (name, range) ->
+                        val start = range.getValue("start")
+                        add(name, String(bytes, start, range.getValue("length"), Charsets.UTF_8), library)
+                    }
+                }
+                // One notice for the libraries of a group: LiteRT gives the same in each of its two.
+                zip.getEntry("THIRD_PARTY_NOTICE.txt")?.let { add(id.group, zip.getInputStream(it).readBytes().toString(Charsets.UTF_8), library) }
+            }
+        }
+        // Each text once: most notices are the same Apache license.
+        val texts = notices.values.flatMap { it.keys }.distinct()
+        val list = notices.flatMap { (name, byText) ->
+            byText.map { (text, libraries) -> mapOf("name" to name, "libraries" to libraries.toList(), "text" to texts.indexOf(text)) }
+        }
+        out.resolve("notices.json").writeText(groovy.json.JsonOutput.toJson(mapOf("notices" to list, "texts" to texts)))
+    }
+}
+
 androidComponents {
+    onVariants { variant ->
+        val name = variant.name.replaceFirstChar(Char::uppercase)
+        val aars = variant.runtimeConfiguration.incoming.artifactView {
+            attributes { attribute(Attribute.of("artifactType", String::class.java), "aar") }
+            // Only the AARs: a JAR library has no AAR to give, and is left out of this view.
+            lenient(true)
+        }.artifacts
+        val collect = tasks.register<CollectLicenseAssets>("collect${name}LicenseAssets") {
+            artifacts.set(aars.resolvedArtifacts)
+            artifactFiles.from(aars.artifactFiles)
+            licenseTexts.set(rootProject.layout.projectDirectory.dir("LICENSES"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(collect, CollectLicenseAssets::outputDir)
+    }
     onVariants(selector().withBuildType("release")) { variant ->
         val verify = tasks.register<VerifyReleaseBuild>("verifyReleaseBuild") {
             group = "verification"

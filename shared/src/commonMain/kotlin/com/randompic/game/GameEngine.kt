@@ -3,7 +3,6 @@ package com.randompic.game
 import com.randompic.diagnostics.DiagnosticEvent
 import com.randompic.diagnostics.DiagnosticLog
 import com.randompic.diagnostics.SkipReason
-import com.randompic.model.FixedPointScoring
 import com.randompic.model.GameMode
 import com.randompic.model.ImmediateReveal
 import com.randompic.model.MIN_PHOTOS_RANGE
@@ -12,11 +11,11 @@ import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.MultiRoundTournament
 import com.randompic.model.NoConstraint
 import com.randompic.model.NoScoring
+import com.randompic.model.PointScoring
 import com.randompic.model.Player
 import com.randompic.model.Round
 import com.randompic.model.Session
 import com.randompic.model.SessionState
-import com.randompic.model.TimeWeightedScoring
 import com.randompic.model.TimedReveal
 import com.randompic.model.Vote
 import kotlin.random.Random
@@ -312,37 +311,19 @@ class GameEngine(
         val ownerId = state.mediaOwners[round.mediaItemId]
         val revealed = round.copy(revealedOwnerId = ownerId)
 
-        val strategy = state.mode.scoringStrategy
         // NoScoring must not touch the score map at all: writing zeroes made ScoreScreen
         // render a full "0 pts" leaderboard for a deliberately score-free mode.
-        if (ownerId == null || strategy is NoScoring) {
+        val rules = when (val strategy = state.mode.scoringStrategy) {
+            NoScoring -> null
+            is PointScoring -> strategy
+        }
+        if (ownerId == null || rules == null) {
             return state.copy(state = SessionState.REVEAL, currentRound = revealed)
         }
 
         val newScores = state.scores.toMutableMap()
-        var fooledCount = 0
-
-        // The owner's vote counts like anyone's: players do not always recognize their own
-        // photos (spec §1). Their wrong guess fools no one, so it earns them nothing.
-        round.votes.forEach { (playerId, vote) ->
-            if (vote.guessedOwnerId == ownerId) {
-                val points = when (strategy) {
-                    NoScoring -> 0 // unreachable, guarded above
-                    FixedPointScoring -> 1
-                    is TimeWeightedScoring -> {
-                        val elapsed = vote.elapsedMs.coerceAtLeast(0)
-                        val decay = (elapsed / strategy.decayIntervalMs).toInt()
-                        (strategy.maxPoints - decay).coerceAtLeast(strategy.minPoints)
-                    }
-                }
-                newScores[playerId] = (newScores[playerId] ?: 0) + points
-            } else if (playerId != ownerId) {
-                fooledCount++
-            }
-        }
-
-        if (fooledCount > 0) {
-            newScores[ownerId] = (newScores[ownerId] ?: 0) + fooledCount
+        RoundScoring.points(rules, ownerId, round.votes).forEach { (playerId, points) ->
+            newScores[playerId] = (newScores[playerId] ?: 0) + points
         }
 
         return state.copy(state = SessionState.REVEAL, currentRound = revealed, scores = newScores)

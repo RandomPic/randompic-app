@@ -3,11 +3,12 @@ package com.randompic.game
 import com.randompic.model.DEFAULT_MIN_PHOTOS
 import com.randompic.model.MIN_PHOTOS_RANGE
 import com.randompic.model.MinimumPhotosConstraint
-import com.randompic.model.TimeWeightedScoring
+import com.randompic.model.PointScoring
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class GameModePresetsTest {
@@ -25,7 +26,7 @@ class GameModePresetsTest {
         // Decision D7: Speed is not offered in the beta, but its time-weighted scoring stays.
         assertFalse(GameModePresets.Speed in GameModePresets.beta)
         assertTrue(GameModePresets.Speed in GameModePresets.all)
-        assertIs<TimeWeightedScoring>(GameModePresets.Speed.scoringStrategy)
+        assertNotNull(assertIs<PointScoring>(GameModePresets.Speed.scoringStrategy).speedBonus)
     }
 
     @Test

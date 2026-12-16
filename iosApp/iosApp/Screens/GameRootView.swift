@@ -19,6 +19,8 @@ struct GameRootView: View {
             screen(state)
                 .toolbar(.hidden, for: .navigationBar)
         }
+        // While a phone asks to join, its question is all VoiceOver reaches (issue #52).
+        .accessibilityHidden(state.pendingConnection != nil)
         .overlay {
             if let pending = state.pendingConnection {
                 ConnectionConfirmView(
@@ -49,7 +51,9 @@ struct GameRootView: View {
                 picked = []
             }
         }
-        .sheet(isPresented: $showingFilters) {
+        // A whole page, left with Done: over a sheet, which leaves the lobby showing behind it,
+        // the accessibility audit misreads the colours of the filters (issue #52).
+        .fullScreenCover(isPresented: $showingFilters) {
             ImportFiltersView(
                 filters: model.state.importFilters,
                 albums: model.state.galleryAlbums.map { AlbumLine(name: $0.name, count: Int($0.photoCount)) },
@@ -179,6 +183,7 @@ struct ErrorBanner: View {
         Text(text)
             .font(.subheadline)
             .foregroundStyle(Palette.text)
+            .wrapping()
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 12).fill(Palette.surfaceVariant))

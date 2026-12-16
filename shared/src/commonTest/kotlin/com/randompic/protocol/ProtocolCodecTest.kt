@@ -1,13 +1,13 @@
 package com.randompic.protocol
 
-import com.randompic.model.FixedPointScoring
 import com.randompic.model.GameMode
 import com.randompic.model.NoConstraint
 import com.randompic.model.Player
+import com.randompic.model.PointScoring
 import com.randompic.model.Session
 import com.randompic.model.SessionState
 import com.randompic.model.SingleSession
-import com.randompic.model.TimeWeightedScoring
+import com.randompic.model.SpeedBonus
 import com.randompic.model.TimedReveal
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,7 +21,7 @@ class ProtocolCodecTest {
 
     private val mode = GameMode(
         name = "Speed",
-        scoringStrategy = TimeWeightedScoring(),
+        scoringStrategy = PointScoring(speedBonus = SpeedBonus(maxPoints = 4, decayIntervalMs = 2_000)),
         importConstraint = NoConstraint,
         sessionStructure = SingleSession,
         revealPolicy = TimedReveal(15_000)
@@ -63,7 +63,7 @@ class ProtocolCodecTest {
         val session = Session(
             id = "s1",
             hostId = "p1",
-            mode = mode.copy(scoringStrategy = FixedPointScoring),
+            mode = mode.copy(scoringStrategy = PointScoring()),
             players = listOf(
                 Player("p1", "Alice", "local", isHost = true),
                 Player("p2", "Bob", "e2", isHost = false)
@@ -82,7 +82,7 @@ class ProtocolCodecTest {
     @Test
     fun sealedScoringStrategiesKeepTheirConcreteType() {
         val decoded = assertIs<NetMessage.ModeChanged>(roundTrip(NetMessage.ModeChanged(mode)))
-        assertIs<TimeWeightedScoring>(decoded.mode.scoringStrategy)
+        assertEquals(mode.scoringStrategy, assertIs<PointScoring>(decoded.mode.scoringStrategy))
         assertEquals(TimedReveal(15_000), decoded.mode.revealPolicy)
     }
 
