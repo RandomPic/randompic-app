@@ -99,4 +99,13 @@
     <!-- Scores -->
     <string name="final_scores">Scores finaux</string>
     <string name="return_to_lobby">RETOUR AU SALON</string>
+    <!-- Licences open source (issue #142) -->
+    <string name="licenses_title">Licences open source</string>
+    <string name="licenses_intro">RandomPic est fait avec ces composants open source. Touche-en un pour lire sa licence.</string>
+    <string name="licenses_libraries">Bibliothèques</string>
+    <string name="licenses_embedded">Code inclus dans ces bibliothèques</string>
+    <string name="licenses_embedded_in">Dans %1$s</string>
+    <string name="licenses_read">lire la licence</string>
+    <string name="licenses_link_only">%1$s, à lire sur %2$s</string>
+    <string name="back">Retour</string>
 </resources>

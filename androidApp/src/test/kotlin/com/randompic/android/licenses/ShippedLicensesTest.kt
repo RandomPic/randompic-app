@@ -3,8 +3,6 @@ package com.randompic.android.licenses
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.randompic.android.R
-import com.randompic.licenses.OpenSourceNotices
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -21,19 +19,15 @@ import kotlin.test.assertTrue
 class ShippedLicensesTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val notices = OpenSourceNotices.parse(
-        context.resources.openRawResource(R.raw.aboutlibraries).bufferedReader().use { it.readText() },
-        context.assets.open("licenses/notices.json").bufferedReader().use { it.readText() },
-    )
+    private val notices = ShippedNotices.read(context)
 
     @Test
     fun everyLibraryHasALicenseTheScreenCanShow() {
-        val texts = context.assets.list("licenses")!!.filter { it.endsWith(".txt") }.map { it.removeSuffix(".txt") }.toSet()
         assertTrue(notices.libraries.size > 50, "the libraries of the app: ${notices.libraries.size}")
         for (library in notices.libraries) {
             assertTrue(library.licenses.isNotEmpty(), "${library.id} has no license")
             for (license in library.licenses) {
-                val shown = license.id in texts || (license.id in LINKED && license.url != null)
+                val shown = ShippedNotices.licenseText(context, license.id) != null || (license.id in LINKED && license.url != null)
                 assertTrue(shown, "${library.id}: no text in LICENSES/ for ${license.id}")
             }
         }

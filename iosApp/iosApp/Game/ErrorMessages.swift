@@ -6,49 +6,49 @@ func errorText(_ error: GameError) -> String {
     if let host = error as? GameErrorHost {
         switch host.error {
         case is HostErrorNotEnoughPlayers:
-            return "Need at least 2 players to start a game."
+            return String(localized: "Need at least 2 players to start a game.")
         case let shortage as HostErrorNotEnoughPhotos:
             let names = shortage.playerNames
             return names.isEmpty
-                ? "Not enough photos imported to start this mode."
-                : "Not enough photos to start: \(names.joined(separator: ", ")) must import more."
+                ? String(localized: "Not enough photos imported to start this mode.")
+                : String(localized: "Not enough photos to start: \(names.joined(separator: ", ")) must import more.")
         case let failure as HostErrorTransport:
             return transportText(failure.operation)
         default:
-            return "Something went wrong."
+            return String(localized: "Something went wrong.")
         }
     }
     if let guest = error as? GameErrorGuest {
         switch guest.error {
-        case is ClientErrorConnectionDeclined: return "Connection was declined."
-        case is ClientErrorHostLost: return "Lost connection to the host."
-        case is ClientErrorHostEndedSession: return "The host ended the session."
-        case is ClientErrorPlayerIdRejected: return "The host refused this phone. Try joining again."
+        case is ClientErrorConnectionDeclined: return String(localized: "Connection was declined.")
+        case is ClientErrorHostLost: return String(localized: "Lost connection to the host.")
+        case is ClientErrorHostEndedSession: return String(localized: "The host ended the session.")
+        case is ClientErrorPlayerIdRejected: return String(localized: "The host refused this phone. Try joining again.")
         case let failure as ClientErrorTransport: return transportText(failure.operation)
-        default: return "Something went wrong."
+        default: return String(localized: "Something went wrong.")
         }
     }
     switch error {
     case is GameErrorSessionLost:
-        return "The game stopped while the app was in the background. Host or join a game again."
+        return String(localized: "The game stopped while the app was in the background. Host or join a game again.")
     case is GameErrorGalleryShort:
-        return "Not enough photos found in your gallery. Share more, or pick the rest yourself."
+        return String(localized: "Not enough photos found in your gallery. Share more, or pick the rest yourself.")
     case is GameErrorSortingUnavailable:
-        return "Your photos could not be sorted on this phone: documents and screens may come up."
+        return String(localized: "Your photos could not be sorted on this phone: documents and screens may come up.")
     default:
-        return "Something went wrong."
+        return String(localized: "Something went wrong.")
     }
 }
 
 private func transportText(_ operation: TransportOperation) -> String {
     switch operation {
     case .startAdvertising, .startDiscovery:
-        return "Could not use the radio. Check that Bluetooth and Wi-Fi are on."
+        return String(localized: "Could not use the radio. Check that Bluetooth and Wi-Fi are on.")
     case .requestConnection, .acceptConnection, .rejectConnection, .connect:
-        return "The connection failed. Try again."
+        return String(localized: "The connection failed. Try again.")
     case .send, .broadcast:
-        return "A message could not be sent."
+        return String(localized: "A message could not be sent.")
     default:
-        return "A photo could not be transferred."
+        return String(localized: "A photo could not be transferred.")
     }
 }

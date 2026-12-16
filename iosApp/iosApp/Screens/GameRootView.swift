@@ -139,7 +139,7 @@ struct GameRootView: View {
                 let ownerId = session.currentRound?.revealedOwnerId
                 RevealView(
                     photoURI: state.currentRoundUri,
-                    ownerName: session.players.first { $0.id == ownerId }?.displayName ?? "Unknown",
+                    ownerName: session.players.first { $0.id == ownerId }?.displayName ?? String(localized: "Unknown"),
                     isHost: state.isHost,
                     onNext: { controller.nextRound() }
                 )
@@ -198,4 +198,4 @@ struct ErrorBanner: View {
 }
 
 /// Said before the system asks for the library, as on Android: why, and where the photos go.
-let libraryExplanation = "RandomPic draws photos from your library at random, so nobody, not even you, knows which ones will come up. They are only sent to the phones in this game. You can share all your photos, or only some."
+let libraryExplanation = String(localized: "RandomPic draws photos from your library at random, so nobody, not even you, knows which ones will come up. They are only sent to the phones in this game. You can share all your photos, or only some.")
