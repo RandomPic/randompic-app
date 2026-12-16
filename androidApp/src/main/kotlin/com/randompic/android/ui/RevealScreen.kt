@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -65,10 +66,14 @@ internal fun HostOnlyButton(isHost: Boolean, label: String, onClick: () -> Unit)
     if (isHost) {
         Button(
             onClick = onClick,
-            modifier = Modifier.fillMaxWidth(0.8f).height(64.dp).clip(RoundedCornerShape(32.dp)),
+            modifier = Modifier.fillMaxWidth(0.8f).heightIn(min = 64.dp).clip(RoundedCornerShape(32.dp)),
             colors = mainButtonColors()
         ) {
-            Text(text = label, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                textAlign = TextAlign.Center
+            )
         }
     } else {
         Text(
