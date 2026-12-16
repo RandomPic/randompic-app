@@ -1,13 +1,13 @@
 package com.randompic.game
 
 import com.randompic.model.DEFAULT_MIN_PHOTOS
-import com.randompic.model.FixedPointScoring
 import com.randompic.model.GameMode
 import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.MultiRoundTournament
 import com.randompic.model.NoScoring
+import com.randompic.model.PointScoring
 import com.randompic.model.SingleSession
-import com.randompic.model.TimeWeightedScoring
+import com.randompic.model.SpeedBonus
 import com.randompic.model.TimedReveal
 
 /**
@@ -29,16 +29,19 @@ object GameModePresets {
 
     val Competitive = GameMode(
         name = "Competitive",
-        scoringStrategy = FixedPointScoring,
+        scoringStrategy = PointScoring(),
         importConstraint = defaultMinimum,
         sessionStructure = SingleSession,
         revealPolicy = TimedReveal(durationMs = 30_000)
     )
 
-    /** Not offered in the beta (decision D7); kept so its scoring stays built and tested. */
+    /**
+     * Not offered in the beta (decision D7); kept so its scoring stays built and tested. A right
+     * guess is worth 5 points, one fewer every 2 s, and never less than 1.
+     */
     val Speed = GameMode(
         name = "Speed",
-        scoringStrategy = TimeWeightedScoring(),
+        scoringStrategy = PointScoring(speedBonus = SpeedBonus(maxPoints = 4, decayIntervalMs = 2_000)),
         importConstraint = defaultMinimum,
         sessionStructure = SingleSession,
         revealPolicy = TimedReveal(durationMs = 15_000)
@@ -46,7 +49,7 @@ object GameModePresets {
 
     val Champion = GameMode(
         name = "Champion",
-        scoringStrategy = FixedPointScoring,
+        scoringStrategy = PointScoring(),
         importConstraint = defaultMinimum,
         sessionStructure = MultiRoundTournament(totalRounds = 10),
         revealPolicy = TimedReveal(durationMs = 30_000)

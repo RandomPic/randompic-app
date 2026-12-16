@@ -65,6 +65,8 @@ struct SimulatedGameEntry: View {
     var body: some View {
         VStack(spacing: 8) {
             Text("Play against simulated players").font(.subheadline).foregroundStyle(Palette.textSecondary)
+                .multilineTextAlignment(.center)
+                .wrapping()
             HStack(spacing: 16) {
                 ForEach(2...5, id: \.self) { count in
                     Button("\(count)") { onStart(Int32(count)) }

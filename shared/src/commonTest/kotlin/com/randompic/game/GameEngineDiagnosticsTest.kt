@@ -4,11 +4,11 @@ import com.randompic.diagnostics.DiagnosticEvent
 import com.randompic.diagnostics.DiagnosticLog
 import com.randompic.diagnostics.RecordingDiagnosticLog
 import com.randompic.diagnostics.SkipReason
-import com.randompic.model.FixedPointScoring
 import com.randompic.model.GameMode
 import com.randompic.model.ImmediateReveal
 import com.randompic.model.NoConstraint
 import com.randompic.model.Player
+import com.randompic.model.PointScoring
 import com.randompic.model.Session
 import com.randompic.model.SessionState
 import com.randompic.model.SingleSession
@@ -23,7 +23,7 @@ class GameEngineDiagnosticsTest {
     private val p2 = Player("p2", "Player 2", "e2", isHost = false)
 
     private val competitive = GameMode(
-        "Competitive", FixedPointScoring, NoConstraint, SingleSession, ImmediateReveal
+        "Competitive", PointScoring(), NoConstraint, SingleSession, ImmediateReveal
     )
 
     /** A lobby with two players and a pool big enough that StartSession really starts. */

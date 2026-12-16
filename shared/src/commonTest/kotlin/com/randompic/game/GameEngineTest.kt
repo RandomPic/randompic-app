@@ -1,7 +1,6 @@
 package com.randompic.game
 
 import com.randompic.model.DEFAULT_MIN_PHOTOS
-import com.randompic.model.FixedPointScoring
 import com.randompic.model.MIN_PHOTOS_RANGE
 import com.randompic.model.GameMode
 import com.randompic.model.ImmediateReveal
@@ -9,11 +8,11 @@ import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.MultiRoundTournament
 import com.randompic.model.NoConstraint
 import com.randompic.model.NoScoring
+import com.randompic.model.PointScoring
 import com.randompic.model.Player
 import com.randompic.model.Session
 import com.randompic.model.SessionState
 import com.randompic.model.SingleSession
-import com.randompic.model.TimeWeightedScoring
 import com.randompic.model.TimedReveal
 import kotlin.random.Random
 import kotlin.test.Test
@@ -48,13 +47,13 @@ class GameEngineTest {
     )
 
     private val competitive = GameMode(
-        "Competitive", FixedPointScoring, NoConstraint, SingleSession, ImmediateReveal
+        "Competitive", PointScoring(), NoConstraint, SingleSession, ImmediateReveal
     )
     private val casual = GameMode(
         "Casual", NoScoring, NoConstraint, SingleSession, ImmediateReveal
     )
     private val speed = GameMode(
-        "Speed", TimeWeightedScoring(), NoConstraint, SingleSession, ImmediateReveal
+        "Speed", GameModePresets.Speed.scoringStrategy, NoConstraint, SingleSession, ImmediateReveal
     )
 
     // --- Lobby ---------------------------------------------------------------
@@ -133,7 +132,7 @@ class GameEngineTest {
     @Test
     fun minimumPhotosConstraintBlocksStartUntilEveryPlayerImportsEnough() {
         val champion = GameMode(
-            "Champion", FixedPointScoring, MinimumPhotosConstraint(2),
+            "Champion", PointScoring(), MinimumPhotosConstraint(2),
             SingleSession, ImmediateReveal
         )
         var s = session(mode = champion)
@@ -154,7 +153,7 @@ class GameEngineTest {
     @Test
     fun thePlayersUnderTheMinimumAreNamedInLobbyOrder() {
         val champion = GameMode(
-            "Champion", FixedPointScoring, MinimumPhotosConstraint(2),
+            "Champion", PointScoring(), MinimumPhotosConstraint(2),
             SingleSession, ImmediateReveal
         )
         var s = session(mode = champion, players = listOf(host, p2, p3))

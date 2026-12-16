@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -33,6 +34,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.randompic.android.R
 import com.randompic.android.ui.theme.ScreenBackground
@@ -84,7 +86,8 @@ fun RoundScreen(
                     Text(
                         text = stringResource(R.string.whose_photo),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = colors.onBackground
+                        color = colors.onBackground,
+                        textAlign = TextAlign.Center
                     )
                     Spacer(Modifier.height(12.dp))
                     // Two names a row; a short list, so no lazy grid that would claim a fixed share.
@@ -109,12 +112,13 @@ fun RoundScreen(
                     Button(
                         onClick = { selectedPlayerId?.let(onVoteSubmitted) },
                         enabled = selectedPlayerId != null,
-                        modifier = Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(28.dp)),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(28.dp)),
                         colors = mainButtonColors()
                     ) {
                         Text(
                             text = stringResource(R.string.submit_vote),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -146,19 +150,24 @@ private fun PlayerOption(name: String, isSelected: Boolean, onClick: () -> Unit,
     val shape = RoundedCornerShape(16.dp)
     Card(
         modifier = modifier
-            .height(64.dp)
             .clip(shape)
             .border(width = if (isSelected) 2.dp else 0.dp, color = borderColor, shape = shape)
             .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        // At least 64 dp, taller when a large name wraps. Not fillMaxSize: in the screen's column, it
+        // would take the height of the photo.
+        Box(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(8.dp),
+            contentAlignment = Alignment.Center
+        ) {
             Text(
                 text = name,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                 ),
-                color = colors.onSurface
+                color = colors.onSurface,
+                textAlign = TextAlign.Center
             )
         }
     }

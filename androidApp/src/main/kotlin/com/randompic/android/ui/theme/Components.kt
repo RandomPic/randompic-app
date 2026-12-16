@@ -60,3 +60,9 @@ fun outlinedButtonBorder(enabled: Boolean = true): BorderStroke {
     val colors = MaterialTheme.colorScheme
     return BorderStroke(2.dp, if (enabled) colors.primary else colors.onSurfaceVariant)
 }
+
+/**
+ * From this font scale on (Android goes up to 2), a screen lets its fixed parts scroll with its
+ * content, so that the list between them keeps room (issue #52).
+ */
+internal const val LARGE_TEXT_SCALE = 1.5f

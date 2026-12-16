@@ -60,11 +60,13 @@ le 11 décembre 2026 :
 
 La licence OpenSSL de BoringSSL demande de mentionner « This product includes software developed by
 the OpenSSL Project for use in the OpenSSL Toolkit » ; les licences BSD et MIT demandent de reproduire
-leur texte avec l'application. L'écran « Licences » de l'app devra donc les afficher aussi.
+leur texte avec l'application. Ces textes, relevés aux mêmes commits, sont dans
+[`iosApp/licenses/`](iosApp/licenses/README.md) ; le build les copie dans l'app pour son écran « Licences ».
 
 ## Outils de développement et de test
 
-Ils ne sont pas livrés dans l'application : Gradle et le plugin Android (Apache 2.0), JUnit 4
+Ils ne sont pas livrés dans l'application : Gradle et le plugin Android (Apache 2.0), le plugin Gradle
+AboutLibraries, qui écrit au build la liste des bibliothèques de l'écran « Licences » (Apache 2.0), JUnit 4
 (Eclipse Public License 1.0), Robolectric (MIT), Roborazzi (Apache 2.0), AndroidX Test (Apache 2.0).
 Les scripts Python utilisent Pillow (licence MIT-CMU), pillow-heif (BSD-3-Clause) et ai-edge-litert
 (Apache 2.0), installés à part et non copiés ici. Le relais des bug reports (`tools/report-worker/`)
