@@ -39,6 +39,6 @@ les compare à celles de `play/screenshots/`, comme les autres captures d'écran
 d'écran voulu, `./gradlew :androidApp:testDebugUnitTest -PrecordScreenshots` les redessine : relis
 les PNG avant de les ajouter.
 
-`photos/round.jpg` est pour l'instant un dessin du corpus de test (`testdata/photos/group-02.jpg`,
-CC0). Avant la publication, il est prévu de la remplacer par une vraie photo de soirée, avec
-l'accord des personnes visibles, puis de redessiner les captures.
+`photos/round.jpg` est un dessin du corpus de test (`testdata/photos/group-02.jpg`, CC0), gardé
+pour l'instant. Il pourra être remplacé plus tard par une photo libre de droits (CC0), sans personne
+reconnaissable, dont la source sera notée ici ; il faudra alors redessiner les captures.
