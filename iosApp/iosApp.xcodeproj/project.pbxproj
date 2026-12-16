@@ -60,6 +60,8 @@
 		96389A492EF9E82CBE5A8922 /* GameModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A2A92837D143F3157062174 /* GameModelTests.swift */; };
 		13888331FA424AC359EA5719 /* ScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA4DE2EBA094094A0E187FFE /* ScreenshotTests.swift */; };
 		DE860427231BE0C351BB2174 /* Screenshots in Resources */ = {isa = PBXBuildFile; fileRef = 1E3A9833A1AC0EB7FE3CEEB9 /* Screenshots */; };
+		17BF3D4D6443CA860CF92810 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 731B5B75B75AFDB0AFB2AD97 /* Localizable.xcstrings */; };
+		2D4E455C75B185A9C5198616 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 11E3A7DD812EBE05717517AB /* InfoPlist.xcstrings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -116,6 +118,8 @@
 		7A2A92837D143F3157062174 /* GameModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameModelTests.swift; sourceTree = "<group>"; };
 		CA4DE2EBA094094A0E187FFE /* ScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotTests.swift; sourceTree = "<group>"; };
 		1E3A9833A1AC0EB7FE3CEEB9 /* Screenshots */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Screenshots; sourceTree = "<group>"; };
+		731B5B75B75AFDB0AFB2AD97 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		11E3A7DD812EBE05717517AB /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -197,6 +201,8 @@
 				2427FF751A408E41BDE05E75 /* Transport */,
 				C98D37F1CD8A71E88AC257B7 /* Debug */,
 				BD70A8FACA0C2146AED33BE0 /* Info.plist */,
+				731B5B75B75AFDB0AFB2AD97 /* Localizable.xcstrings */,
+				11E3A7DD812EBE05717517AB /* InfoPlist.xcstrings */,
 			);
 			path = iosApp;
 			sourceTree = "<group>";
@@ -338,6 +344,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				fr,
 				Base,
 			);
 			mainGroup = FBBEAA6BB573D7F67A7E5ACD;
@@ -367,6 +374,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				17BF3D4D6443CA860CF92810 /* Localizable.xcstrings in Resources */,
+				2D4E455C75B185A9C5198616 /* InfoPlist.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -580,8 +589,10 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.randompic;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
 			};
 			name = Debug;
 		};
@@ -611,8 +622,10 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.randompic;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
 			};
 			name = Release;
 		};
