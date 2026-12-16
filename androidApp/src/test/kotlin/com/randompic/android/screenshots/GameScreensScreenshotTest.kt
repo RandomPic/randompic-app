@@ -254,6 +254,33 @@ class GameScreensScreenshotTest {
     @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR)
     fun scoresInFrench() = capture("scores_fr") { Scores() }
 
+    // At a font size of 200 % (issue #52), in French, whose texts are the longest: every screen
+    // stays readable.
+
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR, fontScale = LARGE_FONT_SCALE)
+    fun startWithLargeText() = capture("start_large_text_fr") { Start() }
+
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR, fontScale = LARGE_FONT_SCALE)
+    fun connectionDialogWithLargeText() = captureConnectionDialog("connection_dialog_large_text_fr")
+
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR, fontScale = LARGE_FONT_SCALE)
+    fun lobbyWithLargeText() = capture("lobby_host_large_text_fr") { LobbyAsHost() }
+
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR, fontScale = LARGE_FONT_SCALE)
+    fun roundWithLargeText() = capture("round_loading_large_text_fr") { RoundWhileThePhotoArrives() }
+
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR, fontScale = LARGE_FONT_SCALE)
+    fun revealWithLargeText() = capture("reveal_host_large_text_fr") { RevealForTheHost() }
+
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR, fontScale = LARGE_FONT_SCALE)
+    fun scoresWithLargeText() = capture("scores_large_text_fr") { Scores() }
+
     /** A fixed picture (four colored quarters), written where the app's cache would hold a received photo. */
     private fun samplePhoto(): File {
         val bitmap = Bitmap.createBitmap(160, 120, Bitmap.Config.ARGB_8888)

@@ -14,6 +14,9 @@ const val SCREENSHOT_QUALIFIERS = "en-rUS-w360dp-h720dp-notnight-mdpi"
 /** The same device with the phone in French (issue #52). */
 const val SCREENSHOT_QUALIFIERS_FR = "fr-rFR-w360dp-h720dp-notnight-mdpi"
 
+/** The largest font size the screens are checked at (issue #52): 200 %, Android's own maximum. */
+const val LARGE_FONT_SCALE = 2f
+
 /** The Android version the screenshots are drawn with: the app's targetSdk. */
 const val SCREENSHOT_SDK = 36
 

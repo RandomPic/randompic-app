@@ -1,11 +1,11 @@
 package com.randompic.android.transport
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.randompic.model.FixedPointScoring
 import com.randompic.model.GameMode
 import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.MultiRoundTournament
 import com.randompic.model.Player
+import com.randompic.model.PointScoring
 import com.randompic.model.Round
 import com.randompic.model.Session
 import com.randompic.model.SessionState
@@ -28,7 +28,7 @@ class ProtocolCodecOnDeviceTest {
 
     private val champion = GameMode(
         name = "Champion",
-        scoringStrategy = FixedPointScoring,
+        scoringStrategy = PointScoring(),
         importConstraint = MinimumPhotosConstraint(minCount = 10),
         sessionStructure = MultiRoundTournament(totalRounds = 10),
         revealPolicy = TimedReveal(30_000)

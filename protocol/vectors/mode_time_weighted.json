@@ -1,14 +1,19 @@
 {
-  "description": "Host to everyone: a mode with time-weighted scoring and a timed reveal.",
+  "description": "Host to everyone: points with a bonus for the quickest and for speed, and a timed reveal.",
   "expected": {
     "t": "mode",
     "mode": {
       "name": "Speed",
       "scoringStrategy": {
-        "t": "scoring.timeWeighted",
-        "maxPoints": 5,
-        "minPoints": 1,
-        "decayIntervalMs": 2000
+        "t": "scoring.points",
+        "correctGuess": 1,
+        "ownPhotoRecognized": 2,
+        "perPlayerFooled": 3,
+        "firstCorrectBonus": 1,
+        "speedBonus": {
+          "maxPoints": 4,
+          "decayIntervalMs": 2000
+        }
       },
       "importConstraint": {
         "t": "import.none"
@@ -23,6 +28,6 @@
       "voteChoices": 4
     }
   },
-  "wire": "{\"protocolVersion\":4,\"message\":{\"t\":\"mode\",\"mode\":{\"name\":\"Speed\",\"scoringStrategy\":{\"t\":\"scoring.timeWeighted\",\"maxPoints\":5,\"minPoints\":1,\"decayIntervalMs\":2000},\"importConstraint\":{\"t\":\"import.none\"},\"sessionStructure\":{\"t\":\"structure.single\"},\"revealPolicy\":{\"t\":\"reveal.timed\",\"durationMs\":15000},\"voteChoices\":4}}}",
-  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjQsIm1lc3NhZ2UiOnsidCI6Im1vZGUiLCJtb2RlIjp7Im5hbWUiOiJTcGVlZCIsInNjb3JpbmdTdHJhdGVneSI6eyJ0Ijoic2NvcmluZy50aW1lV2VpZ2h0ZWQiLCJtYXhQb2ludHMiOjUsIm1pblBvaW50cyI6MSwiZGVjYXlJbnRlcnZhbE1zIjoyMDAwfSwiaW1wb3J0Q29uc3RyYWludCI6eyJ0IjoiaW1wb3J0Lm5vbmUifSwic2Vzc2lvblN0cnVjdHVyZSI6eyJ0Ijoic3RydWN0dXJlLnNpbmdsZSJ9LCJyZXZlYWxQb2xpY3kiOnsidCI6InJldmVhbC50aW1lZCIsImR1cmF0aW9uTXMiOjE1MDAwfSwidm90ZUNob2ljZXMiOjR9fX0="
+  "wire": "{\"protocolVersion\":5,\"message\":{\"t\":\"mode\",\"mode\":{\"name\":\"Speed\",\"scoringStrategy\":{\"t\":\"scoring.points\",\"correctGuess\":1,\"ownPhotoRecognized\":2,\"perPlayerFooled\":3,\"firstCorrectBonus\":1,\"speedBonus\":{\"maxPoints\":4,\"decayIntervalMs\":2000}},\"importConstraint\":{\"t\":\"import.none\"},\"sessionStructure\":{\"t\":\"structure.single\"},\"revealPolicy\":{\"t\":\"reveal.timed\",\"durationMs\":15000},\"voteChoices\":4}}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjUsIm1lc3NhZ2UiOnsidCI6Im1vZGUiLCJtb2RlIjp7Im5hbWUiOiJTcGVlZCIsInNjb3JpbmdTdHJhdGVneSI6eyJ0Ijoic2NvcmluZy5wb2ludHMiLCJjb3JyZWN0R3Vlc3MiOjEsIm93blBob3RvUmVjb2duaXplZCI6MiwicGVyUGxheWVyRm9vbGVkIjozLCJmaXJzdENvcnJlY3RCb251cyI6MSwic3BlZWRCb251cyI6eyJtYXhQb2ludHMiOjQsImRlY2F5SW50ZXJ2YWxNcyI6MjAwMH19LCJpbXBvcnRDb25zdHJhaW50Ijp7InQiOiJpbXBvcnQubm9uZSJ9LCJzZXNzaW9uU3RydWN0dXJlIjp7InQiOiJzdHJ1Y3R1cmUuc2luZ2xlIn0sInJldmVhbFBvbGljeSI6eyJ0IjoicmV2ZWFsLnRpbWVkIiwiZHVyYXRpb25NcyI6MTUwMDB9LCJ2b3RlQ2hvaWNlcyI6NH19fQ=="
 }

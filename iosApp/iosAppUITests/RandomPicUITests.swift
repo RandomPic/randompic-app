@@ -178,31 +178,79 @@ final class RandomPicUITests: XCTestCase {
 
         app.buttons["photo_filters"].tap()
         XCTAssertTrue(app.buttons["filters_done"].waitForExistence(timeout: 10))
-        waitUntilStill(app.buttons["filters_done"]) // The sheet slides in.
+        // The sorting of the library rewrites its status line until it ends.
+        let sorting = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Sorting your photos'")).firstMatch
+        _ = waitUntilGone(sorting, timeout: 120)
         try audit("filters", into: &issues)
+        // The end of the page, scrolled into sight, audited in turn. Dragged and held before the
+        // finger lifts: a swipe sets the list gliding on, and the audit read it on the move.
+        let page = app.scrollViews.firstMatch
+        page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).press(
+            forDuration: 0.1,
+            thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)),
+            withVelocity: .slow,
+            thenHoldForDuration: 0.5
+        )
+        try audit("filters_end", into: &issues)
 
         XCTAssertTrue(issues.isEmpty, "accessibility issues:\n" + issues.joined(separator: "\n"))
     }
 
     /// Audits the screen on display and keeps its issues, so that one run lists those of every screen.
-    /// Every issue is printed in the log. Contrast and text clipped at large text sizes are left to
-    /// issue #52 (M4), as Antoine chose on 13 Dec. 2026: the palette is Android's too, so both apps
-    /// change together there. Every other kind of issue fails the test.
+    /// Every kind of issue fails the test, contrast and text clipped at large sizes included since
+    /// issue #52. Each one is printed in the log, with the screen the audit read.
+    ///
+    /// The audit reads the colours on a screenshot: it waits until the screen holds still (a page
+    /// sliding in, a dialog leaving), and the contrast of text out of sight, or cut by the edge of
+    /// its list, which has no colours or only some to read, is left to an audit after scrolling to it.
+    ///
+    /// A notification of the system over the app spoils the colours too: the simulator says "Ready
+    /// for Apple Intelligence" at a moment of its own, and its banner once came during the audit of
+    /// the filters, which then failed a white text at the edge of the banner. The audit starts once
+    /// no banner is shown, and is made again, once, when one came while it ran and it found issues.
     @available(iOS 17.0, *)
-    private func audit(_ screen: String, into issues: inout [String]) throws {
-        let inIssue52: XCUIAccessibilityAuditType = [.contrast, .textClipped]
+    private func audit(_ screen: String, into issues: inout [String], again: Bool = false) throws {
+        dismissTheSystemBanner()
+        waitUntilTheScreenIsStill()
+        let list = app.scrollViews.firstMatch
+        let viewport = list.exists ? list.frame : nil
+        let before = XCUIScreen.main.screenshot().pngRepresentation
         var found: [String] = []
         var reported = false
         try app.performAccessibilityAudit { issue in
-            let element = issue.element.map { "\($0.elementType.rawValue) \"\($0.label)\" \($0.identifier)" } ?? "no element"
+            let element = issue.element.map {
+                "\($0.elementType.rawValue) \"\($0.label)\" \($0.identifier) at \($0.frame.integral)"
+            } ?? "no element"
             let line = "\(screen): \(issue.compactDescription) (\(element)): \(issue.detailedDescription)"
-            let fails = !inIssue52.contains(issue.auditType)
-            print("ACCESSIBILITY \(fails ? "FAIL" : "issue #52") \(line)")
-            if fails { found.append(line) }
             reported = true
+            // What else the audit knows of a node it could not match to an element.
+            if issue.element == nil { print("ACCESSIBILITY DETAIL \(screen): \(String(reflecting: issue))") }
+            if issue.auditType == .contrast, let shown = issue.element, shown.exists {
+                let frame = shown.frame
+                let cut = viewport.map { frame.intersects($0) && !$0.contains(frame) } ?? false
+                if !shown.isHittable || cut {
+                    print("ACCESSIBILITY OFF SCREEN \(line)")
+                    return true
+                }
+            }
+            print("ACCESSIBILITY FAIL \(line)")
+            found.append(line)
             return true // Kept here, and failed once all the screens are audited.
         }
+        if !found.isEmpty {
+            // What iOS draws over the app, to find what came over the screen.
+            print("BEGIN-SYSTEM-ELEMENTS \(screen)\n\(springboard.debugDescription)\nEND-SYSTEM-ELEMENTS")
+            if !again, systemBanner.exists {
+                print("ACCESSIBILITY BANNER \(screen): a system banner came during the audit; its issues are dropped and the screen audited again")
+                printScreen(named: "audit_\(screen)_banner")
+                return try audit(screen, into: &issues, again: true)
+            }
+        }
         issues += found
+        if XCUIScreen.main.screenshot().pngRepresentation != before {
+            print("ACCESSIBILITY MOVED \(screen): the screen changed during the audit")
+            printScreen(named: "audit_\(screen)_before", png: before)
+        }
         // What the audit saw, to read its findings without a Mac.
         if reported { printScreen(named: "audit_\(screen)") }
     }
@@ -268,8 +316,8 @@ final class RandomPicUITests: XCTestCase {
         print("BEGIN-APP-ELEMENTS ui_\(test)\n\(app.debugDescription)\nEND-APP-ELEMENTS")
     }
 
-    private func printScreen(named label: String) {
-        let encoded = XCUIScreen.main.screenshot().pngRepresentation.base64EncodedString()
+    private func printScreen(named label: String, png: Data? = nil) {
+        let encoded = (png ?? XCUIScreen.main.screenshot().pngRepresentation).base64EncodedString()
         print("BEGIN-IOS-SCREENSHOT \(label)")
         var start = encoded.startIndex
         while start < encoded.endIndex {
@@ -280,16 +328,34 @@ final class RandomPicUITests: XCTestCase {
         print("END-IOS-SCREENSHOT")
     }
 
-    /// Returns once `element` holds still, so that the audit reads a screen that has stopped moving.
-    private func waitUntilStill(_ element: XCUIElement, timeout: TimeInterval = 5) {
-        var last = element.frame
+    /// Until three screenshots half a second apart are the same, or `timeout`: a list that a swipe
+    /// set scrolling can look still for half a second as it slows down.
+    private func waitUntilTheScreenIsStill(timeout: TimeInterval = 10) {
+        var last = XCUIScreen.main.screenshot().pngRepresentation
+        var same = 0
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
-            _ = XCTWaiter().wait(for: [XCTestExpectation(description: "a moment")], timeout: 0.3)
-            let now = element.frame
-            if now == last { return }
+            _ = XCTWaiter().wait(for: [XCTestExpectation(description: "a moment")], timeout: 0.5)
+            let now = XCUIScreen.main.screenshot().pngRepresentation
+            same = now == last ? same + 1 : 0
+            if same == 2 { return }
             last = now
         }
+        print("The screen was still moving after \(Int(timeout)) s.")
+    }
+
+    /// A notification that iOS shows over the app, as a banner at the top of the screen.
+    private var systemBanner: XCUIElement {
+        springboard.descendants(matching: .any).matching(identifier: "NotificationShortLookView").firstMatch
+    }
+
+    /// Swipes the system's banner away, if one is shown, or waits until it goes by itself.
+    private func dismissTheSystemBanner() {
+        let banner = systemBanner
+        guard banner.exists else { return }
+        print("SYSTEM BANNER \"\(banner.label)\": swiped away")
+        if banner.isHittable { banner.swipeUp() }
+        if !waitUntilGone(banner, timeout: 15) { print("The system banner was still there after 15 s.") }
     }
 
     private func waitUntilGone(_ element: XCUIElement, timeout: TimeInterval) -> Bool {

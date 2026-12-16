@@ -60,7 +60,8 @@ le 11 décembre 2026 :
 
 La licence OpenSSL de BoringSSL demande de mentionner « This product includes software developed by
 the OpenSSL Project for use in the OpenSSL Toolkit » ; les licences BSD et MIT demandent de reproduire
-leur texte avec l'application. L'écran « Licences » de l'app devra donc les afficher aussi.
+leur texte avec l'application. Ces textes, relevés aux mêmes commits, sont dans
+[`iosApp/licenses/`](iosApp/licenses/README.md) ; le build les copie dans l'app pour son écran « Licences ».
 
 ## Outils de développement et de test
 
