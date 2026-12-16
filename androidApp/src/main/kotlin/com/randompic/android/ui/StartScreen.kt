@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.randompic.android.R
 import com.randompic.android.ui.theme.ScreenBackground
@@ -78,6 +80,7 @@ fun StartScreen(
                 text = stringResource(R.string.app_tagline),
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.padding(bottom = 48.dp)
             )
 
@@ -88,7 +91,8 @@ fun StartScreen(
                     Text(
                         text = stringResource(R.string.connecting),
                         style = MaterialTheme.typography.titleMedium,
-                        color = colors.onBackground
+                        color = colors.onBackground,
+                        textAlign = TextAlign.Center
                     )
                 }
 
@@ -97,6 +101,7 @@ fun StartScreen(
                         text = stringResource(R.string.looking_for_games),
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.onBackground,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.padding(bottom = 16.dp)
                     )
                     if (endpoints.isEmpty()) {
@@ -146,25 +151,27 @@ fun StartScreen(
                     Button(
                         onClick = onHostClicked,
                         enabled = hasName,
-                        modifier = Modifier.fillMaxWidth(0.8f).height(64.dp).clip(RoundedCornerShape(32.dp)),
+                        modifier = Modifier.fillMaxWidth(0.8f).heightIn(min = 64.dp).clip(RoundedCornerShape(32.dp)),
                         colors = mainButtonColors()
                     ) {
                         Text(
                             text = stringResource(R.string.host_game),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            textAlign = TextAlign.Center
                         )
                     }
                     Spacer(Modifier.height(24.dp))
                     OutlinedButton(
                         onClick = onJoinClicked,
                         enabled = hasName,
-                        modifier = Modifier.fillMaxWidth(0.8f).height(64.dp).clip(RoundedCornerShape(32.dp)),
+                        modifier = Modifier.fillMaxWidth(0.8f).heightIn(min = 64.dp).clip(RoundedCornerShape(32.dp)),
                         colors = outlinedButtonColors(),
                         border = outlinedButtonBorder(enabled = hasName)
                     ) {
                         Text(
                             text = stringResource(R.string.join_game),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            textAlign = TextAlign.Center
                         )
                     }
                     extraActions()
@@ -180,13 +187,13 @@ private fun EndpointRow(name: String, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(64.dp)
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)
     ) {
+        // At least 64 dp, taller when large text wraps; the name stays centred.
         Box(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 8.dp),
             contentAlignment = Alignment.CenterStart
         ) {
             Text(text = name, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)

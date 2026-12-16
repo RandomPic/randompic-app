@@ -3,6 +3,7 @@
 #   - the tests of shared/ on the iOS simulator (Apple Silicon), protocol vectors included;
 #   - the Shared framework for iPhones, which the app links;
 #   - the build of iosApp/ and its XCTests on an iPhone simulator (issue #42);
+#   - the data of the licenses screen in the built app (issue #142);
 #   - its UI tests (issue #86), on the same simulator with the test photos in its library;
 #   - the app's icon (issue #54): its PNG, and its place in the built app.
 #
@@ -45,6 +46,9 @@ xcode=(
 )
 # Built first: the build takes minutes (the Nearby SDK is C++), longer than the peer waits.
 xcodebuild build-for-testing "${xcode[@]}"
+
+# The data of the licenses screen (issue #142), as the app's build phase copied it.
+python3 scripts/check-ios-licenses.py iosApp/build/Build/Products/Debug-iphonesimulator/iosApp.app/licenses
 
 # The asset catalog compiled into the app, with AppIcon as the app's icon (issue #54).
 icon_status=0

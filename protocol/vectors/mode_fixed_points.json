@@ -1,11 +1,16 @@
 {
-  "description": "Host to everyone: fixed points, a minimum photo count, a tournament and an immediate reveal.",
+  "description": "Host to everyone: the default points, a minimum photo count, a tournament and an immediate reveal.",
   "expected": {
     "t": "mode",
     "mode": {
       "name": "Competitive",
       "scoringStrategy": {
-        "t": "scoring.fixed"
+        "t": "scoring.points",
+        "correctGuess": 1,
+        "ownPhotoRecognized": 1,
+        "perPlayerFooled": 1,
+        "firstCorrectBonus": 0,
+        "speedBonus": null
       },
       "importConstraint": {
         "t": "import.minPhotos",
@@ -21,6 +26,6 @@
       "voteChoices": 4
     }
   },
-  "wire": "{\"protocolVersion\":4,\"message\":{\"t\":\"mode\",\"mode\":{\"name\":\"Competitive\",\"scoringStrategy\":{\"t\":\"scoring.fixed\"},\"importConstraint\":{\"t\":\"import.minPhotos\",\"minCount\":50},\"sessionStructure\":{\"t\":\"structure.tournament\",\"totalRounds\":20},\"revealPolicy\":{\"t\":\"reveal.immediate\"},\"voteChoices\":4}}}",
-  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjQsIm1lc3NhZ2UiOnsidCI6Im1vZGUiLCJtb2RlIjp7Im5hbWUiOiJDb21wZXRpdGl2ZSIsInNjb3JpbmdTdHJhdGVneSI6eyJ0Ijoic2NvcmluZy5maXhlZCJ9LCJpbXBvcnRDb25zdHJhaW50Ijp7InQiOiJpbXBvcnQubWluUGhvdG9zIiwibWluQ291bnQiOjUwfSwic2Vzc2lvblN0cnVjdHVyZSI6eyJ0Ijoic3RydWN0dXJlLnRvdXJuYW1lbnQiLCJ0b3RhbFJvdW5kcyI6MjB9LCJyZXZlYWxQb2xpY3kiOnsidCI6InJldmVhbC5pbW1lZGlhdGUifSwidm90ZUNob2ljZXMiOjR9fX0="
+  "wire": "{\"protocolVersion\":5,\"message\":{\"t\":\"mode\",\"mode\":{\"name\":\"Competitive\",\"scoringStrategy\":{\"t\":\"scoring.points\",\"correctGuess\":1,\"ownPhotoRecognized\":1,\"perPlayerFooled\":1,\"firstCorrectBonus\":0,\"speedBonus\":null},\"importConstraint\":{\"t\":\"import.minPhotos\",\"minCount\":50},\"sessionStructure\":{\"t\":\"structure.tournament\",\"totalRounds\":20},\"revealPolicy\":{\"t\":\"reveal.immediate\"},\"voteChoices\":4}}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjUsIm1lc3NhZ2UiOnsidCI6Im1vZGUiLCJtb2RlIjp7Im5hbWUiOiJDb21wZXRpdGl2ZSIsInNjb3JpbmdTdHJhdGVneSI6eyJ0Ijoic2NvcmluZy5wb2ludHMiLCJjb3JyZWN0R3Vlc3MiOjEsIm93blBob3RvUmVjb2duaXplZCI6MSwicGVyUGxheWVyRm9vbGVkIjoxLCJmaXJzdENvcnJlY3RCb251cyI6MCwic3BlZWRCb251cyI6bnVsbH0sImltcG9ydENvbnN0cmFpbnQiOnsidCI6ImltcG9ydC5taW5QaG90b3MiLCJtaW5Db3VudCI6NTB9LCJzZXNzaW9uU3RydWN0dXJlIjp7InQiOiJzdHJ1Y3R1cmUudG91cm5hbWVudCIsInRvdGFsUm91bmRzIjoyMH0sInJldmVhbFBvbGljeSI6eyJ0IjoicmV2ZWFsLmltbWVkaWF0ZSJ9LCJ2b3RlQ2hvaWNlcyI6NH19fQ=="
 }

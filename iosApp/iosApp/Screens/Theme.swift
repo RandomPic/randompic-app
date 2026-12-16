@@ -18,14 +18,18 @@ enum Palette {
     static let error = Color(red: 0xFF / 255, green: 0x6B / 255, blue: 0x6B / 255)
 }
 
-/// The page chrome of every screen: the app gradient, with the content inside the safe area.
+/// The page chrome of every screen: the app's background, with the content inside the safe area.
+///
+/// Plain, where Android draws a faint gradient: drawn on a screen, the gradient is dithered into
+/// near shades, and the accessibility audit then read the contrast of texts wrong, failing white
+/// texts at 16:1 whose frame held two shades of it more than the text's white. On a plain
+/// background, the same texts pass (issue #52).
 struct ScreenBackground<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Palette.surface, Palette.background], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
+            Palette.background.ignoresSafeArea()
             content.padding(24)
         }
         .foregroundStyle(Palette.text)
@@ -35,7 +39,7 @@ struct ScreenBackground<Content: View>: View {
 }
 
 /// The big rounded buttons of the game: filled for the main action, outlined for the other. Both
-/// turn grey once disabled, still readable.
+/// turn into the same grey fill once disabled, still readable (4.7:1).
 struct GameButtonStyle: ButtonStyle {
     var filled = true
     @Environment(\.isEnabled) var isEnabled
@@ -45,16 +49,23 @@ struct GameButtonStyle: ButtonStyle {
         return filled ? Palette.text : Palette.secondary
     }
 
+    private var fill: Color {
+        if !isEnabled { return Palette.surfaceDisabled }
+        return filled ? Palette.primary : Color.clear
+    }
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline.bold())
+            .multilineTextAlignment(.center)
+            .wrapping()
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 56)
             .foregroundStyle(textColor)
-            .background(
-                Capsule().fill(filled ? (isEnabled ? Palette.primary : Palette.surfaceDisabled) : Color.clear)
-            )
+            .background(Capsule().fill(fill))
             // The outline takes the colour of the text: two colours only, far apart.
-            .overlay(Capsule().stroke(filled ? Color.clear : textColor, lineWidth: 2))
+            .overlay(Capsule().stroke(filled || !isEnabled ? Color.clear : textColor, lineWidth: 2))
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
@@ -64,22 +75,29 @@ struct CardRow<Trailing: View>: View {
     let title: String
     var highlighted = false
     @ViewBuilder var trailing: Trailing
+    @Environment(\.dynamicTypeSize) var typeSize
 
     var body: some View {
-        HStack {
-            Text(title).font(highlighted ? .title3.bold() : .title3)
-            Spacer()
-            trailing
+        // Side by side, or one under the other at the largest text sizes.
+        let row = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
+        row {
+            Text(title).font(highlighted ? .title3.bold() : .title3).wrapping()
+            if !typeSize.isAccessibilitySize {
+                Spacer(minLength: 0)
+            }
+            trailing.wrapping()
         }
         .padding(.horizontal, 20)
-        .frame(minHeight: 64)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 16).fill(highlighted ? Palette.primary : Palette.surfaceVariant))
     }
 }
 
 /// True while a screen is drawn into an image (`ImageRenderer`, in the screenshot tests).
 /// `ImageRenderer` draws no view that UIKit backs: text fields, menus and scroll views come out as
-/// placeholders, so the screens show plain stand-ins for them instead.
+/// placeholders, so the screens show plain stand-ins for them instead (see `Page`).
 private struct DrawnAsImageKey: EnvironmentKey {
     static let defaultValue = false
 }
@@ -91,8 +109,11 @@ extension EnvironmentValues {
     }
 }
 
-/// A scroll view, or its content from the top when the screen is drawn into an image.
-struct Scrolling<Content: View>: View {
+/// A screen's content, on a page that scrolls once the player's text size makes it taller than the
+/// screen, so that no text is ever cut short (issue #52). At the usual sizes the content gets the
+/// page's whole height: its spacers and flexible views place it as on a fixed screen. Drawn into an
+/// image, where no scroll view can be drawn, the page shows its top.
+struct Page<Content: View>: View {
     @Environment(\.drawnAsImage) var drawnAsImage
     let content: Content
 
@@ -101,10 +122,59 @@ struct Scrolling<Content: View>: View {
     }
 
     var body: some View {
-        if drawnAsImage {
-            VStack(spacing: 0) { content }.frame(maxHeight: .infinity, alignment: .top)
+        GeometryReader { proxy in
+            let page = AtLeastHeight(proxy.size.height) { content.frame(maxWidth: .infinity) }
+            if drawnAsImage {
+                page.frame(width: proxy.size.width, height: proxy.size.height, alignment: .top).clipped()
+            } else {
+                ScrollView { page }.bouncingOnlyWhenTooTall()
+            }
+        }
+    }
+}
+
+/// Gives its content `minimum` of height, or the content's own height when that is more: a page
+/// that fills the screen, and grows past it rather than squeezing its text.
+struct AtLeastHeight: Layout {
+    let minimum: CGFloat
+
+    init(_ minimum: CGFloat) {
+        self.minimum = minimum
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let own = subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) }
+        let width = proposal.width ?? own.map(\.width).max() ?? 0
+        return CGSize(width: width, height: max(minimum, own.map(\.height).max() ?? 0))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            // Taller than the screen: the content at its own height, where every text has all its
+            // lines. A stack given an exact height shares it out, and can cut a text to one line.
+            let own = subview.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+            let height: CGFloat? = own >= bounds.height ? nil : bounds.height
+            subview.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: height))
+        }
+    }
+}
+
+extension View {
+    /// Keeps a text whole: all the lines it needs at the player's text size. Without it, a stack
+    /// that shares out its height can give a text less than it needs and cut it short (issue #52).
+    func wrapping() -> some View {
+        fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+extension View {
+    /// A scroll view that holds still while its content fits, where iOS allows it (16.4 and later).
+    @ViewBuilder
+    func bouncingOnlyWhenTooTall() -> some View {
+        if #available(iOS 16.4, *) {
+            scrollBounceBehavior(.basedOnSize)
         } else {
-            ScrollView { content }
+            self
         }
     }
 }

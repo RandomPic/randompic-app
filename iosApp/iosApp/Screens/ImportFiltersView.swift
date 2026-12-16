@@ -25,17 +25,17 @@ struct ImportFiltersView: View {
     var onAnalyzeAgain: (() -> Void)? = nil
     /// Forgets the sorting; nil hides the sorting settings.
     var onClearAnalysis: (() -> Void)? = nil
+    @Environment(\.dynamicTypeSize) var typeSize
 
     var body: some View {
         ScreenBackground {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Photo filters").font(.title2.bold())
-                Text("Your photos are drawn at random among those these filters keep. Your albums stay on this phone.")
-                    .font(.subheadline)
-                    .foregroundStyle(Palette.textSecondary)
-                    .padding(.bottom, 8)
-                Scrolling {
+                Page {
                     VStack(alignment: .leading, spacing: 2) {
+                        Text("Photo filters").font(.title2.bold()).wrapping().padding(.bottom, 8)
+                        Text("Your photos are drawn at random among those these filters keep. Your albums stay on this phone.")
+                            .wrapping()
+                            .padding(.bottom, 16)
                         ChoiceRow(label: "Leave out screenshots", control: .toggle(filters.excludeScreenshots)) {
                             onChange(change(excludeScreenshots: !filters.excludeScreenshots))
                         }
@@ -61,8 +61,11 @@ struct ImportFiltersView: View {
                         }
                         if !categories.isEmpty, let onAnalyzeAgain, let onClearAnalysis {
                             heading("Photo sorting")
-                            note(Self.analysisStatus(analysis), color: Palette.textSecondary)
-                            HStack(spacing: 24) {
+                            note(Self.analysisStatus(analysis), color: Palette.text)
+                            // Side by side, or one under the other at the largest text sizes.
+                            let row = typeSize.isAccessibilitySize
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 24))
+                            row {
                                 Button("Sort again", action: onAnalyzeAgain).accessibilityIdentifier("analysis_again")
                                 Button("Forget the sorting", action: onClearAnalysis).accessibilityIdentifier("analysis_clear")
                             }
@@ -71,10 +74,12 @@ struct ImportFiltersView: View {
                             .padding(.vertical, 4)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 HStack {
                     Spacer()
-                    Button("Done", action: onDone).buttonStyle(GameButtonStyle()).frame(width: 140)
+                    Button("Done", action: onDone).buttonStyle(GameButtonStyle())
+                        .frame(width: typeSize.isAccessibilitySize ? nil : 140)
                         .accessibilityIdentifier("filters_done")
                 }
             }
@@ -84,7 +89,7 @@ struct ImportFiltersView: View {
     @ViewBuilder
     private var albumList: some View {
         if !canChooseAlbums || albums.isEmpty {
-            note("Allow access to your library to choose albums.", color: Palette.textSecondary)
+            note("Allow access to your library to choose albums.", color: Palette.text)
         } else {
             if filters.albumChoice == .only && !albums.contains(where: { filters.chosenAlbums.contains($0.name) }) {
                 note("Choose at least one album.", color: Palette.error)
@@ -98,11 +103,11 @@ struct ImportFiltersView: View {
     }
 
     private func heading(_ text: String) -> some View {
-        Text(text).font(.headline).padding(.top, 16).padding(.bottom, 4)
+        Text(text).font(.headline).wrapping().padding(.top, 16).padding(.bottom, 4)
     }
 
     private func note(_ text: String, color: Color) -> some View {
-        Text(text).font(.subheadline).foregroundStyle(color).padding(.vertical, 4)
+        Text(text).foregroundStyle(color).wrapping().padding(.vertical, 4)
     }
 
     private func change(
@@ -151,59 +156,72 @@ struct ImportFiltersView: View {
     ]
 }
 
-/// A whole row that toggles: the control in front only shows the state. Drawn by SwiftUI alone,
-/// so that the screenshot tests see it (`drawnAsImage`).
+/// A row of the filters: the system's switch for what is left out, a whole row that chooses for the
+/// rest, its symbol in front only showing the state.
+///
+/// The system's switch, as Android's Material one: VoiceOver announces it as a switch, on or off,
+/// where it announced the capsule drawn by SwiftUI before as a selected button (issue #52).
 struct ChoiceRow: View {
     enum Control {
         case toggle(Bool)
         case radio(Bool)
         case check(Bool)
-
-        var isOn: Bool {
-            switch self {
-            case .toggle(let on), .radio(let on), .check(let on): return on
-            }
-        }
     }
 
     let label: String
     let control: Control
     let action: () -> Void
+    @Environment(\.drawnAsImage) var drawnAsImage
 
     var body: some View {
+        switch control {
+        case .toggle(let on):
+            switchRow(on)
+        case .radio(let on):
+            choiceButton(symbol: on ? "largecircle.fill.circle" : "circle", on: on)
+        case .check(let on):
+            choiceButton(symbol: on ? "checkmark.square.fill" : "square", on: on)
+        }
+    }
+
+    @ViewBuilder
+    private func switchRow(_ on: Bool) -> some View {
+        if drawnAsImage {
+            // `ImageRenderer` cannot draw the system's switch: a likeness of it.
+            HStack(spacing: 12) {
+                text
+                Spacer(minLength: 0)
+                Capsule()
+                    .fill(on ? Palette.secondary : Palette.surfaceDisabled)
+                    .frame(width: 51, height: 31)
+                    .overlay(alignment: on ? .trailing : .leading) { Circle().fill(.white).padding(2) }
+            }
+            .padding(.vertical, 8)
+        } else {
+            Toggle(isOn: Binding(get: { on }, set: { _ in action() })) { text }
+                .tint(Palette.secondary)
+                .padding(.vertical, 8)
+        }
+    }
+
+    private func choiceButton(symbol: String, on: Bool) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                indicator.frame(width: 44, alignment: .leading)
-                Text(label).font(.body).multilineTextAlignment(.leading)
+                Image(systemName: symbol)
+                    .font(.title3)
+                    .foregroundStyle(on ? Palette.secondary : Palette.textSecondary)
+                    .frame(width: 44, alignment: .leading)
+                text
                 Spacer(minLength: 0)
             }
             .padding(.vertical, 8)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(control.isOn ? .isSelected : [])
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    @ViewBuilder
-    private var indicator: some View {
-        switch control {
-        case .toggle(let on):
-            // As Material's switch on Android: filled with the accent when on, outlined when off.
-            Capsule()
-                .fill(on ? Palette.secondary : Color.clear)
-                .overlay(Capsule().strokeBorder(on ? Color.clear : Palette.textSecondary, lineWidth: 2))
-                .frame(width: 44, height: 26)
-                .overlay(alignment: on ? .trailing : .leading) {
-                    Circle().fill(on ? Palette.background : Palette.textSecondary).padding(on ? 3 : 6)
-                }
-        case .radio(let on):
-            Image(systemName: on ? "largecircle.fill.circle" : "circle")
-                .font(.title3)
-                .foregroundStyle(on ? Palette.secondary : Palette.textSecondary)
-        case .check(let on):
-            Image(systemName: on ? "checkmark.square.fill" : "square")
-                .font(.title3)
-                .foregroundStyle(on ? Palette.secondary : Palette.textSecondary)
-        }
+    private var text: some View {
+        Text(label).font(.body).multilineTextAlignment(.leading).wrapping()
     }
 }

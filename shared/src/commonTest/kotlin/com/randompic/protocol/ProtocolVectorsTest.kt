@@ -95,7 +95,7 @@ class ProtocolVectorsTest {
         // Scoring strategies, import constraints, session structures and reveal policies travel
         // inside messages; a new subtype must get a vector too.
         val sealedTypes = sealedSubclassNames(Envelope.serializer().descriptor)
-        assertTrue("scoring.timeWeighted" in sealedTypes, "descriptor walk failed: $sealedTypes")
+        assertTrue("scoring.points" in sealedTypes, "descriptor walk failed: $sealedTypes")
         val covered = vectors.values.flatMap { discriminators(it.getValue("expected")) }.toSet()
         val missing = sealedTypes - covered
         assertTrue(missing.isEmpty(), "no vector in $MESSAGES_DIR uses the types $missing")
