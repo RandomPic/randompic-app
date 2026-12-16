@@ -60,7 +60,9 @@ fun StartScreen(
     onEndpointSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
     /** Shown under the host and join buttons: the debug build's simulated game (issue #19). */
-    extraActions: @Composable () -> Unit = {}
+    extraActions: @Composable () -> Unit = {},
+    /** Opens the open source licenses (issue #142). */
+    onLicensesClicked: () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
 
@@ -175,6 +177,10 @@ fun StartScreen(
                         )
                     }
                     extraActions()
+                    Spacer(Modifier.height(16.dp))
+                    TextButton(onClick = onLicensesClicked, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.licenses_title), color = colors.onSurfaceVariant)
+                    }
                 }
             }
         }

@@ -6,7 +6,9 @@ import android.graphics.Color
 import android.graphics.Paint
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -14,6 +16,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.randompic.android.ui.ConnectionConfirmDialog
 import com.randompic.android.ui.ImportFiltersDialog
+import com.randompic.android.ui.LicensesScreen
 import com.randompic.android.ui.LobbyScreen
 import com.randompic.android.ui.RevealScreen
 import com.randompic.android.ui.RoundScreen
@@ -22,6 +25,10 @@ import com.randompic.android.ui.StartScreen
 import com.randompic.android.ui.TestTags
 import com.randompic.android.ui.theme.RandomPicTheme
 import com.randompic.game.GameModePresets
+import com.randompic.licenses.EmbeddedNotice
+import com.randompic.licenses.License
+import com.randompic.licenses.OpenSourceNotices
+import com.randompic.licenses.ShippedLibrary
 import com.randompic.media.AlbumChoice
 import com.randompic.media.AlbumSummary
 import com.randompic.media.ImportFilters
@@ -90,6 +97,28 @@ class GameScreensScreenshotTest {
     private fun Scores() = ScoreScreen(
         mapOf("alice" to 1, "bob" to 3, "chloe" to 2), listOf(alice, bob, chloe), isHost = true, showScores = true, onReturnToLobbyClicked = {}
     )
+
+    private val licenses = OpenSourceNotices(
+        libraries = listOf(
+            ShippedLibrary("androidx.activity:activity", "Activity", "1.13.0", null, null, listOf(License("Apache-2.0", "The Apache License, Version 2.0", null))),
+            ShippedLibrary("org.jetbrains.kotlin:kotlin-stdlib", "Kotlin Stdlib", "2.5.0", null, null, listOf(License("Apache-2.0", "The Apache License, Version 2.0", null))),
+            ShippedLibrary(
+                "com.google.android.gms:play-services-nearby", "play-services-nearby", "19.5.1", null, null,
+                listOf(License("ASDKL", "Android Software Development Kit License", "https://developer.android.com/studio/terms.html")),
+            ),
+        ),
+        embedded = listOf(EmbeddedNotice("Dagger", listOf("com.google.android.gms:play-services-nearby"), "Apache License")),
+    )
+
+    @Composable
+    private fun Licenses() = LicensesScreen(licenses, licenseText = { APACHE_START }, onBack = {})
+
+    private fun captureLicenseText(name: String) {
+        compose.setContent { RandomPicTheme { Licenses() } }
+        compose.onNodeWithText("Activity").performClick()
+        compose.waitForIdle()
+        reportingScreenshotFailure(name) { compose.onRoot().captureRoboImage(referencePath(name)) }
+    }
 
     private fun captureConnectionDialog(name: String) {
         compose.setContent { RandomPicTheme { ConnectionConfirmDialog(PendingConnection("e1", "Bob", "4821"), {}, {}) } }
@@ -192,6 +221,16 @@ class GameScreensScreenshotTest {
     // The same screens on a phone in French (issue #52): the longest texts, and the plurals.
 
     @Test
+    fun licenses() = capture("licenses") { Licenses() }
+
+    @Test
+    fun licenseText() = captureLicenseText("license_text")
+
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR)
+    fun licensesInFrench() = capture("licenses_fr") { Licenses() }
+
+    @Test
     @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR)
     fun startInFrench() = capture("start_fr") { Start() }
 
@@ -259,3 +298,15 @@ class GameScreensScreenshotTest {
         return file
     }
 }
+
+/** The start of the Apache license, as LICENSES/Apache-2.0.txt has it. */
+private const val APACHE_START = """                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document."""
