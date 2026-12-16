@@ -22,5 +22,3 @@ YOUR PHOTOS STAY WITH YOU
 • No analytics, no trackers. The only thing that can ever go over the internet is a bug report that you write, review and send yourself.
 
 Every phone needs to be on the same Wi-Fi: a home router or one phone's hotspot will do, no internet needed.
-
-Free, with no subscription and no in-app purchases.
