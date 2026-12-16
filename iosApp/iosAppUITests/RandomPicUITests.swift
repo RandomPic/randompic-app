@@ -196,6 +196,35 @@ final class RandomPicUITests: XCTestCase {
         XCTAssertTrue(issues.isEmpty, "accessibility issues:\n" + issues.joined(separator: "\n"))
     }
 
+    // MARK: - Languages (issue #52)
+
+    /// On a phone in French, the app speaks French: its own texts, and the lobby passes the audit
+    /// with them, the longest ones. The lobby is printed in the log, to be read.
+    func testTheAppSpeaksFrenchOnAFrenchPhone() throws {
+        guard #available(iOS 17.0, *) else {
+            return XCTFail("the audit needs an iOS 17 simulator or newer")
+        }
+        app.launchArguments += ["-AppleLanguages", "(fr)", "-AppleLocale", "fr_FR"]
+        app.launch()
+        XCTAssertTrue(app.buttons["host_game"].waitForExistence(timeout: 60))
+        XCTAssertEqual(app.buttons["host_game"].label, "CRÉER UNE PARTIE")
+        XCTAssertEqual(app.buttons["join_game"].label, "REJOINDRE UNE PARTIE")
+
+        enterName("Alex")
+        app.buttons["simulated_game_2"].tap()
+        XCTAssertTrue(app.buttons["accept_connection"].waitForExistence(timeout: 30))
+        XCTAssertEqual(app.buttons["accept_connection"].label, "Accepter")
+        acceptPlayers(2)
+
+        XCTAssertTrue(app.buttons["import_photos"].waitForExistence(timeout: 30))
+        XCTAssertEqual(app.buttons["import_photos"].label, "IMPORTER DES PHOTOS")
+        XCTAssertTrue(app.staticTexts["Salon de la partie"].exists, "the lobby's title in French")
+        printScreen(named: "french_lobby")
+        var issues: [String] = []
+        try audit("lobby_fr", into: &issues)
+        XCTAssertTrue(issues.isEmpty, "accessibility issues:\n" + issues.joined(separator: "\n"))
+    }
+
     /// Audits the screen on display and keeps its issues, so that one run lists those of every screen.
     /// Every kind of issue fails the test, contrast and text clipped at large sizes included since
     /// issue #52. Each one is printed in the log, with the screen the audit read.
