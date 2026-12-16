@@ -22,5 +22,3 @@ VOS PHOTOS RESTENT CHEZ VOUS
 • Aucune statistique, aucun traceur. La seule chose qui peut partir sur internet est un rapport de bug, que vous écrivez, relisez et envoyez vous-même.
 
 Tous les téléphones doivent être sur le même Wi-Fi : une box ou le partage de connexion d'un des téléphones suffit, sans besoin d'internet.
-
-Gratuit, sans abonnement et sans achat intégré.
