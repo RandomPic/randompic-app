@@ -21,8 +21,10 @@ data class OpenSourceNotices(
         /**
          * Reads the list of libraries written by the AboutLibraries plugin (`aboutlibraries.json`) and
          * the embedded notices (`notices.json`, written by the app's build). A library whose license is
-         * missing from the list keeps its identifier as the license name.
+         * missing from the list keeps its identifier as the license name. Throws on data it cannot
+         * read; Swift sees it as an error to catch, instead of a crash.
          */
+        @Throws(Exception::class)
         fun parse(libraries: String, notices: String): OpenSourceNotices {
             val list = json.decodeFromString<LibraryList>(libraries)
             val embedded = json.decodeFromString<NoticeList>(notices)
