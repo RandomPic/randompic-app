@@ -37,8 +37,8 @@ import org.robolectric.annotation.GraphicsMode
  * compared like every other screenshot. After a change of screen, `-PrecordScreenshots` draws
  * them again; read them before committing them.
  *
- * The photo of the round is `store/photos/round.jpg`: a drawing for now, to be replaced by a real
- * party photo before the release.
+ * The photo of the round is `store/photos/round.jpg`: a CC0 drawing, kept for now. A CC0 photo with
+ * no recognizable person may replace it later (store/README.md).
  */
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(AndroidJUnit4::class)
