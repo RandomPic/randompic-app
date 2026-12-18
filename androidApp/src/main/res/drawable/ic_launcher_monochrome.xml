@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The themed icon of Android 13 and later (issue #54). The launcher reads only the alpha of this
+     layer and paints it in the wallpaper's colours: the question mark is a hole in the frame here,
+     where the prototype reused the foreground and its white question mark vanished into the frame. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 90 % of the prototype's size: its frame reached 35.6 dp from the centre, past the
+         33 dp radius of the safe zone that every launcher mask keeps. -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.9"
+        android:scaleY="0.9">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M32,30h40a4,4 0 0 1 4,4v4h-48v-4a4,4 0 0 1 4,-4z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M30,42h48a5,5 0 0 1 5,5v26a5,5 0 0 1 -5,5h-48a5,5 0 0 1 -5,-5v-26a5,5 0 0 1 5,-5z M54,49c-5,0 -8.6,2.9 -9.2,7.2h5.3c0.4,-1.8 1.8,-2.9 3.8,-2.9c2.1,0 3.6,1.2 3.6,3c0,1.6 -0.8,2.5 -2.9,3.8c-2.3,1.4 -3.3,2.9 -3.2,5.4l0,1.1h5.2l0,-0.8c0,-1.6 0.7,-2.5 2.8,-3.8c2.4,-1.4 3.6,-3.3 3.6,-5.9C63,52.1 59.4,49 54,49z M53.9,69.1m-3.1,0a3.1,3.1 0 1,1 6.2,0a3.1,3.1 0 1,1 -6.2,0" />
+    </group>
+</vector>

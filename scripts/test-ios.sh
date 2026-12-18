@@ -5,7 +5,8 @@
 #   - the build of iosApp/ and its XCTests on an iPhone simulator (issue #42);
 #   - the data of the licenses screen in the built app (issue #142);
 #   - its UI tests (issue #86), on the same simulator with the test photos in its library;
-#   - every text of the app in its string catalog, translated into French (issue #52).
+#   - every text of the app in its string catalog, translated into French (issue #52);
+#   - the app's icon (issue #54): its PNG, and its place in the built app.
 #
 # Needs macOS with Xcode and a JDK 21. Run from anywhere in the repository:
 #   scripts/test-ios.sh
@@ -18,6 +19,8 @@ fi
 xcodebuild -version
 
 cd "$(git rev-parse --show-toplevel)"
+# The icon drawn from the Android launcher icon: its size, and no alpha channel (App Store).
+node scripts/render-app-icon.mjs --check
 ./gradlew :shared:iosSimulatorArm64Test :shared:linkDebugFrameworkIosArm64 :shared:writeLanPeerClasspath --stacktrace
 
 # The first available iPhone simulator of the installed Xcode, by its id: names change with
@@ -53,6 +56,17 @@ python3 scripts/check-ios-licenses.py iosApp/build/Build/Products/Debug-iphonesi
 strings_status=0
 python3 scripts/check-ios-strings.py iosApp/iosApp/Localizable.xcstrings iosApp/iosApp/InfoPlist.xcstrings \
   --built iosApp/build || strings_status=$?
+
+# The asset catalog compiled into the app, with AppIcon as the app's icon (issue #54).
+icon_status=0
+icon=$(plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw \
+  iosApp/build/Build/Products/Debug-iphonesimulator/iosApp.app/Info.plist 2>/dev/null) || true
+if [ "$icon" = "AppIcon" ]; then
+  echo "App icon: AppIcon is the icon of the built app."
+else
+  echo "The built app has no AppIcon icon (found: '${icon:-none}'): see ASSETCATALOG_COMPILER_APPICON_NAME." >&2
+  icon_status=1
+fi
 
 # The JVM peer of the cross-platform test (issue #44): an XCTest of this simulator joins it over
 # TCP, with the same handshake and encryption as an Android phone. It runs with `java`, outside
@@ -96,6 +110,7 @@ ui_status=0
 xcodebuild test-without-building "${xcode[@]}" -only-testing:iosAppUITests || ui_status=$?
 
 if [ "$status" -ne 0 ]; then exit "$status"; fi
+if [ "$icon_status" -ne 0 ]; then exit "$icon_status"; fi
 if [ "$peer_status" -ne 0 ]; then exit "$peer_status"; fi
 if [ "$strings_status" -ne 0 ]; then exit "$strings_status"; fi
 exit "$ui_status"
