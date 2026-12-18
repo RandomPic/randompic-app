@@ -142,7 +142,7 @@ jobs:
           persist-credentials: false
 
       - name: Validate the Gradle wrapper
-        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Set up JDK 21
         # Robolectric draws the screenshot tests with Android SDK 36, which needs Java 21 (ADR 0007).
@@ -153,7 +153,7 @@ jobs:
 
       - name: Set up Gradle
         # Writes the cache only on dev (nightly runs); pull requests read it.
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Shared tests (JVM)
         # compileCommonMainKotlinMetadata compiles commonMain without the JDK, as iOS will: a JVM
@@ -224,7 +224,7 @@ jobs:
           java-version: '21'
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Enable KVM
         run: |
