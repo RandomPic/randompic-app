@@ -38,17 +38,25 @@ class PhotoSelection(
         for (photo in source.listPhotos().shuffled(random)) {
             if (chosen.size == count) break
             examined++
-            if (freeFilters.any { !it.accepts(photo, null) }) continue
-            if (costlyFilters.isNotEmpty()) {
-                val analysis = cache.get(photo) ?: classifier.classify(photo).also {
-                    analyzed++
-                    cache.put(photo, it)
-                }
-                if (costlyFilters.any { !it.accepts(photo, analysis) }) continue
-            }
-            chosen += photo
+            if (accepts(photo) { analyzed++ }) chosen += photo
         }
         if (analyzed > 0) cache.save()
         return SelectedPhotos(chosen, examined, analyzed)
+    }
+
+    /**
+     * True when every filter keeps [photo], with the same order and cache as [select]: for a photo
+     * drawn earlier, when the player changes a filter. Leaves saving the cache to the caller.
+     */
+    suspend fun keeps(photo: PhotoInfo): Boolean = accepts(photo) {}
+
+    private suspend inline fun accepts(photo: PhotoInfo, onAnalyzed: () -> Unit): Boolean {
+        if (freeFilters.any { !it.accepts(photo, null) }) return false
+        if (costlyFilters.isEmpty()) return true
+        val analysis = cache.get(photo) ?: classifier.classify(photo).also {
+            onAnalyzed()
+            cache.put(photo, it)
+        }
+        return costlyFilters.all { it.accepts(photo, analysis) }
     }
 }
