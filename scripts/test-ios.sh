@@ -6,7 +6,8 @@
 #   - the data of the licenses screen in the built app (issue #142);
 #   - its UI tests (issue #86), on the same simulator with the test photos in its library;
 #   - every text of the app in its string catalog, translated into French (issue #52);
-#   - the app's icon (issue #54): its PNG, and its place in the built app.
+#   - the app's icon (issue #54): its PNG, and its place in the built app;
+#   - the App Store screenshots (issue #54), on an iPhone Pro Max simulator.
 #
 # Needs macOS with Xcode and a JDK 21. Run from anywhere in the repository:
 #   scripts/test-ios.sh
@@ -37,14 +38,14 @@ echo "iPhone simulator: $simulator"
 # framework with Gradle (embedAndSignAppleFrameworkForXcode). The Swift packages come at the
 # commits pinned in Package.resolved, never at a newer one (issue #43: Google's Nearby SDK has no
 # release, and one of its dependencies lives on a personal account).
-xcode=(
+xcode_project=(
   -project iosApp/iosApp.xcodeproj
   -onlyUsePackageVersionsFromResolvedFile
   -scheme iosApp
-  -destination "id=$simulator"
   -derivedDataPath iosApp/build
   CODE_SIGNING_ALLOWED=NO
 )
+xcode=("${xcode_project[@]}" -destination "id=$simulator")
 # Built first: the build takes minutes (the Nearby SDK is C++), longer than the peer waits.
 xcodebuild build-for-testing "${xcode[@]}"
 
@@ -107,10 +108,32 @@ xcrun simctl boot "$simulator" 2>/dev/null || true
 xcrun simctl bootstatus "$simulator" -b > /dev/null
 scripts/seed-ios-simulator.sh testdata/photos "$simulator"
 ui_status=0
-xcodebuild test-without-building "${xcode[@]}" -only-testing:iosAppUITests || ui_status=$?
+xcodebuild test-without-building "${xcode[@]}" -only-testing:iosAppUITests \
+  -skip-testing:iosAppUITests/StoreScreenshotTests || ui_status=$?
+
+# The App Store screenshots (issue #54), at the size the listing asks for: an iPhone with a 6.9-inch
+# display (1320 x 2868 pixels), the newest Pro Max of the installed Xcode. Its status bar shows 9:41,
+# Wi-Fi and a full battery, the same on every run.
+store_status=0
+store_simulator=$(xcrun simctl list devices available | grep -E 'iPhone [0-9]+ Pro Max' | tail -1 \
+  | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' || true)
+if [ -z "$store_simulator" ]; then
+  echo "No iPhone Pro Max simulator is installed: the App Store screenshots need one." >&2
+  store_status=1
+else
+  echo "App Store screenshots on: $store_simulator"
+  xcrun simctl boot "$store_simulator" 2>/dev/null || true
+  xcrun simctl bootstatus "$store_simulator" -b > /dev/null
+  xcrun simctl status_bar "$store_simulator" override --time 9:41 --dataNetwork wifi --wifiMode active \
+    --wifiBars 3 --cellularMode notSupported --batteryState charged --batteryLevel 100 \
+    || echo "The status bar of the simulator could not be set: the screenshots will differ." >&2
+  xcodebuild test-without-building "${xcode_project[@]}" -destination "id=$store_simulator" \
+    -only-testing:iosAppUITests/StoreScreenshotTests || store_status=$?
+fi
 
 if [ "$status" -ne 0 ]; then exit "$status"; fi
 if [ "$icon_status" -ne 0 ]; then exit "$icon_status"; fi
 if [ "$peer_status" -ne 0 ]; then exit "$peer_status"; fi
 if [ "$strings_status" -ne 0 ]; then exit "$strings_status"; fi
-exit "$ui_status"
+if [ "$ui_status" -ne 0 ]; then exit "$ui_status"; fi
+exit "$store_status"
