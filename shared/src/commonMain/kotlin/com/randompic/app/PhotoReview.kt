@@ -63,6 +63,8 @@ internal class PoolUnderReview(
     val wanted: Int,
     /** True for a photo sent earlier in the session. */
     private val alreadySent: (String) -> Boolean,
+    /** The gallery photos sent earlier in the session: a new photo never shares their moment. */
+    private val sentFromGallery: List<PhotoInfo>,
     /** The photos turned down in the session: they never come back, in this review or the next. */
     private val turnedDown: MutableSet<String>,
     /** The new photos of a renewal (spec §4), reviewed alone. */
@@ -83,6 +85,9 @@ internal class PoolUnderReview(
     val size: Int get() = entries.size
 
     val uris: List<String> get() = entries.map { it.uri }
+
+    /** The pool's photos that came from the gallery, as listed. */
+    val galleryPhotos: List<PhotoInfo> get() = entries.mapNotNull { it.info }
 
     fun state() = PhotoReview(
         photos = entries.map { ReviewPhoto(it.uri, it.isNew) },
@@ -164,7 +169,8 @@ internal class PoolUnderReview(
             override fun accepts(photo: PhotoInfo, analysis: PhotoAnalysis?) =
                 photo.uri !in turnedDown && !alreadySent(photo.uri) && entries.none { it.uri == photo.uri }
         }
-        return PhotoSelection(source, listOf(drawnBefore) + filters, classifier, cache).select(count).photos
+        return PhotoSelection(source, listOf(drawnBefore) + filters, classifier, cache)
+            .select(count, alongside = sentFromGallery + galleryPhotos).photos
     }
 
     /** The gallery as it was at the first draw: a replacement does not read it all again. */

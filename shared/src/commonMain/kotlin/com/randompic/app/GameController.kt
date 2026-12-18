@@ -158,6 +158,9 @@ class GameController(
     /** The photos the player turned down in the session: no later draw brings them back. */
     private val turnedDown = mutableSetOf<String>()
 
+    /** The gallery photos the player confirmed in the session: no later draw takes one of their moments. */
+    private val confirmedFromGallery = mutableListOf<PhotoInfo>()
+
     /** The player's own photos shown in the session, by media id (renewal threshold, spec §4). */
     private val shownPhotos = mutableSetOf<String>()
 
@@ -412,6 +415,7 @@ class GameController(
             cache = analysisCache,
             wanted = photosStillWanted(session).coerceAtLeast(0),
             alreadySent = pickedPhotos::contains,
+            sentFromGallery = confirmedFromGallery,
             turnedDown = turnedDown
         ).also { review = it }
         changeReview(pool) { pool.addPicked(uris) }
@@ -449,6 +453,7 @@ class GameController(
                 renewedFor += pool.wanted
                 renewalDeclinedAt = null
             }
+            confirmedFromGallery += pool.galleryPhotos
             importPhotos(pool.uris)
             showRenewalOffer()
         }
@@ -531,7 +536,16 @@ class GameController(
     }
 
     private fun openGalleryReview(source: MediaSource, wanted: Int, renewal: Boolean) {
-        val pool = PoolUnderReview(source, sorting, analysisCache, wanted, pickedPhotos::contains, turnedDown, renewal)
+        val pool = PoolUnderReview(
+            gallery = source,
+            classifier = sorting,
+            cache = analysisCache,
+            wanted = wanted,
+            alreadySent = pickedPhotos::contains,
+            sentFromGallery = confirmedFromGallery,
+            turnedDown = turnedDown,
+            renewal = renewal
+        )
         review = pool
         changeReview(pool) {
             if (pool.draw(wanted, players.importFilters.chain(clock())) < wanted) reportShort(pool)
@@ -650,6 +664,7 @@ class GameController(
         guest = null
         review = null
         turnedDown.clear()
+        confirmedFromGallery.clear()
         shownPhotos.clear()
         renewedFor = 0
         renewalDeclinedAt = null
