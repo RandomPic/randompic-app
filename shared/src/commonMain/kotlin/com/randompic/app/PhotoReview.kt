@@ -30,7 +30,20 @@ data class PhotoReview(
     /** True while photos are being drawn: the screens wait before confirming. */
     val drawing: Boolean = false,
     /** True when "undo" would put back the last photo turned down. */
-    val canUndo: Boolean = false
+    val canUndo: Boolean = false,
+    /** True for the new photos of a renewal, reviewed alone before they join the pool. */
+    val renewal: Boolean = false
+)
+
+/**
+ * The renewal threshold (decision D1, amended on 18 Dec. 2026): a third of the player's pool has
+ * been shown in the session, and the lobby offers to add new photos. Accepting is up to the player.
+ */
+data class RenewalOffer(
+    /** The player's photos shown since the pool was last renewed, all of the session the first time. */
+    val shownPhotos: Int,
+    /** The new photos accepting would draw: as many as were shown, within the cap per player. */
+    val newPhotos: Int
 )
 
 /**
@@ -49,7 +62,11 @@ internal class PoolUnderReview(
     private val cache: AnalysisCache,
     val wanted: Int,
     /** True for a photo sent earlier in the session. */
-    private val alreadySent: (String) -> Boolean
+    private val alreadySent: (String) -> Boolean,
+    /** The photos turned down in the session: they never come back, in this review or the next. */
+    private val turnedDown: MutableSet<String>,
+    /** The new photos of a renewal (spec §4), reviewed alone. */
+    val renewal: Boolean = false
 ) {
     /** A photo of the pool; [info] is null for one picked in the system picker. */
     private class Entry(val uri: String, val info: PhotoInfo?, val isNew: Boolean)
@@ -58,7 +75,6 @@ internal class PoolUnderReview(
 
     private val gallery = gallery?.let(::ListedOnce)
     private val entries = mutableListOf<Entry>()
-    private val turnedDown = mutableSetOf<String>()
     private val undoable = ArrayDeque<TurnedDown>()
 
     /** Changes waiting or running: the screens show the review as drawing until they are done. */
@@ -72,7 +88,8 @@ internal class PoolUnderReview(
         photos = entries.map { ReviewPhoto(it.uri, it.isNew) },
         wanted = wanted,
         drawing = pending > 0,
-        canUndo = undoable.isNotEmpty()
+        canUndo = undoable.isNotEmpty(),
+        renewal = renewal
     )
 
     /** Draws up to [count] photos from the gallery that [filters] keep. Returns how many it found. */
