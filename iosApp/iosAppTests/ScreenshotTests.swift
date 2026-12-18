@@ -119,6 +119,24 @@ final class ScreenshotTests: XCTestCase {
         ))
     }
 
+    // MARK: - Open source licenses (issue #142)
+
+    func testLicenses() throws {
+        let notices = try LicenseFixtures.notices()
+        try verify("licenses", LicensesView(notices: notices, licenseText: { _ in nil }, onBack: {}))
+    }
+
+    func testTheTextOfALicense() throws {
+        // Nearby Connections, fourth in the list, under the Apache license.
+        let notices = try LicenseFixtures.notices()
+        try verify("license_text", LicensesView(
+            notices: notices,
+            licenseText: { $0 == "Apache-2.0" ? LicenseFixtures.apache : nil },
+            onBack: {},
+            open: 3
+        ))
+    }
+
     // MARK: - The largest text sizes (issue #52): the page scrolls, nothing is cut short. The images
     // show the top of each page.
 
@@ -160,6 +178,15 @@ final class ScreenshotTests: XCTestCase {
         try verify("filters_large_text", ImportFiltersView(
             filters: newPlayersFilters(), albums: albums, canChooseAlbums: true, onChange: { _ in }, onDone: {}
         ), typeSize: .accessibility3)
+    }
+
+    func testLicensesWithLargeText() throws {
+        let notices = try LicenseFixtures.notices()
+        try verify(
+            "licenses_large_text",
+            LicensesView(notices: notices, licenseText: { _ in nil }, onBack: {}),
+            typeSize: .accessibility3
+        )
     }
 
     private let albums = [

@@ -12,6 +12,7 @@ struct GameRootView: View {
     @State var picking = false
     @State var picked: [PhotosPickerItem] = []
     @State var showingFilters = false
+    @State var showingLicenses = false
 
     var body: some View {
         let state = model.state
@@ -64,6 +65,14 @@ struct GameRootView: View {
                 analysis: model.state.galleryAnalysis,
                 onAnalyzeAgain: { model.analyzeLibraryAgain() },
                 onClearAnalysis: { model.controller.clearGalleryAnalysis() }
+            )
+            .preferredColorScheme(.dark)
+        }
+        .fullScreenCover(isPresented: $showingLicenses) {
+            LicensesView(
+                notices: ShippedNotices.read() ?? OpenSourceNotices(libraries: [], embedded: []),
+                licenseText: { ShippedNotices.licenseText($0) },
+                onBack: { showingLicenses = false }
             )
             .preferredColorScheme(.dark)
         }
@@ -163,7 +172,8 @@ struct GameRootView: View {
                 onHost: { controller.hostGame() },
                 onJoin: { controller.findGames() },
                 onCancelJoin: { controller.cancelDiscovery() },
-                onHostSelected: { controller.joinGame(endpointId: $0) }
+                onHostSelected: { controller.joinGame(endpointId: $0) },
+                onLicenses: { showingLicenses = true }
             ) {
                 #if DEBUG
                 // Needs no radio, so no permission (issue #19).

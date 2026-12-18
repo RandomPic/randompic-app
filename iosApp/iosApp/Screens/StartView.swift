@@ -18,6 +18,8 @@ struct StartView<Extra: View>: View {
     let onJoin: () -> Void
     let onCancelJoin: () -> Void
     let onHostSelected: (String) -> Void
+    /// Opens the open source licenses (issue #142).
+    let onLicenses: () -> Void
     /// Under the buttons: the debug build's simulated game (issue #19).
     @ViewBuilder var extra: Extra
 
@@ -28,6 +30,7 @@ struct StartView<Extra: View>: View {
         displayName: String, discovering: Bool, connecting: Bool, hosts: [HostLine],
         onNameChanged: @escaping (String) -> Void, onHost: @escaping () -> Void, onJoin: @escaping () -> Void,
         onCancelJoin: @escaping () -> Void, onHostSelected: @escaping (String) -> Void,
+        onLicenses: @escaping () -> Void = {},
         @ViewBuilder extra: () -> Extra
     ) {
         self.displayName = displayName
@@ -39,6 +42,7 @@ struct StartView<Extra: View>: View {
         self.onJoin = onJoin
         self.onCancelJoin = onCancelJoin
         self.onHostSelected = onHostSelected
+        self.onLicenses = onLicenses
         self.extra = extra()
         _name = State(initialValue: displayName)
     }
@@ -119,6 +123,18 @@ struct StartView<Extra: View>: View {
             Button("JOIN GAME", action: onJoin).buttonStyle(GameButtonStyle(filled: false)).disabled(!hasName)
                 .accessibilityIdentifier("join_game")
             extra
+            // The frame goes on the label: on the button, it left the text's 19 points to tap, which
+            // the accessibility audit refused.
+            Button(action: onLicenses) {
+                Text("Open source licenses")
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .wrapping()
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("licenses")
         }
         .padding(.horizontal, 16)
     }
