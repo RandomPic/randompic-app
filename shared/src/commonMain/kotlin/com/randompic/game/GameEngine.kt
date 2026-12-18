@@ -51,15 +51,27 @@ sealed class GameEvent {
     data class MediaUnavailable(val mediaId: String) : GameEvent()
 }
 
-/** The most photos one player can bring: the top of the host's minimum range (decision D1). */
-const val MAX_PHOTOS_PER_PLAYER: Int = 100
+/**
+ * The most photos one player can bring to a session (audit S10): the top of the host's minimum range
+ * (decision D1) and room for the renewals that add new photos between games (spec §4). Not a limit
+ * on the gallery.
+ */
+const val MAX_PHOTOS_PER_PLAYER: Int = 300
+
+/**
+ * k in a photo's freshness weight, 1 ÷ (1 + k × the games of the session that showed it) (spec §4):
+ * a photo never shown comes up 4 times as often as one shown once. Tuned after playtests.
+ */
+const val DEFAULT_FRESHNESS_PENALTY: Int = 3
 
 /** Longer media ids are refused: the apps make 36-character UUIDs. */
 const val MAX_MEDIA_ID_LENGTH: Int = 64
 
 /**
- * Pure reducer over [Session]. Holds no platform dependencies and no clock or RNG access
- * of its own — both are injected so that rounds are reproducible under test.
+ * Reducer over [Session]. Holds no platform dependencies and no clock or RNG access of its own —
+ * both are injected so that rounds are reproducible under test. Its one memory is how many earlier
+ * games of the session showed each photo, for the draw (spec §4): one engine serves one session,
+ * and its events must be applied once each, in order.
  *
  * [now] has no default: the shared module has no platform clock, so the caller decides which
  * clock stamps [Round.startedAt] and [Round.deadlineAtMs] (the prototype used wall-clock time).
@@ -67,8 +79,19 @@ const val MAX_MEDIA_ID_LENGTH: Int = 64
 class GameEngine(
     private val random: Random = Random.Default,
     private val now: () -> Long,
-    private val diagnostics: DiagnosticLog = DiagnosticLog.NoOp
+    private val diagnostics: DiagnosticLog = DiagnosticLog.NoOp,
+    /** k in the freshness weight 1 ÷ (1 + k × times shown) of [DEFAULT_FRESHNESS_PENALTY]. */
+    private val freshnessPenalty: Int = DEFAULT_FRESHNESS_PENALTY
 ) {
+    init {
+        require(freshnessPenalty >= 0) { "freshnessPenalty must not be negative: $freshnessPenalty" }
+    }
+
+    /**
+     * The games of this session that showed each photo, by media id. Kept with the host's engine
+     * rather than in [Session], which travels to every guest: the draw is the host's alone.
+     */
+    private val gamesShowing = mutableMapOf<String, Int>()
 
     fun reduce(state: Session, event: GameEvent): Session {
         // Leaving is handled uniformly: a player can drop in any state, and dropping may be
@@ -236,7 +259,13 @@ class GameEngine(
         return state.players.isNotEmpty() && state.players.all { it.id in round.votes }
     }
 
-    private fun resetToLobby(state: Session): Session = state.copy(
+    private fun resetToLobby(state: Session): Session {
+        // The game's photos come up less often in the next games of the session (spec §1 and §4).
+        state.playedItemIds.forEach { gamesShowing[it] = (gamesShowing[it] ?: 0) + 1 }
+        return lobbyOf(state)
+    }
+
+    private fun lobbyOf(state: Session): Session = state.copy(
         state = SessionState.LOBBY,
         playedItemIds = emptySet(),
         currentRound = null,
@@ -250,11 +279,28 @@ class GameEngine(
      * picks a player among those with photos left, then one of their photos: with 50 and 5 photos,
      * each player owns about half of the rounds, instead of one round in eleven for the smaller
      * collection. A photo whose owner is unknown counts as its own player.
+     *
+     * Among the player's photos, the fresher come up more often (spec §4): see [drawFresh].
      */
     private fun drawEvenly(available: List<String>, owners: Map<String, String>): String {
         val byOwner = available.groupBy { owners[it] ?: "?$it" }.values.toList()
         val photos = byOwner[random.nextInt(byOwner.size)]
-        return photos[random.nextInt(photos.size)]
+        return drawFresh(photos)
+    }
+
+    /**
+     * Draws one of [photos] with the weight 1 ÷ (1 + k × games that showed it) (spec §4). When they
+     * all weigh the same, as in a session's first game, the draw is the plain uniform one.
+     */
+    private fun drawFresh(photos: List<String>): String {
+        val weights = photos.map { 1.0 / (1 + freshnessPenalty * (gamesShowing[it] ?: 0)) }
+        if (weights.all { it == weights.first() }) return photos[random.nextInt(photos.size)]
+        var target = random.nextDouble() * weights.sum()
+        photos.forEachIndexed { i, photo ->
+            target -= weights[i]
+            if (target < 0) return photo
+        }
+        return photos.last()
     }
 
     /**
