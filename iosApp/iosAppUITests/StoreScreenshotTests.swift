@@ -8,8 +8,8 @@ import XCTest
 /// draw each screen from fixed data (`--store-screen`, Debug/StoreScreens.swift), the same as the
 /// Google Play screenshots.
 ///
-/// Only `scripts/test-ios.sh` runs them, on an iPhone Pro Max simulator whose status bar it sets
-/// (9:41, full battery). A missing or different screenshot fails and is printed in the log in base64,
+/// `scripts/test-ios.sh` runs them with the other UI tests, on the iPhone Pro Max simulator it picks
+/// and whose status bar it sets (9:41, full battery); on a smaller iPhone they fail. A missing or different screenshot fails and is printed in the log in base64,
 /// between `BEGIN-IOS-SCREENSHOT store_<language>_<name>` and `END-IOS-SCREENSHOT`: read it, then add
 /// it to the folder.
 final class StoreScreenshotTests: XCTestCase {

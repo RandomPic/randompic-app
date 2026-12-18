@@ -97,12 +97,13 @@ struct StoreScreenView: View {
             : [AlbumLine(name: "Holidays 2026", count: 214), AlbumLine(name: "Recipes", count: 38), AlbumLine(name: "Work", count: 12)]
     }
 
-    /// The defaults (screenshots, documents and screens left out), from the last year, work aside.
+    /// The defaults (screenshots, documents and screens left out), from the last year, the recipes
+    /// aside: an album in sight on the screenshot.
     private var filters: ImportFilters {
         let defaults = UserDefaults(suiteName: "store-screens-\(UUID().uuidString)")!
         return IosImportFiltersKt.storedImportFilters(defaults: defaults)
             .changing(period: .lastYear, albumChoice: .except, excludeScreenshots: nil, excludeSelfies: nil)
-            .togglingAlbum(name: albums[2].name)
+            .togglingAlbum(name: albums[1].name)
     }
 }
 #endif

@@ -41,7 +41,7 @@ d'écran voulu, `./gradlew :androidApp:testDebugUnitTest -PrecordScreenshots` le
 les PNG avant de les ajouter.
 
 Celles de l'App Store viennent de l'app iOS elle-même : `StoreScreenshotTests` (tests d'interface,
-`scripts/test-ios.sh`, CI macOS) lance l'app de debug sur un simulateur d'iPhone Pro Max, en
+`scripts/test-ios.sh`, CI macOS) lance l'app de debug sur un simulateur d'iPhone Pro Max (celui de tous les tests iOS), en
 français puis en anglais, avec `--store-screen <nom>` : l'app montre alors l'écran demandé avec les
 mêmes joueurs, la même photo et les mêmes scores que les captures de Google Play
 (`iosApp/iosApp/Debug/StoreScreens.swift`, absent des builds de release). La barre d'état affiche
