@@ -1,0 +1,24 @@
+Une photo tirée au hasard du téléphone de l'un de vous s'affiche sur tous les écrans. À qui est-elle ? Votez avant la fin du chrono… et préparez-vous à rire.
+
+RandomPic se joue à plusieurs, dans la même pièce : pas de compte, pas de serveur, pas de publicité.
+
+COMMENT ÇA MARCHE
+• Un joueur crée la partie, les autres la rejoignent depuis leur téléphone.
+• Chacun partage une réserve de photos, bien plus grande que ce que la partie montrera : personne, pas même le propriétaire, ne sait lesquelles vont passer. Des filtres, que vous réglez, écartent les captures d'écran et les photos de documents.
+• À chaque manche, une photo apparaît sur tous les téléphones. Tout le monde vote, son propriétaire aussi : on ne reconnaît pas toujours ses propres photos !
+• La réponse reste affichée quelques secondes, le temps d'en parler, puis la photo suivante arrive.
+
+TROIS FAÇONS DE JOUER
+• Détente : sans points, juste pour rire.
+• Compétition : un point par bonne réponse, et le propriétaire de la photo gagne un point par joueur qu'il a piégé.
+• Championnat : les mêmes points sur un tournoi, avec un champion à la fin.
+
+VOS PHOTOS RESTENT CHEZ VOUS
+• Les photos passent directement d'un téléphone à l'autre, dans la pièce. Aucune ne passe par internet ni par un serveur.
+• Avant l'envoi, l'app retire leurs métadonnées : lieu, date, modèle du téléphone.
+• Les photos reçues sont effacées à la fin de la partie.
+• Le tri automatique se fait sur votre téléphone, avec un modèle intégré à l'app.
+• Vous choisissez ce que l'app peut voir : toutes vos photos, une partie, ou seulement celles que vous sélectionnez.
+• Aucune statistique, aucun traceur. La seule chose qui peut partir sur internet est un rapport de bug, que vous écrivez, relisez et envoyez vous-même.
+
+Tous les téléphones doivent être sur le même Wi-Fi : une box ou le partage de connexion d'un des téléphones suffit, sans besoin d'internet.

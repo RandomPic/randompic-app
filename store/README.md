@@ -6,6 +6,21 @@ La publication elle-même se fera depuis `randompic-release` (issue #58).
 | Fichier | Usage |
 |---|---|
 | `play/icon-512.png` | Icône haute résolution de la fiche Google Play : 512 × 512, PNG 32 bits. |
+| `play/<langue>/title.txt` | Nom de l'app sur Google Play (30 caractères au plus). |
+| `play/<langue>/short_description.txt` | Description courte (80). |
+| `play/<langue>/full_description.txt` | Description complète (4 000). |
+| `app-store/<langue>/name.txt` | Nom sur l'App Store (30). |
+| `app-store/<langue>/subtitle.txt` | Sous-titre (30). |
+| `app-store/<langue>/promotional_text.txt` | Texte promotionnel, modifiable sans nouvelle version (170). |
+| `app-store/<langue>/description.txt` | Description (4 000), la même que sur Google Play. |
+| `app-store/<langue>/keywords.txt` | Mots-clés séparés par des virgules (100), sans ceux du nom ni du sous-titre. |
+
+Langues : `fr-FR` et `en-US`. Les noms de fichiers sont ceux de fastlane (`supply` pour Google Play,
+`deliver` pour l'App Store), pour que la publication puisse les reprendre tels quels.
+
+`StoreListingTest` (tests unitaires Android) vérifie les limites de chaque champ, les mots-clés, et
+qu'aucun texte ne nomme une autre plateforme ni une autre app : l'App Store refuse une fiche qui
+parle d'Android (règle 2.3.10).
 
 L'icône vient de l'icône adaptative d'Android (`androidApp/src/main/res/drawable/ic_launcher_*.xml`),
 seule source du dessin. `node scripts/render-app-icon.mjs` redessine cette icône et celle de l'app

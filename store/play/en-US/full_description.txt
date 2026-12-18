@@ -1,0 +1,24 @@
+A random photo from one of your phones pops up on every screen. Whose is it? Vote before the timer runs out… and get ready to laugh.
+
+RandomPic is played together, in the same room: no account, no server, no ads.
+
+HOW IT WORKS
+• One player hosts the game, and the others join from their phones.
+• Everyone shares a pool of photos, much bigger than what the game will show: nobody, not even the owner, knows which ones will come up. Filters, which you set, leave out screenshots and photos of documents.
+• Each round, one photo shows up on every phone. Everyone votes, its owner too: you don't always recognize your own photos!
+• The answer stays on screen for a few seconds so you can talk about it, then the next photo comes up.
+
+THREE WAYS TO PLAY
+• Casual: no points, just for fun.
+• Competitive: one point per right guess, and the photo's owner scores a point for each player they fooled.
+• Champion: the same points over a tournament, with a champion at the end.
+
+YOUR PHOTOS STAY WITH YOU
+• Photos go straight from one phone to another, in the room. None of them goes through the internet or a server.
+• Before sending a photo, the app removes its metadata: location, date, phone model.
+• Photos received are deleted at the end of the game.
+• Automatic sorting happens on your phone, with a model built into the app.
+• You choose what the app can see: all your photos, some of them, or only the ones you pick.
+• No analytics, no trackers. The only thing that can ever go over the internet is a bug report that you write, review and send yourself.
+
+Every phone needs to be on the same Wi-Fi: a home router or one phone's hotspot will do, no internet needed.
