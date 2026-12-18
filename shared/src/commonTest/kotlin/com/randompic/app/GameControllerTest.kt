@@ -352,6 +352,81 @@ class GameControllerTest {
         game.close()
     }
 
+    /** Plays a whole game, every photo of the pool once, and comes back to the lobby. */
+    private fun TestScope.playAGame(game: GameController) {
+        game.startGame()
+        while (game.uiState.value.session?.state == SessionState.IN_ROUND) {
+            settle()
+            assertNull(game.uiState.value.renewalOffer, "never during a game")
+            game.submitVote(game.uiState.value.session!!.players.first().id)
+            settle(100)
+            game.nextRound()
+        }
+        game.returnToLobby()
+        settle()
+    }
+
+    @Test
+    fun aThirdOfThePoolShownOffersNewPhotosReviewedAlone() = runTest {
+        val game = lobby()
+        val gallery = FakeGallery(80, files)
+        val mine = listOf(1, 2, 3, 5, 6, 7).map { gallery.photos[it].uri }
+        assertNull(game.uiState.value.confirmedPhotos("me"), "choosing their photos")
+        game.reviewPickedPhotos(mine)
+        game.confirmPhotos()
+        settle()
+        assertEquals(6, game.uiState.value.confirmedPhotos("me"))
+        assertEquals(2, game.uiState.value.confirmedPhotos("simulated-1"))
+        assertNull(game.uiState.value.renewalOffer, "nothing shown yet")
+
+        // One round per photo: the game shows all six.
+        playAGame(game)
+        assertEquals(RenewalOffer(shownPhotos = 6, newPhotos = 6), game.uiState.value.renewalOffer)
+
+        game.acceptRenewal(gallery)
+        settle()
+        val renewal = assertNotNull(game.uiState.value.photoReview)
+        assertTrue(renewal.renewal)
+        assertEquals(6, renewal.photos.size)
+        assertTrue(renewal.photos.none { it.uri in mine }, "only new photos, reviewed alone")
+        assertNull(game.uiState.value.renewalOffer)
+
+        val refused = renewal.photos.first().uri
+        game.turnDownPhoto(refused)
+        game.cancelPhotoReview()
+        settle()
+        assertNotNull(game.uiState.value.renewalOffer, "accepting is up to the player")
+        game.acceptRenewal(gallery)
+        settle()
+        assertTrue(game.reviewed().none { it.uri == refused }, "a photo turned down never comes back in the session")
+
+        game.confirmPhotos()
+        settle()
+        assertEquals(12, game.uiState.value.confirmedPhotos("me"), "added through the usual manifest")
+        assertNull(game.uiState.value.renewalOffer)
+        assertTrue(files.preparedFrom.none { it == refused })
+        game.close()
+    }
+
+    @Test
+    fun aDeclinedRenewalWaitsForMorePhotosToComeUp() = runTest {
+        val game = lobby()
+        val gallery = FakeGallery(80, files)
+        game.reviewPickedPhotos(listOf(1, 2, 3).map { gallery.photos[it].uri })
+        game.confirmPhotos()
+        settle()
+        playAGame(game)
+        assertNotNull(game.uiState.value.renewalOffer)
+
+        game.declineRenewal()
+        assertNull(game.uiState.value.renewalOffer)
+
+        // The same three photos come up again: nothing new to renew.
+        playAGame(game)
+        assertNull(game.uiState.value.renewalOffer)
+        game.close()
+    }
+
     @Test
     fun withoutSimulatedGamesNothingStarts() = runTest {
         players.displayName = "Me"
