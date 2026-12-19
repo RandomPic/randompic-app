@@ -60,9 +60,9 @@ class PhotoReviewScreenTest {
     fun aTapTakesThePhotoOut() {
         show()
 
-        compose.onNodeWithTag(TestTags.reviewPhoto(2)).performClick()
+        compose.onNodeWithTag(TestTags.reviewPhoto(1)).performClick()
 
-        assertEquals(listOf("file:///photos/3.jpg"), turnedDown)
+        assertEquals(listOf("file:///photos/2.jpg"), turnedDown)
     }
 
     @Test
