@@ -16,6 +16,7 @@ La publication elle-même se fera depuis `randompic-release` (issue #58).
 | `app-store/<langue>/keywords.txt` | Mots-clés séparés par des virgules (100), sans ceux du nom ni du sous-titre. |
 
 | `play/screenshots/<langue>/*.png` | Captures de la fiche Google Play, 1080 × 1920 (9:16), dans l'ordre de leur nom. |
+| `app-store/screenshots/<langue>/*.png` | Captures de la fiche App Store, 1320 × 2868 (iPhone à écran de 6,9 pouces), sans canal alpha, dans l'ordre de leur nom. |
 | `photos/round.jpg` | La photo montrée dans les captures. |
 
 Langues : `fr-FR` et `en-US`. Les noms de fichiers sont ceux de fastlane (`supply` pour Google Play,
@@ -38,6 +39,16 @@ vecteurs : un vecteur changé sans redessiner les PNG fait échouer ce test.
 les compare à celles de `play/screenshots/`, comme les autres captures d'écran. Après un changement
 d'écran voulu, `./gradlew :androidApp:testDebugUnitTest -PrecordScreenshots` les redessine : relis
 les PNG avant de les ajouter.
+
+Celles de l'App Store viennent de l'app iOS elle-même : `StoreScreenshotTests` (tests d'interface,
+`scripts/test-ios.sh`, CI macOS) lance l'app de debug sur un simulateur d'iPhone Pro Max (celui de tous les tests iOS), en
+français puis en anglais, avec `--store-screen <nom>` : l'app montre alors l'écran demandé avec les
+mêmes joueurs, la même photo et les mêmes scores que les captures de Google Play
+(`iosApp/iosApp/Debug/StoreScreens.swift`, absent des builds de release). La barre d'état affiche
+9:41 et une batterie pleine. Une capture absente ou différente fait échouer le test et s'imprime en
+base64 dans le journal de la CI, entre `BEGIN-IOS-SCREENSHOT store_<langue>_<nom>` et
+`END-IOS-SCREENSHOT` : relis-la avant de l'ajouter. App Store Connect réduit ces captures pour les
+iPhone plus petits.
 
 `photos/round.jpg` est un dessin du corpus de test (`testdata/photos/group-02.jpg`, CC0), gardé
 pour l'instant. Il pourra être remplacé plus tard par une photo libre de droits (CC0), sans personne

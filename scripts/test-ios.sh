@@ -6,7 +6,8 @@
 #   - the data of the licenses screen in the built app (issue #142);
 #   - its UI tests (issue #86), on the same simulator with the test photos in its library;
 #   - every text of the app in its string catalog, translated into French (issue #52);
-#   - the app's icon (issue #54): its PNG, and its place in the built app.
+#   - the app's icon (issue #54): its PNG, and its place in the built app;
+#   - the App Store screenshots (issue #54), among the UI tests.
 #
 # Needs macOS with Xcode and a JDK 21. Run from anywhere in the repository:
 #   scripts/test-ios.sh
@@ -23,10 +24,14 @@ cd "$(git rev-parse --show-toplevel)"
 node scripts/render-app-icon.mjs --check
 ./gradlew :shared:iosSimulatorArm64Test :shared:linkDebugFrameworkIosArm64 :shared:writeLanPeerClasspath --stacktrace
 
-# The first available iPhone simulator of the installed Xcode, by its id: names change with
-# each Xcode release.
-simulator=$(xcrun simctl list devices available | grep 'iPhone' \
-  | grep -m1 -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' || true)
+# The first available iPhone Pro Max simulator of the installed Xcode, by its id: names change with
+# each Xcode release. The App Store screenshots (issue #54) need its 6.9-inch display, and one
+# simulator for every test keeps the macOS job short. Without one, the first iPhone: the other tests
+# pass there, the App Store screenshots fail.
+devices=$(xcrun simctl list devices available)
+uuid='[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}'
+simulator=$( (grep -m1 -E 'iPhone [0-9]+ Pro Max' <<< "$devices" || grep -m1 'iPhone' <<< "$devices" || true) \
+  | grep -oE "$uuid" || true)
 if [ -z "$simulator" ]; then
   echo "No iPhone simulator is installed: add one in Xcode > Settings > Components." >&2
   exit 1
@@ -106,6 +111,11 @@ cat "$peer_dir/peer.log"
 xcrun simctl boot "$simulator" 2>/dev/null || true
 xcrun simctl bootstatus "$simulator" -b > /dev/null
 scripts/seed-ios-simulator.sh testdata/photos "$simulator"
+# The App Store screenshots (issue #54) show the status bar: 9:41, Wi-Fi and a full battery, the
+# same on every run.
+xcrun simctl status_bar "$simulator" override --time 9:41 --dataNetwork wifi --wifiMode active \
+  --wifiBars 3 --cellularMode notSupported --batteryState discharging --batteryLevel 100 \
+  || echo "The status bar of the simulator could not be set: the App Store screenshots will differ." >&2
 ui_status=0
 xcodebuild test-without-building "${xcode[@]}" -only-testing:iosAppUITests || ui_status=$?
 
