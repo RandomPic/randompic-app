@@ -54,16 +54,19 @@ import com.randompic.android.ui.theme.ScreenBackground
 import com.randompic.android.ui.theme.mainButtonColors
 import com.randompic.android.ui.theme.outlinedButtonBorder
 import com.randompic.android.ui.theme.outlinedButtonColors
+import com.randompic.app.RenewalOffer
 import com.randompic.model.GameMode
 import com.randompic.model.MIN_PHOTOS_RANGE
 import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.Player
 
 /**
- * The lobby: who has joined and how many photos each one offers. Everyone imports photos here; the
- * host picks the mode, sets the photos each player must bring, and starts the game once [canStart].
- * The minimum comes with [currentMode] (decision D1); a player still short of it shows their count
- * in the error color, so the room sees who must import more.
+ * The lobby: who has joined and where each one is with their photos. Everyone chooses their photos
+ * here, in the review; the host picks the mode, sets the photos each player must bring, and starts
+ * the game once [canStart]. Each player shows as choosing their photos until they confirm some, then
+ * ready with their count (spec §4): never their photos, nor how many they took out. A player whose
+ * confirmed photos are short of the minimum of [currentMode] (decision D1) shows their count in the
+ * error color, so the room sees who must add more.
  */
 @Composable
 fun LobbyScreen(
@@ -73,14 +76,21 @@ fun LobbyScreen(
     currentMode: GameMode,
     modes: List<GameMode>,
     canStart: Boolean,
-    onImportClicked: () -> Unit,
+    /** Opens the review of the photos drawn for this player. */
+    onChoosePhotosClicked: () -> Unit,
     onStartGameClicked: () -> Unit,
     onModeChanged: (GameMode) -> Unit,
     onBackClicked: () -> Unit,
     modifier: Modifier = Modifier,
     onMinimumPhotosChanged: (Int) -> Unit = {},
     /** Opens this player's photo filters; null hides the button (no gallery access in this build). */
-    onFiltersClicked: (() -> Unit)? = null
+    onFiltersClicked: (() -> Unit)? = null,
+    /** False once this player's confirmed photos reach the minimum: only a renewal adds more. */
+    canChoosePhotos: Boolean = true,
+    /** The renewal this player is offered, once a third of their photos came up (spec §4). */
+    renewalOffer: RenewalOffer? = null,
+    onRenewalAccepted: () -> Unit = {},
+    onRenewalDeclined: () -> Unit = {}
 ) {
     var showModes by remember { mutableStateOf(false) }
     val minimum = (currentMode.importConstraint as? MinimumPhotosConstraint)?.minCount
@@ -111,7 +121,11 @@ fun LobbyScreen(
         LobbyActions(
             isHost = isHost,
             canStart = canStart,
-            onImportClicked = onImportClicked,
+            canChoosePhotos = canChoosePhotos,
+            renewalOffer = renewalOffer,
+            onRenewalAccepted = onRenewalAccepted,
+            onRenewalDeclined = onRenewalDeclined,
+            onChoosePhotosClicked = onChoosePhotosClicked,
             onStartGameClicked = onStartGameClicked,
             onFiltersClicked = onFiltersClicked
         )
@@ -134,8 +148,12 @@ fun LobbyScreen(
                         visible = isVisible,
                         enter = fadeIn(tween(400)) + slideInVertically(tween(400)) { it / 2 }
                     ) {
-                        val count = manifestSizes[player.id] ?: 0
-                        PlayerRow(name = player.displayName, importedCount = count, isShort = minimum != null && count < minimum)
+                        val confirmed = manifestSizes[player.id]?.takeIf { it > 0 }
+                        PlayerRow(
+                            name = player.displayName,
+                            confirmed = confirmed,
+                            isShort = confirmed != null && minimum != null && confirmed < minimum
+                        )
                     }
                 }
                 if (largeText) item { actions() }
@@ -204,25 +222,31 @@ private fun LobbyHeader(
     }
 }
 
-/** Import, the photo filters, and the host's start (or what the guests wait for). */
+/** The renewal offer, choosing the photos, their filters, and the host's start (or what the guests wait for). */
 @Composable
 private fun LobbyActions(
     isHost: Boolean,
     canStart: Boolean,
-    onImportClicked: () -> Unit,
+    canChoosePhotos: Boolean,
+    renewalOffer: RenewalOffer?,
+    onRenewalAccepted: () -> Unit,
+    onRenewalDeclined: () -> Unit,
+    onChoosePhotosClicked: () -> Unit,
     onStartGameClicked: () -> Unit,
     onFiltersClicked: (() -> Unit)?
 ) {
     val colors = MaterialTheme.colorScheme
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        renewalOffer?.let { RenewalCard(it, onRenewalAccepted, onRenewalDeclined) }
         OutlinedButton(
-            onClick = onImportClicked,
+            onClick = onChoosePhotosClicked,
+            enabled = canChoosePhotos,
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(28.dp)),
             colors = outlinedButtonColors(),
-            border = outlinedButtonBorder()
+            border = outlinedButtonBorder(enabled = canChoosePhotos)
         ) {
             Text(
-                text = stringResource(R.string.import_photos),
+                text = stringResource(if (canChoosePhotos) R.string.choose_photos else R.string.photos_chosen),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 textAlign = TextAlign.Center
             )
@@ -307,30 +331,80 @@ private fun MinimumPhotosRow(
     }
 }
 
+/**
+ * A player of the lobby: choosing their photos while [confirmed] is null, then ready with their
+ * count, or their count in the error color while it is short of the minimum.
+ */
 @Composable
-private fun PlayerRow(name: String, importedCount: Int, isShort: Boolean) {
+private fun PlayerRow(name: String, confirmed: Int?, isShort: Boolean) {
     val colors = MaterialTheme.colorScheme
+    val nameText = @Composable { modifier: Modifier ->
+        Text(text = name, style = MaterialTheme.typography.titleMedium, color = colors.onSurface, modifier = modifier)
+    }
+    val statusText = @Composable { modifier: Modifier, align: TextAlign ->
+        Text(
+            text = when {
+                confirmed == null -> stringResource(R.string.player_choosing)
+                isShort -> pluralStringResource(R.plurals.photos_imported, confirmed, confirmed)
+                else -> stringResource(R.string.player_ready, confirmed)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = when {
+                confirmed == null -> colors.onSurfaceVariant
+                isShort -> colors.error
+                else -> colors.secondary
+            },
+            textAlign = align,
+            modifier = modifier
+        )
+    }
+    // At least 64 dp, taller when large text wraps; the content stays centred.
+    val padding = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 8.dp)
     Card(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
         colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)
     ) {
-        // At least 64 dp, taller when large text wraps; the content stays centred.
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) {
+            // At large font sizes, side by side, the status would squeeze the name letter by letter.
+            Column(modifier = padding, verticalArrangement = Arrangement.Center) {
+                nameText(Modifier)
+                statusText(Modifier, TextAlign.Start)
+            }
+        } else {
+            Row(modifier = padding, verticalAlignment = Alignment.CenterVertically) {
+                nameText(Modifier.weight(1f))
+                statusText(Modifier.padding(start = 12.dp), TextAlign.End)
+            }
+        }
+    }
+}
+
+/** How many of the player's photos came up, and the offer to add as many new ones (spec §4). */
+@Composable
+private fun RenewalCard(offer: RenewalOffer, onAccepted: () -> Unit, onDeclined: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp).testTag(TestTags.RENEWAL_OFFER),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = name,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.onSurface,
-                modifier = Modifier.weight(1f)
+                text = pluralStringResource(R.plurals.renewal_offer, offer.shownPhotos, offer.shownPhotos),
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.onSurface
             )
-            Text(
-                text = pluralStringResource(R.plurals.photos_imported, importedCount, importedCount),
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (isShort) colors.error else colors.onSurfaceVariant,
-                modifier = Modifier.padding(start = 12.dp)
-            )
+            // One above the other: side by side, the French labels would not fit on one line.
+            Button(onClick = onAccepted, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), colors = mainButtonColors()) {
+                Text(
+                    text = pluralStringResource(R.plurals.renewal_accept, offer.newPhotos, offer.newPhotos),
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+            }
+            TextButton(onClick = onDeclined, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text(stringResource(R.string.renewal_decline), color = colors.secondary)
+            }
         }
     }
 }

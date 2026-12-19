@@ -106,6 +106,13 @@ data class GameUiState(
      */
     fun confirmedPhotos(playerId: String): Int? = session?.manifestSizes?.get(playerId)?.takeIf { it > 0 }
 
+    /**
+     * True in the lobby while the player's confirmed photos are short of what the session asks for
+     * and no review is open: the lobby offers to choose them. Past that, only a renewal adds photos.
+     */
+    val canChoosePhotos: Boolean
+        get() = session?.let { it.state == SessionState.LOBBY && photoReview == null && photosStillWanted(it, localPlayerId) > 0 } == true
+
     val hasVoted: Boolean
         get() = session?.currentRound?.votes?.containsKey(localPlayerId) == true
 }
@@ -275,7 +282,7 @@ class GameController(
      */
     fun importFromGallery(source: MediaSource) {
         val session = _uiState.value.session ?: return
-        val wanted = photosStillWanted(session)
+        val wanted = photosStillWanted(session, players.playerId)
         if (wanted <= 0) return
         val picked = pickedPhotos
         scope.launch {
@@ -380,7 +387,7 @@ class GameController(
     fun reviewGalleryPhotos(source: MediaSource) {
         val session = _uiState.value.session ?: return
         if (session.state != SessionState.LOBBY || review != null) return
-        val wanted = photosStillWanted(session)
+        val wanted = photosStillWanted(session, players.playerId)
         if (wanted <= 0) return
         openGalleryReview(source, wanted, renewal = false)
     }
@@ -397,6 +404,20 @@ class GameController(
         showRenewalOffer()
     }
 
+    /**
+     * The renewal offer accepted through the system picker, by a player who shares no gallery: the
+     * photos they picked are reviewed alone, as a renewal, before they join the pool. Picking none
+     * leaves the offer as it was.
+     */
+    fun acceptRenewalFromPicker(uris: List<String>) {
+        val offer = _uiState.value.renewalOffer ?: return
+        if (review != null || uris.isEmpty()) return
+        val pool = newPool(gallery = null, wanted = offer.newPhotos, renewal = true)
+        review = pool
+        changeReview(pool) { pool.addPicked(uris) }
+        showRenewalOffer()
+    }
+
     /** The player turns the renewal down: it is offered again once more of their photos came up. */
     fun declineRenewal() {
         renewalDeclinedAt = shownPhotos.size - renewedFor
@@ -409,15 +430,8 @@ class GameController(
      */
     fun reviewPickedPhotos(uris: List<String>) {
         val session = _uiState.value.session ?: return
-        val pool = review ?: PoolUnderReview(
-            gallery = null,
-            classifier = sorting,
-            cache = analysisCache,
-            wanted = photosStillWanted(session).coerceAtLeast(0),
-            alreadySent = pickedPhotos::contains,
-            sentFromGallery = confirmedFromGallery,
-            turnedDown = turnedDown
-        ).also { review = it }
+        val pool = review ?: newPool(gallery = null, wanted = photosStillWanted(session, players.playerId).coerceAtLeast(0))
+            .also { review = it }
         changeReview(pool) { pool.addPicked(uris) }
     }
 
@@ -528,24 +542,21 @@ class GameController(
         watchJob = scope.launch { states.collect(render) }
     }
 
-    /** As many photos as the player still needs to reach the session's minimum, or the default one. */
-    private fun photosStillWanted(session: Session): Int {
-        val imported = session.manifestSizes[players.playerId] ?: 0
-        val target = (session.mode.importConstraint as? MinimumPhotosConstraint)?.minCount ?: DEFAULT_MIN_PHOTOS
-        return target - imported
-    }
+
+    /** A pool to review that never draws a photo already sent or turned down in the session. */
+    private fun newPool(gallery: MediaSource?, wanted: Int, renewal: Boolean = false) = PoolUnderReview(
+        gallery = gallery,
+        classifier = sorting,
+        cache = analysisCache,
+        wanted = wanted,
+        alreadySent = pickedPhotos::contains,
+        sentFromGallery = confirmedFromGallery,
+        turnedDown = turnedDown,
+        renewal = renewal
+    )
 
     private fun openGalleryReview(source: MediaSource, wanted: Int, renewal: Boolean) {
-        val pool = PoolUnderReview(
-            gallery = source,
-            classifier = sorting,
-            cache = analysisCache,
-            wanted = wanted,
-            alreadySent = pickedPhotos::contains,
-            sentFromGallery = confirmedFromGallery,
-            turnedDown = turnedDown,
-            renewal = renewal
-        )
+        val pool = newPool(source, wanted, renewal)
         review = pool
         changeReview(pool) {
             if (pool.draw(wanted, players.importFilters.chain(clock())) < wanted) reportShort(pool)
@@ -693,4 +704,11 @@ class GameController(
         /** A renewal is offered once the photos shown make 1 / this of the pool: a third (spec §4). */
         const val RENEWAL_DENOMINATOR = 3
     }
+}
+
+/** As many photos as [playerId] still needs to reach the session's minimum, or the default one. */
+internal fun photosStillWanted(session: Session, playerId: String): Int {
+    val imported = session.manifestSizes[playerId] ?: 0
+    val target = (session.mode.importConstraint as? MinimumPhotosConstraint)?.minCount ?: DEFAULT_MIN_PHOTOS
+    return target - imported
 }

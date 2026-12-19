@@ -1,0 +1,107 @@
+package com.randompic.android.ui
+
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.randompic.android.ui.theme.RandomPicTheme
+import com.randompic.app.RenewalOffer
+import com.randompic.game.GameModePresets
+import com.randompic.model.Player
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import kotlin.test.assertEquals
+
+/**
+ * The photos in the lobby (issue #206): where each player is with theirs, the button that opens
+ * the review, and the renewal offer once a third of the player's photos came up. On a phone tall
+ * enough for the offer and the buttons under the lobby's header.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [36], qualifiers = "w360dp-h720dp")
+class LobbyPhotosTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val players = listOf(
+        Player("alice", "Alice", "local", isHost = true),
+        Player("bob", "Bob", "e1", isHost = false),
+        Player("chloe", "Chloé", "e2", isHost = false)
+    )
+    private val taps = mutableListOf<String>()
+
+    private fun lobby(canChoosePhotos: Boolean = true, renewalOffer: RenewalOffer? = null) = compose.setContent {
+        RandomPicTheme {
+            LobbyScreen(
+                players = players,
+                manifestSizes = mapOf("alice" to 0, "bob" to 50, "chloe" to 12),
+                isHost = false,
+                currentMode = GameModePresets.Competitive,
+                modes = GameModePresets.beta,
+                canStart = false,
+                onChoosePhotosClicked = { taps += "choose" },
+                onStartGameClicked = {},
+                onModeChanged = {},
+                onBackClicked = {},
+                canChoosePhotos = canChoosePhotos,
+                renewalOffer = renewalOffer,
+                onRenewalAccepted = { taps += "renew" },
+                onRenewalDeclined = { taps += "not now" }
+            )
+        }
+    }
+
+    @Test
+    fun eachPlayerShowsAsChoosingThenReadyWithTheirCount() {
+        lobby()
+
+        compose.onNodeWithText("choosing their photos…").assertExists()
+        compose.onNodeWithText("ready (50)").assertExists()
+        compose.onNodeWithText("12 photos").assertExists()
+    }
+
+    @Test
+    fun thePlayerOpensTheReviewToChooseTheirPhotos() {
+        lobby()
+
+        compose.onNodeWithText("CHOOSE MY PHOTOS").performClick()
+
+        assertEquals(listOf("choose"), taps)
+    }
+
+    @Test
+    fun onceThePoolIsConfirmedThereIsNothingMoreToChoose() {
+        lobby(canChoosePhotos = false)
+
+        compose.onNodeWithText("MY PHOTOS ARE READY").assertIsNotEnabled()
+    }
+
+    @Test
+    fun theRenewalSaysHowManyPhotosCameUpAndIsUpToThePlayer() {
+        lobby(canChoosePhotos = false, renewalOffer = RenewalOffer(shownPhotos = 17, newPhotos = 17))
+
+        compose.onNodeWithTag(TestTags.RENEWAL_OFFER).assertExists()
+        compose.onNodeWithText("17 of your photos have already come up. Add new ones to keep the surprise?").assertExists()
+        compose.onNodeWithText("Not now").performClick()
+        compose.onNodeWithText("ADD 17 PHOTOS").performClick()
+
+        assertEquals(listOf("not now", "renew"), taps)
+    }
+
+    @Test
+    @Config(qualifiers = "fr-w360dp-h720dp")
+    fun inFrenchThePlayersChooseThenAreReady() {
+        lobby(renewalOffer = RenewalOffer(shownPhotos = 1, newPhotos = 1))
+
+        compose.onNodeWithText("choisit ses photos…").assertExists()
+        compose.onNodeWithText("prêt (50)").assertExists()
+        compose.onNodeWithText("1 de tes photos est déjà passée. En ajouter de nouvelles pour garder la surprise ?").assertExists()
+        compose.onNodeWithText("AJOUTER 1 PHOTO").assertExists()
+        compose.onNodeWithText("CHOISIR MES PHOTOS").assertExists()
+    }
+}

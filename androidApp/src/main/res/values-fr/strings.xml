@@ -36,7 +36,11 @@
     <!-- Lobby -->
     <string name="session_lobby">Salon de la partie</string>
     <string name="waiting_for_players">En attente des joueurs…</string>
-    <string name="import_photos">IMPORTER DES PHOTOS</string>
+    <string name="choose_photos">CHOISIR MES PHOTOS</string>
+    <string name="photos_chosen">MES PHOTOS SONT PRÊTES</string>
+    <string name="player_choosing">choisit ses photos…</string>
+    <string name="player_ready">prêt (%1$d)</string>
+    <string name="renewal_decline">Pas maintenant</string>
     <string name="start_game">LANCER LA PARTIE</string>
     <string name="host_configuring">L’hôte prépare la partie…</string>
     <string name="gallery_title">Apporte tes photos</string>

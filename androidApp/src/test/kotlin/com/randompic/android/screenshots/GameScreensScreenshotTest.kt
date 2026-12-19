@@ -24,6 +24,7 @@ import com.randompic.android.ui.ScoreScreen
 import com.randompic.android.ui.StartScreen
 import com.randompic.android.ui.TestTags
 import com.randompic.android.ui.theme.RandomPicTheme
+import com.randompic.app.RenewalOffer
 import com.randompic.game.GameModePresets
 import com.randompic.licenses.EmbeddedNotice
 import com.randompic.licenses.License
@@ -71,15 +72,16 @@ class GameScreensScreenshotTest {
     private fun Start() =
         StartScreen("Alice", discovering = false, connecting = false, endpoints = emptyList(), {}, {}, {}, {}, {})
 
+    /** The host still chooses their photos, Bob is ready, Chloé confirmed too few. */
     @Composable
     private fun LobbyAsHost() = LobbyScreen(
         players = listOf(alice, bob, chloe),
-        manifestSizes = mapOf("alice" to 3, "bob" to 1, "chloe" to 0),
+        manifestSizes = mapOf("alice" to 0, "bob" to 50, "chloe" to 12),
         isHost = true,
         currentMode = GameModePresets.Competitive,
         modes = GameModePresets.beta,
         canStart = true,
-        onImportClicked = {},
+        onChoosePhotosClicked = {},
         onStartGameClicked = {},
         onModeChanged = {},
         onBackClicked = {},
@@ -167,17 +169,41 @@ class GameScreensScreenshotTest {
     fun lobbyAsGuest() = capture("lobby_guest") {
         LobbyScreen(
             players = listOf(alice, bob),
-            manifestSizes = mapOf("alice" to 3, "bob" to 2),
+            manifestSizes = mapOf("alice" to 50, "bob" to 0),
             isHost = false,
             currentMode = GameModePresets.Competitive,
             modes = GameModePresets.beta,
             canStart = false,
-            onImportClicked = {},
+            onChoosePhotosClicked = {},
             onStartGameClicked = {},
             onModeChanged = {},
             onBackClicked = {}
         )
     }
+
+    /** A guest whose photos are confirmed, after a game that showed 17 of them (spec §4). */
+    @Composable
+    private fun LobbyWithARenewal() = LobbyScreen(
+        players = listOf(alice, bob),
+        manifestSizes = mapOf("alice" to 50, "bob" to 50),
+        isHost = false,
+        currentMode = GameModePresets.Competitive,
+        modes = GameModePresets.beta,
+        canStart = false,
+        onChoosePhotosClicked = {},
+        onStartGameClicked = {},
+        onModeChanged = {},
+        onBackClicked = {},
+        canChoosePhotos = false,
+        renewalOffer = RenewalOffer(shownPhotos = 17, newPhotos = 17)
+    )
+
+    @Test
+    fun lobbyWithARenewal() = capture("lobby_renewal") { LobbyWithARenewal() }
+
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR)
+    fun lobbyWithARenewalInFrench() = capture("lobby_renewal_fr") { LobbyWithARenewal() }
 
     @Test
     fun roundWhileThePhotoArrives() = capture("round_loading") { RoundWhileThePhotoArrives() }
