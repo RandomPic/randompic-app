@@ -338,36 +338,43 @@ private fun MinimumPhotosRow(
 @Composable
 private fun PlayerRow(name: String, confirmed: Int?, isShort: Boolean) {
     val colors = MaterialTheme.colorScheme
+    val nameText = @Composable { modifier: Modifier ->
+        Text(text = name, style = MaterialTheme.typography.titleMedium, color = colors.onSurface, modifier = modifier)
+    }
+    val statusText = @Composable { modifier: Modifier, align: TextAlign ->
+        Text(
+            text = when {
+                confirmed == null -> stringResource(R.string.player_choosing)
+                isShort -> pluralStringResource(R.plurals.photos_imported, confirmed, confirmed)
+                else -> stringResource(R.string.player_ready, confirmed)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = when {
+                confirmed == null -> colors.onSurfaceVariant
+                isShort -> colors.error
+                else -> colors.secondary
+            },
+            textAlign = align,
+            modifier = modifier
+        )
+    }
+    // At least 64 dp, taller when large text wraps; the content stays centred.
+    val padding = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 8.dp)
     Card(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)),
         colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant)
     ) {
-        // At least 64 dp, taller when large text wraps; the content stays centred.
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = name,
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.onSurface,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                text = when {
-                    confirmed == null -> stringResource(R.string.player_choosing)
-                    isShort -> pluralStringResource(R.plurals.photos_imported, confirmed, confirmed)
-                    else -> stringResource(R.string.player_ready, confirmed)
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = when {
-                    confirmed == null -> colors.onSurfaceVariant
-                    isShort -> colors.error
-                    else -> colors.secondary
-                },
-                textAlign = TextAlign.End,
-                modifier = Modifier.padding(start = 12.dp)
-            )
+        if (LocalDensity.current.fontScale >= LARGE_TEXT_SCALE) {
+            // At large font sizes, side by side, the status would squeeze the name letter by letter.
+            Column(modifier = padding, verticalArrangement = Arrangement.Center) {
+                nameText(Modifier)
+                statusText(Modifier, TextAlign.Start)
+            }
+        } else {
+            Row(modifier = padding, verticalAlignment = Alignment.CenterVertically) {
+                nameText(Modifier.weight(1f))
+                statusText(Modifier.padding(start = 12.dp), TextAlign.End)
+            }
         }
     }
 }
@@ -387,21 +394,16 @@ private fun RenewalCard(offer: RenewalOffer, onAccepted: () -> Unit, onDeclined:
                 style = MaterialTheme.typography.bodyLarge,
                 color = colors.onSurface
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(onClick = onDeclined) {
-                    Text(stringResource(R.string.renewal_decline), color = colors.secondary)
-                }
-                Button(onClick = onAccepted, colors = mainButtonColors()) {
-                    Text(
-                        text = pluralStringResource(R.plurals.renewal_accept, offer.newPhotos, offer.newPhotos),
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
-                }
+            // One above the other: side by side, the French labels would not fit on one line.
+            Button(onClick = onAccepted, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), colors = mainButtonColors()) {
+                Text(
+                    text = pluralStringResource(R.plurals.renewal_accept, offer.newPhotos, offer.newPhotos),
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+            }
+            TextButton(onClick = onDeclined, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text(stringResource(R.string.renewal_decline), color = colors.secondary)
             }
         }
     }

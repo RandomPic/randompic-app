@@ -65,7 +65,7 @@ abstract class StoreScreenshotsTest(private val language: String) {
             compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag(TestTags.ROUND_PHOTO)).fetchSemanticsNodes().isNotEmpty() }
         }
         compose.waitForIdle()
-        reportingScreenshotFailure("store_${language}_$name") { compose.onRoot().captureRoboImage(path(name)) }
+        reportingScreenshotFailure("store_${language}_$name", name) { compose.onRoot().captureRoboImage(path(name)) }
     }
 
     @Test
@@ -119,7 +119,7 @@ abstract class StoreScreenshotsTest(private val language: String) {
         }
         compose.waitForIdle()
         // The dialog is a window of its own: capture the whole screen, not one compose root.
-        reportingScreenshotFailure("store_${language}_5-filters") { captureScreenRoboImage(path("5-filters")) }
+        reportingScreenshotFailure("store_${language}_5-filters", "5-filters") { captureScreenRoboImage(path("5-filters")) }
     }
 }
 

@@ -31,13 +31,19 @@ fun referencePath(name: String) = "src/test/screenshots/$name.png"
  * test reports, but they can read its log, decode the images from it, and, after an intended
  * change, take the new capture as the reference.
  */
-fun reportingScreenshotFailure(name: String, block: () -> Unit) {
+fun reportingScreenshotFailure(name: String, block: () -> Unit) = reportingScreenshotFailure(name, name, block)
+
+/**
+ * [reportingScreenshotFailure] for a reference whose file is not named [name]: Roborazzi names its
+ * compare image after the reference file, [fileName] without its extension.
+ */
+fun reportingScreenshotFailure(name: String, fileName: String, block: () -> Unit) {
     try {
         block()
     } catch (failure: AssertionError) {
-        val compare = java.io.File("build/outputs/roborazzi/${name}_compare.png")
+        val compare = java.io.File("build/outputs/roborazzi/${fileName}_compare.png")
         if (!compare.isFile) throw failure
-        val actual = java.io.File("build/outputs/roborazzi/${name}_actual.png")
+        val actual = java.io.File("build/outputs/roborazzi/${fileName}_actual.png")
         val actualBlock = if (actual.isFile) {
             "\nBEGIN-SCREENSHOT-ACTUAL $name\n${base64(actual)}\nEND-SCREENSHOT-ACTUAL $name"
         } else {
