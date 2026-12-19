@@ -91,10 +91,12 @@ struct StoreScreenView: View {
         }
     }
 
+    /// Two albums, so that the list ends on the screen in both languages: a third one was cut in
+    /// half by the bottom of the English screen.
     private var albums: [AlbumLine] {
         french
-            ? [AlbumLine(name: "Vacances 2026", count: 214), AlbumLine(name: "Recettes", count: 38), AlbumLine(name: "Travail", count: 12)]
-            : [AlbumLine(name: "Holidays 2026", count: 214), AlbumLine(name: "Recipes", count: 38), AlbumLine(name: "Work", count: 12)]
+            ? [AlbumLine(name: "Vacances 2026", count: 214), AlbumLine(name: "Recettes", count: 38)]
+            : [AlbumLine(name: "Holidays 2026", count: 214), AlbumLine(name: "Recipes", count: 38)]
     }
 
     /// The defaults (screenshots, documents and screens left out), from the last year, the recipes
