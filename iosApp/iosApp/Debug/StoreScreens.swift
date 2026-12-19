@@ -82,11 +82,11 @@ struct StoreScreenView: View {
                 isHost: true, showScores: true, onReturnToLobby: {}
             )
         case .filters:
+            // Without the sorting settings, which sit below the screen: their heading was cut in
+            // half by the bottom of the English screen.
             ImportFiltersView(
                 filters: filters, albums: albums, canChooseAlbums: true, onChange: { _ in }, onDone: {},
-                categories: ["document", "screen"],
-                analysis: AnalysisProgress(analyzed: 1_534, toAnalyze: 1_534, classifierFailed: false),
-                onAnalyzeAgain: {}, onClearAnalysis: {}
+                categories: ["document", "screen"]
             )
         }
     }
