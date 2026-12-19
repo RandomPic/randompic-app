@@ -83,6 +83,23 @@
     <string name="done">Done</string>
     <string name="leave">Leave</string>
 
+    <!-- Photo review (issue #206): nothing but the photos, no date, album or file name. -->
+    <string name="review_title">Your photos</string>
+    <string name="review_title_renewal">Your new photos</string>
+    <string name="review_hint">Tap a photo to take it out: another one takes its place. Press and hold a photo to see it large.</string>
+    <string name="review_only_these">Only these photos can come up in the game, and a photo leaves your phone only if a round draws it.</string>
+    <string name="review_keep_screen">Keep your screen to yourself.</string>
+    <string name="review_drawing">Drawing your photos at random…</string>
+    <string name="review_new">NEW</string>
+    <string name="review_photo">Photo %1$d of %2$d</string>
+    <string name="review_new_photo">New photo %1$d of %2$d</string>
+    <string name="review_turn_down">Take out</string>
+    <string name="review_enlarge">Enlarge</string>
+    <string name="review_enlarged">Enlarged photo</string>
+    <string name="review_close">Close</string>
+    <string name="review_undo">Undo</string>
+    <string name="review_pick_more">Pick more photos</string>
+
     <!-- Round -->
     <string name="whose_photo">Whose photo is this?</string>
     <string name="submit_vote">SUBMIT VOTE</string>

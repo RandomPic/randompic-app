@@ -81,6 +81,23 @@
     <string name="done">OK</string>
     <string name="leave">Quitter</string>
 
+    <!-- Revue des photos (issue #206) : rien que les photos, ni date, ni album, ni nom de fichier. -->
+    <string name="review_title">Tes photos</string>
+    <string name="review_title_renewal">Tes nouvelles photos</string>
+    <string name="review_hint">Touche une photo pour la retirer : une autre prend sa place. Appuie longuement sur une photo pour la voir en grand.</string>
+    <string name="review_only_these">Seules ces photos peuvent sortir pendant la partie, et une photo ne quitte ton téléphone que si une manche la tire.</string>
+    <string name="review_keep_screen">Garde ton écran pour toi.</string>
+    <string name="review_drawing">Tirage de tes photos au hasard…</string>
+    <string name="review_new">NOUVELLE</string>
+    <string name="review_photo">Photo %1$d sur %2$d</string>
+    <string name="review_new_photo">Nouvelle photo %1$d sur %2$d</string>
+    <string name="review_turn_down">Retirer</string>
+    <string name="review_enlarge">Agrandir</string>
+    <string name="review_enlarged">Photo agrandie</string>
+    <string name="review_close">Fermer</string>
+    <string name="review_undo">Annuler</string>
+    <string name="review_pick_more">Choisir d’autres photos</string>
+
     <!-- Round -->
     <string name="whose_photo">À qui est cette photo ?</string>
     <string name="submit_vote">VOTER</string>
