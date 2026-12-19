@@ -4,7 +4,10 @@ import com.randompic.app.simulation.FakeNetworkGames
 import com.randompic.app.simulation.MediaFiles
 import com.randompic.app.simulation.SampleImages
 import com.randompic.media.ImportFilters
+import com.randompic.media.MediaAccess
 import com.randompic.media.MediaPreparer
+import com.randompic.media.MediaSource
+import com.randompic.media.PhotoInfo
 import com.randompic.model.SessionState
 import com.randompic.session.ClientSession
 import com.randompic.session.HostSession
@@ -40,6 +43,7 @@ class GameControllerTest {
     /** Photos as files, the prepared copies included. */
     private class InMemoryFiles : MediaFiles, MediaPreparer {
         val stored = mutableMapOf<String, ByteArray>()
+        val preparedFrom = mutableListOf<String>()
         var cleared = 0
         override fun read(uri: String): ByteArray? = stored[uri]
         override fun save(mediaId: String, bytes: ByteArray): String = "file:///received/$mediaId".also { stored[it] = bytes }
@@ -47,8 +51,24 @@ class GameControllerTest {
             cleared++
             stored.keys.removeAll { !it.startsWith("content://") }
         }
-        override suspend fun prepare(sourceUri: String): String? =
-            stored[sourceUri]?.let { bytes -> "file:///prepared/${sourceUri.hashCode()}".also { stored[it] = bytes } }
+        override suspend fun prepare(sourceUri: String): String? {
+            preparedFrom += sourceUri
+            return stored[sourceUri]?.let { bytes -> "file:///prepared/${sourceUri.hashCode()}".also { stored[it] = bytes } }
+        }
+    }
+
+    /** A gallery of [size] photos, each stored with bytes of its own; every 4th is a screenshot. */
+    private class FakeGallery(size: Int, files: InMemoryFiles) : MediaSource {
+        val photos = List(size) { i ->
+            PhotoInfo(id = "p$i", uri = "content://gallery/$i", takenAtMs = null, modifiedAtMs = 0, isScreenshot = i % 4 == 0)
+        }
+
+        init {
+            photos.forEachIndexed { i, photo -> files.stored[photo.uri] = byteArrayOf(i.toByte(), (i shr 8).toByte()) }
+        }
+
+        override val access = MediaAccess.FULL
+        override suspend fun listPhotos(): List<PhotoInfo> = photos
     }
 
     /** The radio is never used here: every game is simulated. */
@@ -146,6 +166,264 @@ class GameControllerTest {
         assertEquals(Role.NONE, game.uiState.value.role)
         assertNull(game.uiState.value.session)
         assertTrue(files.stored.keys.none { it.startsWith("file:///prepared/") }, "the copies sent go with the session")
+        game.close()
+    }
+
+    // --- Reviewing the photos before they are sent (decision D1, issue #205) ---------------------
+
+    /** Hosts a game that two simulated players joined: the lobby where the review takes place. */
+    private fun TestScope.lobby(): GameController {
+        players.displayName = "Me"
+        val game = controller()
+        game.hostSimulatedGame(2)
+        repeat(2) {
+            settle(100)
+            game.acceptConnection()
+        }
+        settle()
+        return game
+    }
+
+    private fun GameController.reviewed(): List<ReviewPhoto> = assertNotNull(uiState.value.photoReview).photos
+
+    private fun GameController.myPhotosSent(): Int? = uiState.value.session?.manifestSizes?.get("me")
+
+    @Test
+    fun nothingIsPreparedOrSentBeforeThePlayerConfirms() = runTest {
+        val game = lobby()
+        val gallery = FakeGallery(80, files)
+
+        game.reviewGalleryPhotos(gallery)
+        settle()
+
+        val review = assertNotNull(game.uiState.value.photoReview)
+        assertEquals(50, review.photos.size, "the default minimum, as the simulated game asks for none")
+        assertEquals(50, review.wanted)
+        assertFalse(review.drawing)
+        assertTrue(review.photos.none { it.isNew })
+        assertEquals(50, review.photos.map { it.uri }.toSet().size, "no photo twice")
+        assertTrue(review.photos.none { gallery.photos[it.uri.substringAfterLast('/').toInt()].isScreenshot })
+        assertEquals(emptyList(), files.preparedFrom, "nothing prepared during the review")
+        assertNull(game.myPhotosSent(), "no manifest during the review")
+
+        game.confirmPhotos()
+        settle()
+
+        assertNull(game.uiState.value.photoReview)
+        assertEquals(review.photos.map { it.uri }.toSet(), files.preparedFrom.toSet(), "the confirmed photos, and only them")
+        assertEquals(50, game.myPhotosSent())
+        assertTrue(game.uiState.value.canStart)
+        game.close()
+    }
+
+    @Test
+    fun aPhotoTurnedDownIsReplacedByANewOneAndUndoPutsItBack() = runTest {
+        val game = lobby()
+        game.reviewGalleryPhotos(FakeGallery(80, files))
+        settle()
+        val first = game.reviewed()
+        val refused = first[3].uri
+
+        game.turnDownPhoto(refused)
+        settle()
+        val replacement = game.reviewed()[3]
+        assertTrue(replacement.isNew)
+        assertTrue(replacement.uri !in first.map { it.uri }, "never a photo already in the pool")
+        assertEquals(first.filterIndexed { i, _ -> i != 3 }, game.reviewed().filterIndexed { i, _ -> i != 3 })
+
+        game.turnDownPhoto(replacement.uri)
+        settle()
+        val second = game.reviewed()[3]
+        assertTrue(second.uri != refused && second.uri != replacement.uri, "never a photo turned down")
+        assertTrue(game.uiState.value.photoReview!!.canUndo)
+
+        game.undoTurnDown()
+        settle()
+        assertEquals(replacement, game.reviewed()[3])
+        game.undoTurnDown()
+        settle()
+        assertEquals(first, game.reviewed(), "the pool as it was drawn")
+        assertFalse(game.uiState.value.photoReview!!.canUndo)
+        game.close()
+    }
+
+    @Test
+    fun turningDownPhotosUntilTheGalleryRunsOutLeavesThePoolShort() = runTest {
+        val game = lobby()
+        // 70 photos, 18 of them screenshots: 52 to draw from.
+        game.reviewGalleryPhotos(FakeGallery(70, files))
+        settle()
+
+        repeat(3) {
+            game.turnDownPhoto(game.reviewed()[it].uri)
+            settle()
+        }
+
+        assertEquals(49, game.reviewed().size, "two replacements, then none left")
+        assertEquals(GameError.GalleryShort(found = 49, wanted = 50), game.uiState.value.error)
+        game.close()
+    }
+
+    @Test
+    fun aChangedFilterReplacesOnlyThePhotosItLeavesOut() = runTest {
+        players.importFilters = ImportFilters(excludeScreenshots = false)
+        val game = lobby()
+        val gallery = FakeGallery(400, files)
+        game.reviewGalleryPhotos(gallery)
+        settle()
+        val before = game.reviewed()
+        fun isScreenshot(photo: ReviewPhoto) = gallery.photos[photo.uri.substringAfterLast('/').toInt()].isScreenshot
+        assertTrue(before.any(::isScreenshot), "a quarter of the gallery is screenshots")
+
+        game.changeImportFilters(ImportFilters(excludeScreenshots = true))
+        settle()
+
+        val after = game.reviewed()
+        assertEquals(50, after.size)
+        before.zip(after).forEach { (was, now) ->
+            if (isScreenshot(was)) {
+                assertTrue(now.isNew && !isScreenshot(now), "a screenshot gives way to a new photo")
+            } else {
+                assertEquals(was, now, "a photo the new filter keeps stays")
+            }
+        }
+        game.close()
+    }
+
+    @Test
+    fun aPhotoTurnedDownNeverLeavesThePhone() = runTest {
+        val game = lobby()
+        game.reviewGalleryPhotos(FakeGallery(80, files))
+        settle()
+        val refused = game.reviewed().first().uri
+
+        game.turnDownPhoto(refused)
+        game.confirmPhotos()
+        settle()
+
+        assertEquals(50, game.myPhotosSent())
+        assertTrue(refused !in files.preparedFrom, "never prepared, so it has no id a request could name")
+        val refusedBytes = files.stored.getValue(refused)
+        assertTrue(
+            files.stored.filterKeys { it.startsWith("file:///prepared/") }.values.none { it.contentEquals(refusedBytes) },
+            "no copy of it to send"
+        )
+        game.close()
+    }
+
+    @Test
+    fun picksFromTheSystemPickerJoinTheReviewAsASummary() = runTest {
+        val game = lobby()
+        val gallery = FakeGallery(3, files)
+
+        game.reviewPickedPhotos(gallery.photos.map { it.uri })
+        settle()
+        assertEquals(gallery.photos.map { ReviewPhoto(it.uri) }, game.reviewed())
+
+        game.turnDownPhoto(gallery.photos[1].uri)
+        settle()
+        assertEquals(listOf(gallery.photos[0].uri, gallery.photos[2].uri), game.reviewed().map { it.uri })
+        assertNull(game.uiState.value.error, "the player picked these: nothing to draw instead")
+
+        game.confirmPhotos()
+        settle()
+        assertEquals(2, game.myPhotosSent())
+        assertEquals(listOf(gallery.photos[0].uri, gallery.photos[2].uri), files.preparedFrom)
+        game.close()
+    }
+
+    @Test
+    fun thePoolDoesNotChangeDuringAGame() = runTest {
+        val game = lobby()
+        val gallery = FakeGallery(80, files)
+        game.importPhotos(listOf(gallery.photos[1].uri))
+        settle()
+        game.reviewGalleryPhotos(gallery)
+        settle()
+
+        game.startGame()
+        settle(100)
+        assertEquals(SessionState.IN_ROUND, game.uiState.value.session?.state)
+        game.confirmPhotos()
+        settle()
+
+        assertEquals(1, game.myPhotosSent(), "the photos reviewed wait for the lobby")
+        assertNotNull(game.uiState.value.photoReview)
+        game.close()
+    }
+
+    /** Plays a whole game, every photo of the pool once, and comes back to the lobby. */
+    private fun TestScope.playAGame(game: GameController) {
+        game.startGame()
+        while (game.uiState.value.session?.state == SessionState.IN_ROUND) {
+            settle()
+            assertNull(game.uiState.value.renewalOffer, "never during a game")
+            game.submitVote(game.uiState.value.session!!.players.first().id)
+            settle(100)
+            game.nextRound()
+        }
+        game.returnToLobby()
+        settle()
+    }
+
+    @Test
+    fun aThirdOfThePoolShownOffersNewPhotosReviewedAlone() = runTest {
+        val game = lobby()
+        val gallery = FakeGallery(80, files)
+        val mine = listOf(1, 2, 3, 5, 6, 7).map { gallery.photos[it].uri }
+        assertNull(game.uiState.value.confirmedPhotos("me"), "choosing their photos")
+        game.reviewPickedPhotos(mine)
+        game.confirmPhotos()
+        settle()
+        assertEquals(6, game.uiState.value.confirmedPhotos("me"))
+        assertEquals(2, game.uiState.value.confirmedPhotos("simulated-1"))
+        assertNull(game.uiState.value.renewalOffer, "nothing shown yet")
+
+        // One round per photo: the game shows all six.
+        playAGame(game)
+        assertEquals(RenewalOffer(shownPhotos = 6, newPhotos = 6), game.uiState.value.renewalOffer)
+
+        game.acceptRenewal(gallery)
+        settle()
+        val renewal = assertNotNull(game.uiState.value.photoReview)
+        assertTrue(renewal.renewal)
+        assertEquals(6, renewal.photos.size)
+        assertTrue(renewal.photos.none { it.uri in mine }, "only new photos, reviewed alone")
+        assertNull(game.uiState.value.renewalOffer)
+
+        val refused = renewal.photos.first().uri
+        game.turnDownPhoto(refused)
+        game.cancelPhotoReview()
+        settle()
+        assertNotNull(game.uiState.value.renewalOffer, "accepting is up to the player")
+        game.acceptRenewal(gallery)
+        settle()
+        assertTrue(game.reviewed().none { it.uri == refused }, "a photo turned down never comes back in the session")
+
+        game.confirmPhotos()
+        settle()
+        assertEquals(12, game.uiState.value.confirmedPhotos("me"), "added through the usual manifest")
+        assertNull(game.uiState.value.renewalOffer)
+        assertTrue(files.preparedFrom.none { it == refused })
+        game.close()
+    }
+
+    @Test
+    fun aDeclinedRenewalWaitsForMorePhotosToComeUp() = runTest {
+        val game = lobby()
+        val gallery = FakeGallery(80, files)
+        game.reviewPickedPhotos(listOf(1, 2, 3).map { gallery.photos[it].uri })
+        game.confirmPhotos()
+        settle()
+        playAGame(game)
+        assertNotNull(game.uiState.value.renewalOffer)
+
+        game.declineRenewal()
+        assertNull(game.uiState.value.renewalOffer)
+
+        // The same three photos come up again: nothing new to renew.
+        playAGame(game)
+        assertNull(game.uiState.value.renewalOffer)
         game.close()
     }
 

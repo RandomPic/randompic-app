@@ -131,6 +131,81 @@ class PhotoSelectionTest {
         assertTrue(result.isShortOf(50))
     }
 
+    // --- A varied pool, from the dates alone (spec §4, issue #204) -------------------------------
+
+    /** 2026-01-01T00:00:00Z. */
+    private val january2026 = 1_767_225_600_000L
+
+    private class DatedGallery(val photos: List<PhotoInfo>) : MediaSource {
+        override val access = MediaAccess.FULL
+        override suspend fun listPhotos(): List<PhotoInfo> = photos
+    }
+
+    private fun dated(id: String, takenAtMs: Long?) = PhotoInfo(id, "content://media/$id", takenAtMs, modifiedAtMs = 1_000L)
+
+    /** Eight photos within five seconds, then a hundred taken an hour apart. */
+    private val burstAndDays = List(8) { dated("burst$it", january2026 + it * 700L) } +
+        List(100) { dated("day$it", january2026 + (it + 1) * 3_600_000L) }
+
+    @Test
+    fun photosTakenSecondsApartCountAsOneMoment() = runTest {
+        repeat(20) { seed ->
+            val result = PhotoSelection(DatedGallery(burstAndDays), emptyList(), CountingClassifier(), InMemoryAnalysisCache(), Random(seed)).select(50)
+
+            assertEquals(50, result.photos.size)
+            assertTrue(result.photos.count { it.id.startsWith("burst") } <= 1, "seed $seed: one photo of the burst at most")
+        }
+    }
+
+    @Test
+    fun theOtherPhotosOfAMomentFillInRatherThanLeaveThePoolShort() = runTest {
+        val gallery = DatedGallery(burstAndDays.take(10))
+
+        val result = PhotoSelection(gallery, emptyList(), CountingClassifier(), InMemoryAnalysisCache(), Random(8)).select(6)
+
+        assertEquals(6, result.photos.size)
+        assertTrue(result.photos.map { it.id }.containsAll(listOf("day0", "day1")), "the separate moments first")
+    }
+
+    @Test
+    fun aReplacementNeverSharesAMomentWithThePool() = runTest {
+        val gallery = DatedGallery(burstAndDays.take(8) + dated("other", january2026 + 3_600_000L))
+        repeat(20) { seed ->
+            val result = PhotoSelection(gallery, emptyList(), CountingClassifier(), InMemoryAnalysisCache(), Random(seed))
+                .select(1, alongside = listOf(gallery.photos[0]))
+
+            assertEquals(listOf("other"), result.photos.map { it.id }, "seed $seed")
+        }
+    }
+
+    @Test
+    fun aBigMonthDoesNotFillThePool() = runTest {
+        val tripInJanuary = List(3_000) { dated("trip$it", january2026 + it * 600_000L) }
+        // About 45 photos a month from February to December, an hour apart.
+        val restOfTheYear = List(500) { i ->
+            val month = 1 + i % 11
+            dated("rest$i", january2026 + (31L * month + 1) * day + (i / 11) * 3_600_000L)
+        }
+        val gallery = DatedGallery(tripInJanuary + restOfTheYear)
+
+        val photos = PhotoSelection(gallery, emptyList(), CountingClassifier(), InMemoryAnalysisCache(), Random(9)).select(50).photos
+
+        assertEquals(50, photos.size)
+        assertTrue(photos.count { it.id.startsWith("trip") } <= 5, "January's share of 12 months, not 3 000 of 3 500")
+        val months = photos.map { (it.takenAtMs!! - january2026) / (31 * day) }.toSet()
+        assertEquals(12, months.size, "every month of the year")
+    }
+
+    @Test
+    fun undatedPhotosMakeAGroupOfTheirOwn() = runTest {
+        val gallery = DatedGallery(List(20) { dated("undated$it", null) } + List(20) { dated("march$it", january2026 + 60 * day + it * 3_600_000L) })
+
+        val photos = PhotoSelection(gallery, emptyList(), CountingClassifier(), InMemoryAnalysisCache(), Random(10)).select(10).photos
+
+        assertEquals(5, photos.count { it.takenAtMs == null }, "kept, and taken in turn with March")
+        assertEquals(5, photos.count { it.takenAtMs != null })
+    }
+
     @Test
     fun withoutCostlyFiltersNothingIsClassified() = runTest {
         val classifier = CountingClassifier()

@@ -83,7 +83,7 @@ class SessionViewTest {
 
     @Test
     fun aGuestsViewOfTheBiggestGameFitsInOneMessage() {
-        // Eight players of a hundred photos each, with the apps' 36-character ids, mid-game.
+        // Eight players of MAX_PHOTOS_PER_PLAYER photos each, with the apps' 36-character ids, mid-game.
         val players = (1..8).map { Player("player-$it-${"x".repeat(27)}", "Player number $it with a long name", "endpoint-$it", it == 1) }
         val ids = players.associate { player -> player.id to (1..MAX_PHOTOS_PER_PLAYER).map { "${player.id.take(8)}-0000-4000-8000-${it.toString().padStart(12, '0')}" } }
         val pool = ids.values.flatten()

@@ -88,7 +88,7 @@ class GameEngineTest {
     fun aPlayerBringsAtMostTheLargestMinimumOfPhotos() {
         // Audit S10: a giant manifest, or many small ones, cannot flood the pool.
         var s = session(players = listOf(host, p2))
-        s = engine.reduce(s, GameEvent.ManifestReceived("p2", (1..150).map { "b$it" }))
+        s = engine.reduce(s, GameEvent.ManifestReceived("p2", (1..MAX_PHOTOS_PER_PLAYER + 50).map { "b$it" }))
         assertEquals(MAX_PHOTOS_PER_PLAYER, s.manifestSizes["p2"])
         assertEquals((1..MAX_PHOTOS_PER_PLAYER).map { "b$it" }, s.pickPool, "the first ones are kept")
 
@@ -606,7 +606,91 @@ class GameEngineTest {
 
     @Test
     fun aPlayerCanBringTheLargestMinimum() {
-        assertEquals(MIN_PHOTOS_RANGE.last, MAX_PHOTOS_PER_PLAYER)
+        // And more: the renewals add new photos between games (spec §4).
+        assertTrue(MAX_PHOTOS_PER_PLAYER >= MIN_PHOTOS_RANGE.last)
+        assertEquals(300, MAX_PHOTOS_PER_PLAYER, "three times the largest minimum (spec §4)")
+    }
+
+    // --- Freshness across the games of a session (spec §1 and §4, issue #203) ------------------
+
+    /** Plays one round with the host alone, votes, and comes back to the lobby. Returns the photo. */
+    private fun GameEngine.playOneRound(lobby: Session): Pair<String, Session> {
+        var s = reduce(lobby, GameEvent.StartSession)
+        val photo = assertNotNull(s.currentRound).mediaItemId
+        s = reduce(s, GameEvent.VoteSubmitted("host1", "host1", 0))
+        assertEquals(SessionState.REVEAL, s.state)
+        return photo to reduce(s, GameEvent.ReturnToLobby)
+    }
+
+    @Test
+    fun aPhotoShownInAnEarlierGameComesUpAQuarterAsOften() {
+        val random = Random(2_032)
+        val lobby = session(players = listOf(host), pool = listOf("a", "b"), owners = mapOf("a" to "host1", "b" to "host1"))
+        var fresh = 0
+        var shownBefore = 0
+        repeat(4_000) {
+            // A new session each time: the first game shows one photo, the second draws again.
+            val sessionEngine = GameEngine(random = random, now = { clock })
+            val (first, back) = sessionEngine.playOneRound(lobby)
+            val (second, _) = sessionEngine.playOneRound(back)
+            if (second == first) shownBefore++ else fresh++
+        }
+
+        val ratio = fresh.toDouble() / shownBefore
+        assertTrue(ratio in 3.4..4.7, "weight 1 ÷ (1 + 3 × 1): fresh $fresh, shown before $shownBefore")
+    }
+
+    @Test
+    fun theFreshnessPenaltyIsASetting() {
+        val random = Random(2_033)
+        val lobby = session(players = listOf(host), pool = listOf("a", "b"), owners = mapOf("a" to "host1", "b" to "host1"))
+        var again = 0
+        repeat(1_000) {
+            val sessionEngine = GameEngine(random = random, now = { clock }, freshnessPenalty = 0)
+            val (first, back) = sessionEngine.playOneRound(lobby)
+            if (sessionEngine.playOneRound(back).first == first) again++
+        }
+        assertTrue(again in 420..580, "no penalty: an even draw, $again of 1 000")
+    }
+
+    @Test
+    fun aGameNeverShowsAPhotoTwiceEvenWithHistory() {
+        val sessionEngine = GameEngine(random = Random(7), now = { clock })
+        val pool = (1..6).map { "m$it" }
+        var lobby = session(players = listOf(host), pool = pool, owners = pool.associateWith { "host1" })
+        repeat(3) { lobby = sessionEngine.playOneRound(lobby).second }
+
+        var s = sessionEngine.reduce(lobby, GameEvent.StartSession)
+        val shown = mutableListOf<String>()
+        while (s.state == SessionState.IN_ROUND) {
+            shown += s.currentRound!!.mediaItemId
+            s = sessionEngine.reduce(s, GameEvent.VoteSubmitted("host1", "host1", 0))
+            s = sessionEngine.reduce(s, GameEvent.NextRound)
+        }
+        assertEquals(pool.sorted(), shown.sorted(), "each photo once in the game")
+    }
+
+    @Test
+    fun theEvenDrawBetweenPlayersStaysWithHistory() {
+        // p2's only photo was shown before: p2 still owns about half of the first rounds.
+        val random = Random(2_034)
+        val pool = listOf("h1", "h2", "h3", "b1")
+        val owners = mapOf("h1" to "host1", "h2" to "host1", "h3" to "host1", "b1" to "p2")
+        var p2First = 0
+        repeat(2_000) {
+            val sessionEngine = GameEngine(random = random, now = { clock })
+            var s = sessionEngine.reduce(session(players = listOf(host, p2), pool = pool, owners = owners), GameEvent.StartSession)
+            while (s.currentRound?.mediaItemId != "b1") {
+                s = sessionEngine.reduce(s, GameEvent.VoteSubmitted("host1", "host1", 0))
+                s = sessionEngine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", 0))
+                s = sessionEngine.reduce(s, GameEvent.NextRound)
+            }
+            s = sessionEngine.reduce(s, GameEvent.VoteSubmitted("host1", "p2", 0))
+            s = sessionEngine.reduce(s, GameEvent.VoteSubmitted("p2", "p2", 0))
+            s = sessionEngine.reduce(s, GameEvent.ReturnToLobby)
+            if (sessionEngine.reduce(s, GameEvent.StartSession).currentRound?.mediaItemId == "b1") p2First++
+        }
+        assertTrue(p2First in 900..1_100, "the player is drawn first, then their photo: $p2First of 2 000")
     }
 
     // --- Even draw (issue #28) -----------------------------------------------------------------
