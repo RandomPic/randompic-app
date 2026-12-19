@@ -14,4 +14,14 @@
         <item quantity="one">%1$ds left</item>
         <item quantity="other">%1$ds left</item>
     </plurals>
+
+    <plurals name="review_count">
+        <item quantity="one">%1$d of %2$d photos</item>
+        <item quantity="other">%1$d of %2$d photos</item>
+    </plurals>
+
+    <plurals name="review_confirm">
+        <item quantity="one">CONFIRM %1$d PHOTO</item>
+        <item quantity="other">CONFIRM MY %1$d PHOTOS</item>
+    </plurals>
 </resources>

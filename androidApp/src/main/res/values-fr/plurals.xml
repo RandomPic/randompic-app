@@ -17,4 +17,16 @@
         <item quantity="many">Encore %1$d s</item>
         <item quantity="other">Encore %1$d s</item>
     </plurals>
+
+    <plurals name="review_count">
+        <item quantity="one">%1$d photo sur %2$d</item>
+        <item quantity="many">%1$d photos sur %2$d</item>
+        <item quantity="other">%1$d photos sur %2$d</item>
+    </plurals>
+
+    <plurals name="review_confirm">
+        <item quantity="one">VALIDER %1$d PHOTO</item>
+        <item quantity="many">VALIDER MES %1$d PHOTOS</item>
+        <item quantity="other">VALIDER MES %1$d PHOTOS</item>
+    </plurals>
 </resources>

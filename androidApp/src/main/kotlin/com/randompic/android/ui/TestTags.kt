@@ -12,6 +12,12 @@ object TestTags {
     const val ANALYSIS_STATUS = "analysis_status"
     const val ANALYZE_AGAIN = "analyze_again"
     const val CLEAR_ANALYSIS = "clear_analysis"
+    const val REVIEW_THUMBNAIL = "review_thumbnail"
+    const val ENLARGED_PHOTO = "enlarged_photo"
+    const val ENLARGED_IMAGE = "enlarged_image"
+
+    /** The photo at [index] of the review, counted from 0. */
+    fun reviewPhoto(index: Int) = "review_photo_$index"
 
     fun category(category: com.randompic.media.PhotoCategory) = "category_${category.name}"
 }
