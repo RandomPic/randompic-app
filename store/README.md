@@ -15,6 +15,9 @@ La publication elle-même se fera depuis `randompic-release` (issue #58).
 | `app-store/<langue>/description.txt` | Description (4 000), la même que sur Google Play. |
 | `app-store/<langue>/keywords.txt` | Mots-clés séparés par des virgules (100), sans ceux du nom ni du sous-titre. |
 
+| `play/screenshots/<langue>/*.png` | Captures de la fiche Google Play, 1080 × 1920 (9:16), dans l'ordre de leur nom. |
+| `photos/round.jpg` | La photo montrée dans les captures. |
+
 Langues : `fr-FR` et `en-US`. Les noms de fichiers sont ceux de fastlane (`supply` pour Google Play,
 `deliver` pour l'App Store), pour que la publication puisse les reprendre tels quels.
 
@@ -28,3 +31,14 @@ iOS (`iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/`) après un changement ;
 et son Chromium. `node scripts/render-app-icon.mjs --check` vérifie leur taille et leur format sans
 navigateur, et `LauncherIconTest` (tests unitaires Android) qu'elles montrent toujours le dessin des
 vecteurs : un vecteur changé sans redessiner les PNG fait échouer ce test.
+
+## Captures
+
+`StoreScreenshotsTest` (tests unitaires Android) dessine les captures de Google Play sur la JVM et
+les compare à celles de `play/screenshots/`, comme les autres captures d'écran. Après un changement
+d'écran voulu, `./gradlew :androidApp:testDebugUnitTest -PrecordScreenshots` les redessine : relis
+les PNG avant de les ajouter.
+
+`photos/round.jpg` est un dessin du corpus de test (`testdata/photos/group-02.jpg`, CC0), gardé
+pour l'instant. Il pourra être remplacé plus tard par une photo libre de droits (CC0), sans personne
+reconnaissable, dont la source sera notée ici ; il faudra alors redessiner les captures.
