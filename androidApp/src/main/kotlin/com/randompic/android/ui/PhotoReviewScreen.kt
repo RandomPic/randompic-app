@@ -89,7 +89,9 @@ fun PhotoReviewScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     /** Opens the system picker for more photos while the pool is short; null hides the button. */
-    onPickMore: (() -> Unit)? = null
+    onPickMore: (() -> Unit)? = null,
+    /** Opens the photo filters: a changed filter replaces only the photos it leaves out. Null hides it. */
+    onFiltersClicked: (() -> Unit)? = null
 ) {
     val thumbnails = remember { ThumbnailCache(THUMBNAIL_SIDE_PX, THUMBNAIL_CACHE_BYTES) }
     // The photo shown large: held while the finger stays down, or opened by TalkBack until closed.
@@ -104,8 +106,15 @@ fun PhotoReviewScreen(
     Box(modifier = modifier.fillMaxSize()) {
         ScreenBackground {
             Column(modifier = Modifier.fillMaxSize()) {
-                TextButton(onClick = onBack) {
-                    Text(stringResource(R.string.back), color = colors.onBackground)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = onBack) {
+                        Text(stringResource(R.string.back), color = colors.onBackground)
+                    }
+                    if (onFiltersClicked != null) {
+                        TextButton(onClick = onFiltersClicked, modifier = Modifier.testTag(TestTags.FILTERS_BUTTON)) {
+                            Text(stringResource(R.string.filters_button), color = colors.secondary)
+                        }
+                    }
                 }
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(96.dp),

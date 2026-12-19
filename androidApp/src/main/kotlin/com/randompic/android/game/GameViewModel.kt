@@ -79,6 +79,24 @@ class GameViewModel(
 
     fun importPhotos(uris: List<String>) = controller.importPhotos(uris)
 
+    fun reviewGalleryPhotos(source: MediaSource) = controller.reviewGalleryPhotos(source)
+
+    fun reviewPickedPhotos(uris: List<String>) = controller.reviewPickedPhotos(uris)
+
+    fun turnDownPhoto(uri: String) = controller.turnDownPhoto(uri)
+
+    fun undoTurnDown() = controller.undoTurnDown()
+
+    fun confirmPhotos() = controller.confirmPhotos()
+
+    fun cancelPhotoReview() = controller.cancelPhotoReview()
+
+    fun acceptRenewal(source: MediaSource) = controller.acceptRenewal(source)
+
+    fun acceptRenewalFromPicker(uris: List<String>) = controller.acceptRenewalFromPicker(uris)
+
+    fun declineRenewal() = controller.declineRenewal()
+
     fun changeMode(mode: GameMode) = controller.changeMode(mode)
 
     fun changeMinimumPhotos(minCount: Int) = controller.changeMinimumPhotos(minCount)

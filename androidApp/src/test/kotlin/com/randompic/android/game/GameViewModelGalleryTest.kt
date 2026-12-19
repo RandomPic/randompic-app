@@ -109,6 +109,23 @@ class GameViewModelGalleryTest {
     }
 
     @Test
+    fun theReviewSendsNothingUntilThePlayerConfirms() {
+        hostLobby(minimum = 20)
+
+        viewModel.reviewGalleryPhotos(FakeGallery(100))
+        val drawn = viewModel.uiState.value.photoReview?.photos.orEmpty().map { it.uri }
+        assertEquals(20, drawn.size)
+        assertTrue(offeredUris().isEmpty(), "nothing sent before confirming")
+
+        viewModel.turnDownPhoto(drawn.first())
+        viewModel.undoTurnDown()
+        viewModel.confirmPhotos()
+
+        assertEquals(drawn.map { it.replace("content://", "prepared://") }.toSet(), offeredUris().toSet())
+        assertNull(viewModel.uiState.value.photoReview)
+    }
+
+    @Test
     fun withoutAMinimumTheGalleryBringsFifty() {
         hostLobby(minimum = null)
 

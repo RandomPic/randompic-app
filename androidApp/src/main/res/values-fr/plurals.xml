@@ -29,4 +29,16 @@
         <item quantity="many">VALIDER MES %1$d PHOTOS</item>
         <item quantity="other">VALIDER MES %1$d PHOTOS</item>
     </plurals>
+
+    <plurals name="renewal_offer">
+        <item quantity="one">%1$d de tes photos est déjà passée. En ajouter de nouvelles pour garder la surprise ?</item>
+        <item quantity="many">%1$d de tes photos sont déjà passées. En ajouter de nouvelles pour garder la surprise ?</item>
+        <item quantity="other">%1$d de tes photos sont déjà passées. En ajouter de nouvelles pour garder la surprise ?</item>
+    </plurals>
+
+    <plurals name="renewal_accept">
+        <item quantity="one">AJOUTER %1$d PHOTO</item>
+        <item quantity="many">AJOUTER %1$d PHOTOS</item>
+        <item quantity="other">AJOUTER %1$d PHOTOS</item>
+    </plurals>
 </resources>

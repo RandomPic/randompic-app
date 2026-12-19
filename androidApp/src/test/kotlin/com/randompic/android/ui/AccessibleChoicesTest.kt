@@ -52,7 +52,7 @@ class AccessibleChoicesTest {
                 currentMode = GameModePresets.Competitive,
                 modes = GameModePresets.beta,
                 canStart = false,
-                onImportClicked = {},
+                onChoosePhotosClicked = {},
                 onStartGameClicked = {},
                 onModeChanged = onModeChanged,
                 onBackClicked = {}

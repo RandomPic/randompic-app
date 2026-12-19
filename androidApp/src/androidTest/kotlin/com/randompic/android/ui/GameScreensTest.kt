@@ -121,7 +121,7 @@ class GameScreensTest {
             currentMode = mode,
             modes = GameModePresets.beta,
             canStart = canStart,
-            onImportClicked = { taps += "import" },
+            onChoosePhotosClicked = { taps += "import" },
             onStartGameClicked = { taps += "start" },
             onModeChanged = { taps += "mode ${it.name}" },
             onBackClicked = { taps += "leave" },
@@ -161,7 +161,7 @@ class GameScreensTest {
         compose.onNodeWithText("Bob").assertIsDisplayed()
         compose.onNodeWithText("3 photos").assertIsDisplayed()
         compose.onNodeWithText("1 photo").assertIsDisplayed()
-        compose.onNodeWithText("IMPORT PHOTOS").performClick()
+        compose.onNodeWithText("CHOOSE MY PHOTOS").performClick()
         compose.onNodeWithText("Leave").performClick()
         assertEquals(listOf("import", "leave"), taps)
     }

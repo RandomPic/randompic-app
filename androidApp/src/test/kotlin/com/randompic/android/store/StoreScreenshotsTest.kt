@@ -89,11 +89,12 @@ abstract class StoreScreenshotsTest(private val language: String) {
             currentMode = GameModePresets.Competitive,
             modes = GameModePresets.beta,
             canStart = true,
-            onImportClicked = {},
+            onChoosePhotosClicked = {},
             onStartGameClicked = {},
             onModeChanged = {},
             onBackClicked = {},
-            onFiltersClicked = {}
+            onFiltersClicked = {},
+            canChoosePhotos = false
         )
     }
 

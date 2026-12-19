@@ -46,14 +46,19 @@ fun GameApp(viewModel: GameViewModel) {
     var permissionsDenied by remember { mutableStateOf(false) }
     val withNearbyPermissions = rememberNearbyPermissionGate(onDenied = { permissionsDenied = true })
 
-    // The system picker: the fallback of decision D1 when the gallery is not shared.
+    // The system picker: the fallback of decision D1 when the gallery is not shared. What the
+    // player picks joins the review, or answers the renewal offer with a review of its own.
     val pickPhotos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
-        viewModel.importPhotos(uris.map { it.toString() })
+        if (uris.isNotEmpty()) viewModel.reviewPickedPhotos(uris.map { it.toString() })
     }
-    val importPhotos = rememberGalleryImport(
-        onGallery = viewModel::importFromGallery,
-        onPicker = { pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-    )
+    val pickRenewal = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        viewModel.acceptRenewalFromPicker(uris.map { it.toString() })
+    }
+    val onlyImages = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+    val pickMore = { pickPhotos.launch(onlyImages) }
+    // Both draw from the gallery when the player shares it (decision D1), for a review (issue #206).
+    val choosePhotos = rememberGalleryImport(onGallery = viewModel::reviewGalleryPhotos, onPicker = pickMore)
+    val acceptRenewal = rememberGalleryImport(onGallery = viewModel::acceptRenewal, onPicker = { pickRenewal.launch(onlyImages) })
     // The filters sort the gallery's photos: a build without gallery access has nothing to filter.
     val context = LocalContext.current
     val galleryDeclared = remember(context) { GalleryPermissions.declared(context) }
@@ -96,6 +101,15 @@ fun GameApp(viewModel: GameViewModel) {
         // Screens draw edge to edge and keep clear of the system bars themselves.
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
+        // The filters open over the lobby or over the review, whose photos they sort.
+        val openFilters: (() -> Unit)? = if (galleryDeclared) {
+            {
+                gallerySource(context)?.let(viewModel::loadGalleryAlbums)
+                showFilters = true
+            }
+        } else {
+            null
+        }
         if (showFilters) {
             ImportFiltersDialog(
                 filters = state.importFilters,
@@ -142,28 +156,41 @@ fun GameApp(viewModel: GameViewModel) {
                 onLicensesClicked = { showLicenses = true }
             )
 
-            SessionState.LOBBY -> LobbyScreen(
-                players = session.players,
-                manifestSizes = session.manifestSizes,
-                isHost = state.isHost,
-                currentMode = session.mode,
-                modes = viewModel.availableModes,
-                canStart = state.canStart,
-                onImportClicked = importPhotos,
-                onStartGameClicked = viewModel::startGame,
-                onModeChanged = viewModel::changeMode,
-                onBackClicked = viewModel::leaveSession,
-                modifier = modifier,
-                onMinimumPhotosChanged = viewModel::changeMinimumPhotos,
-                onFiltersClicked = if (galleryDeclared) {
-                    {
-                        gallerySource(context)?.let(viewModel::loadGalleryAlbums)
-                        showFilters = true
-                    }
+            SessionState.LOBBY -> {
+                val review = state.photoReview
+                if (review != null) {
+                    PhotoReviewScreen(
+                        review = review,
+                        onPhotoTurnedDown = viewModel::turnDownPhoto,
+                        onUndo = viewModel::undoTurnDown,
+                        onConfirm = viewModel::confirmPhotos,
+                        onBack = viewModel::cancelPhotoReview,
+                        modifier = modifier,
+                        onPickMore = pickMore,
+                        onFiltersClicked = openFilters
+                    )
                 } else {
-                    null
+                    LobbyScreen(
+                        players = session.players,
+                        manifestSizes = session.manifestSizes,
+                        isHost = state.isHost,
+                        currentMode = session.mode,
+                        modes = viewModel.availableModes,
+                        canStart = state.canStart,
+                        onChoosePhotosClicked = choosePhotos,
+                        onStartGameClicked = viewModel::startGame,
+                        onModeChanged = viewModel::changeMode,
+                        onBackClicked = viewModel::leaveSession,
+                        modifier = modifier,
+                        onMinimumPhotosChanged = viewModel::changeMinimumPhotos,
+                        onFiltersClicked = openFilters,
+                        canChoosePhotos = state.canChoosePhotos,
+                        renewalOffer = state.renewalOffer,
+                        onRenewalAccepted = acceptRenewal,
+                        onRenewalDeclined = viewModel::declineRenewal
+                    )
                 }
-            )
+            }
 
             SessionState.IN_ROUND -> RoundScreen(
                 mediaUri = state.currentRoundUri,

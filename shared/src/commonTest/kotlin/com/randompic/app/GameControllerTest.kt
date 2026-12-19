@@ -428,6 +428,58 @@ class GameControllerTest {
     }
 
     @Test
+    fun picksAnswerTheRenewalOfferOfAPlayerWithoutGallery() = runTest {
+        val game = lobby()
+        val gallery = FakeGallery(80, files)
+        game.reviewPickedPhotos(listOf(1, 2, 3, 5, 6, 7).map { gallery.photos[it].uri })
+        game.confirmPhotos()
+        settle()
+        playAGame(game)
+        assertEquals(RenewalOffer(shownPhotos = 6, newPhotos = 6), game.uiState.value.renewalOffer)
+
+        game.acceptRenewalFromPicker(emptyList())
+        settle()
+        assertNull(game.uiState.value.photoReview, "the player picked nothing")
+        assertNotNull(game.uiState.value.renewalOffer)
+
+        val picked = listOf(10, 11, 12).map { gallery.photos[it].uri }
+        game.acceptRenewalFromPicker(picked)
+        settle()
+        val renewal = assertNotNull(game.uiState.value.photoReview)
+        assertTrue(renewal.renewal)
+        assertEquals(picked, renewal.photos.map { it.uri })
+        assertEquals(6, renewal.wanted)
+        assertNull(game.uiState.value.renewalOffer)
+
+        game.confirmPhotos()
+        settle()
+        assertEquals(9, game.uiState.value.confirmedPhotos("me"))
+        assertNull(game.uiState.value.renewalOffer, "the renewal answered the photos shown so far")
+        game.close()
+    }
+
+    @Test
+    fun theLobbyOffersToChooseThePhotosUntilThePoolIsConfirmed() = runTest {
+        val game = lobby()
+        val gallery = FakeGallery(80, files)
+        assertTrue(game.uiState.value.canChoosePhotos)
+
+        game.reviewGalleryPhotos(gallery)
+        settle()
+        assertFalse(game.uiState.value.canChoosePhotos, "the review is open")
+        game.cancelPhotoReview()
+        assertTrue(game.uiState.value.canChoosePhotos)
+
+        game.reviewGalleryPhotos(gallery)
+        settle()
+        game.confirmPhotos()
+        settle()
+        assertEquals(50, game.myPhotosSent())
+        assertFalse(game.uiState.value.canChoosePhotos, "the pool reached the minimum: only a renewal adds photos")
+        game.close()
+    }
+
+    @Test
     fun withoutSimulatedGamesNothingStarts() = runTest {
         players.displayName = "Me"
         val game = controller(withSimulatedGames = false)

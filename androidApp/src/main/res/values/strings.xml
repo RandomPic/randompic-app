@@ -37,7 +37,11 @@
     <!-- Lobby -->
     <string name="session_lobby">Session Lobby</string>
     <string name="waiting_for_players">Waiting for players to join…</string>
-    <string name="import_photos">IMPORT PHOTOS</string>
+    <string name="choose_photos">CHOOSE MY PHOTOS</string>
+    <string name="photos_chosen">MY PHOTOS ARE READY</string>
+    <string name="player_choosing">choosing their photos…</string>
+    <string name="player_ready">ready (%1$d)</string>
+    <string name="renewal_decline">Not now</string>
     <string name="start_game">START GAME</string>
     <string name="host_configuring">Host is configuring the game…</string>
     <string name="gallery_title">Bring your photos</string>
