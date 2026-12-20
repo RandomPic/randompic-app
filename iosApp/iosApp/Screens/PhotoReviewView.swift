@@ -176,6 +176,9 @@ struct ReviewThumbnail: View {
                 if photo.isNew {
                     Text("NEW")
                         .font(.caption.bold())
+                        // Whole at every text size, past the photo's edge if it must: in the photo's
+                        // frame, the largest sizes cut it, which the accessibility audit fails.
+                        .fixedSize()
                         .foregroundStyle(Palette.text)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 2)
