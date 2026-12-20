@@ -147,8 +147,9 @@ struct PhotoReviewView: View {
     @ViewBuilder
     private func scrolling<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         if drawnAsImage {
-            // No scroll view can be drawn into an image: the top of the page.
-            content().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipped()
+            // No scroll view can be drawn into an image: the top of the page. Without a minimum
+            // height of 0, the frame would take the whole page's height and push the rest away.
+            content().frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top).clipped()
         } else {
             ScrollView { content() }
         }
@@ -172,6 +173,8 @@ struct ReviewThumbnail: View {
                         .padding(.vertical, 2)
                         .background(Capsule().fill(Palette.primary))
                         .padding(6)
+                        // VoiceOver says "New photo" with the photo's label already.
+                        .accessibilityHidden(true)
                 }
             }
     }
