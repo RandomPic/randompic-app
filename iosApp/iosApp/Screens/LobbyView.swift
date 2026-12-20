@@ -20,14 +20,24 @@ func modeLabel(_ name: String) -> String {
 struct PlayerLine: Identifiable, Equatable {
     let id: String
     let name: String
-    /// Photos brought in the lobby, points on the score screen.
+    /// Photos confirmed in the lobby (none while the player still chooses them), points on the
+    /// score screen.
     var count: Int = 0
 }
 
-/// The lobby: who has joined and how many photos each one brings. The host picks the mode, sets
-/// the photos each player must bring, and starts the game once `canStart`. A player still short of
-/// the minimum shows their count in red, so the room sees who must import more (decision D1).
-/// The photo import arrives with #48.
+/// The renewal the lobby offers once a third of the player's photos came up (spec §4).
+struct RenewalLine: Equatable {
+    /// The player's photos shown since the pool was last renewed.
+    let shownPhotos: Int
+    /// The new photos accepting draws.
+    let newPhotos: Int
+}
+
+/// The lobby: who has joined and where each one stands with their photos: still choosing them, or
+/// ready with how many they confirmed, never which ones (spec §4). The host picks the mode, sets the
+/// photos each player must bring, and starts the game once `canStart`. A player whose confirmed
+/// photos are short of the minimum shows their count in red, so the room sees who must bring more
+/// (decision D1).
 struct LobbyView: View {
     let players: [PlayerLine]
     let isHost: Bool
@@ -40,10 +50,16 @@ struct LobbyView: View {
     let onModeSelected: (String) -> Void
     let onMinimumChanged: (Int) -> Void
     let onLeave: () -> Void
-    /// Brings this player's photos: from the library, or the picker (decision D1).
-    let onImport: () -> Void
+    /// Opens the review of this player's photos: drawn from the library, or picked (decision D1).
+    let onChoosePhotos: () -> Void
     /// Opens this player's photo filters.
     let onFilters: () -> Void
+    /// False once this player's confirmed photos reach the minimum: only a renewal adds more.
+    var canChoosePhotos = true
+    /// The renewal this player is offered, once a third of their photos came up (spec §4).
+    var renewal: RenewalLine?
+    var onRenewalAccepted: () -> Void = {}
+    var onRenewalDeclined: () -> Void = {}
     @Environment(\.drawnAsImage) var drawnAsImage
     @Environment(\.dynamicTypeSize) var typeSize
 
@@ -57,11 +73,8 @@ struct LobbyView: View {
                     VStack(spacing: 0) {
                         header
                         ForEach(players) { player in
-                            CardRow(title: player.name) {
-                                Text("\(player.count) photos")
-                                    .foregroundStyle(minimum.map { player.count < $0 } == true ? Palette.error : Palette.textSecondary)
-                            }
-                            .padding(.bottom, 12)
+                            CardRow(title: player.name) { status(of: player) }
+                                .padding(.bottom, 12)
                         }
                         if typeSize.isAccessibilitySize {
                             actions.padding(.top, 12)
@@ -104,10 +117,29 @@ struct LobbyView: View {
         }
     }
 
+    /// Choosing their photos until they confirm them, then ready with how many: in red while short.
+    @ViewBuilder
+    private func status(of player: PlayerLine) -> some View {
+        if player.count == 0 {
+            Text("choosing their photos…").foregroundStyle(Palette.textSecondary)
+        } else if let minimum, player.count < minimum {
+            Text("\(player.count) photos").foregroundStyle(Palette.error)
+        } else {
+            Text("ready (\(player.count))").foregroundStyle(Palette.secondary)
+        }
+    }
+
     private var actions: some View {
         VStack(spacing: 0) {
-            Button("IMPORT PHOTOS", action: onImport).buttonStyle(GameButtonStyle(filled: false))
-                .accessibilityIdentifier("import_photos")
+            if let renewal {
+                renewalCard(renewal).padding(.bottom, 16)
+            }
+            Button(action: onChoosePhotos) {
+                canChoosePhotos ? Text("CHOOSE MY PHOTOS") : Text("MY PHOTOS ARE READY")
+            }
+                .buttonStyle(GameButtonStyle(filled: false))
+                .disabled(!canChoosePhotos)
+                .accessibilityIdentifier("choose_photos")
             Button("Photo filters", action: onFilters)
                 .foregroundStyle(Palette.secondary)
                 .padding(.vertical, 12)
@@ -121,6 +153,24 @@ struct LobbyView: View {
                     .wrapping()
             }
         }
+    }
+
+    /// How many of the player's photos came up, and the offer to add as many new ones (spec §4).
+    private func renewalCard(_ offer: RenewalLine) -> some View {
+        VStack(spacing: 8) {
+            Text("\(offer.shownPhotos) of your photos have already come up. Add new ones to keep the surprise?")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .wrapping()
+            // One above the other: side by side, the French labels would not fit on one line.
+            Button("ADD \(offer.newPhotos) PHOTOS", action: onRenewalAccepted).buttonStyle(GameButtonStyle())
+                .accessibilityIdentifier("accept_renewal")
+            Button("Not now", action: onRenewalDeclined).buttonStyle(TextButtonStyle())
+                .accessibilityIdentifier("decline_renewal")
+        }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Palette.surfaceVariant))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("renewal_offer")
     }
 
     @ViewBuilder

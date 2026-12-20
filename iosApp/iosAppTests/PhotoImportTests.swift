@@ -144,6 +144,64 @@ final class PhotoImportTests: XCTestCase {
         XCTAssertNil(preparer.prepareNow("https://example.com/a.jpg"), "never from the network")
     }
 
+    // MARK: - The review (issue #207)
+
+    func testAPhotoOfTheReviewIsDecodedSmallAndUpright() async throws {
+        // A camera photo lying on its side (orientation 6).
+        let original = directory.appendingPathComponent("camera.jpg")
+        try writeJPEG(to: original, width: 4000, height: 3000, properties: [kCGImagePropertyOrientation: 6])
+
+        let thumbnail = try XCTUnwrap(PhotoThumbnails.decodeFile(original.absoluteString, side: PhotoThumbnails.gridSide))
+        let width = try XCTUnwrap(thumbnail.cgImage?.width), height = try XCTUnwrap(thumbnail.cgImage?.height)
+        XCTAssertGreaterThan(height, width, "upright")
+        // 533 pixels at most on its longest side: rounded, the shortest comes to 399 or 400.
+        XCTAssertLessThanOrEqual(height, 533, "small")
+        XCTAssertGreaterThanOrEqual(width, 399, "enough to fill a square of 400 pixels")
+
+        let large = try XCTUnwrap(PhotoThumbnails.decodeFile(original.absoluteString, side: PhotoThumbnails.largeSide, fill: false))
+        XCTAssertEqual(large.cgImage?.width, 1536, "never at full size")
+        XCTAssertEqual(large.cgImage?.height, 2048)
+
+        let first = await PhotoThumbnails.image(original.absoluteString, side: PhotoThumbnails.gridSide)
+        let again = await PhotoThumbnails.image(original.absoluteString, side: PhotoThumbnails.gridSide)
+        XCTAssertNotNil(first)
+        XCTAssertTrue(first === again, "the grid's photos are decoded once")
+        XCTAssertNil(PhotoThumbnails.decodeFile("https://example.com/a.jpg", side: 400), "never from the network")
+    }
+
+    func testTheReviewSendsNothingUntilThePlayerConfirms() async throws {
+        let (game, controller, players) = simulatedLobby()
+        defer { game.release() }
+        _ = try await until("the lobby") { controller.currentUiState.session }
+        let prepared = directory.appendingPathComponent("prepared")
+
+        // Four photos in the library, one of them a screenshot, which the default filters leave out.
+        controller.reviewGalleryPhotos(source: IosMediaKt.iosMediaSource(swift: FixedLibrary(photos: try library(of: 4))))
+        let review = try await until("the photos to review") {
+            game.state.photoReview.flatMap { $0.drawing || $0.photos.isEmpty ? nil : $0 }
+        }
+        XCTAssertEqual(review.photos.count, 3)
+        XCTAssertEqual(game.state.session?.manifestSizes[players.playerId]?.intValue ?? 0, 0, "nothing offered before confirming")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: prepared.path), "nothing prepared before confirming")
+
+        // The gallery has no other photo to put in its place: the pool keeps two.
+        controller.turnDownPhoto(uri: review.photos[0].uri)
+        let turnedDown = try await until("the photo taken out") {
+            game.state.photoReview.flatMap { $0.drawing || $0.photos.count != 2 ? nil : $0 }
+        }
+        XCTAssertTrue(turnedDown.canUndo)
+        XCTAssertFalse(turnedDown.photos.contains { $0.uri == review.photos[0].uri })
+
+        controller.confirmPhotos()
+        let confirmed = try await until("the confirmed photos in the lobby") {
+            game.state.session?.manifestSizes[players.playerId].flatMap { $0.intValue == 2 ? $0 : nil }
+        }
+        XCTAssertEqual(confirmed.intValue, 2)
+        XCTAssertNil(game.state.photoReview, "the review is closed")
+        let copies = try FileManager.default.contentsOfDirectory(atPath: prepared.path)
+        XCTAssertEqual(copies.filter { $0.hasSuffix(".jpg") }.count, 2, "only the confirmed photos are prepared")
+    }
+
     // MARK: - The whole import
 
     func testTheLibraryImportDrawsThroughTheFiltersAndSendsOnlyPreparedCopies() async throws {
@@ -189,6 +247,39 @@ final class PhotoImportTests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    /// The lobby of a game against two simulated players, with no radio.
+    private func simulatedLobby() -> (GameModel, GameController, UserDefaultsPlayerStore) {
+        let players = UserDefaultsPlayerStore(defaults: UserDefaults(suiteName: "PhotoImportTests-\(UUID().uuidString)")!)
+        let controller = IosGameKt.iosGameController(
+            players: players,
+            sessions: IosSessionFactory(newTransport: { fatalError("no radio in these tests") }),
+            preparer: PhotoPreparer(directory: directory.appendingPathComponent("prepared")),
+            simulatedGames: IosGameKt.iosSimulatedGames(
+                files: SimulatedGameFiles(directory: directory.appendingPathComponent("received")),
+                sampleImages: DrawnSampleImages(),
+                resultsWaitForTheHost: false
+            ),
+            classifier: nil,
+            analysisStore: nil
+        )
+        let game = GameModel(controller: controller)
+        controller.setDisplayName(name: "Tester")
+        controller.hostSimulatedGame(simulatedPlayers: 2)
+        return (game, controller, players)
+    }
+
+    /// `count` photos of the library, as files; the last one is a screenshot.
+    private func library(of count: Int) throws -> [PhotoInfo] {
+        try (0..<count).map { index in
+            let url = directory.appendingPathComponent("library-\(index).jpg")
+            try writeJPEG(to: url, width: 1000, height: 750)
+            return PhotoInfo(
+                id: "photo-\(index)", uri: url.absoluteString, takenAtMs: nil, modifiedAtMs: 0,
+                album: nil, isScreenshot: index == count - 1, isSelfie: false
+            )
+        }
+    }
 
     private func writeJPEG(to url: URL, width: Int, height: Int, properties: [CFString: Any] = [:]) throws {
         let context = try XCTUnwrap(CGContext(

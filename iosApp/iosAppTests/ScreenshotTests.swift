@@ -16,6 +16,14 @@ final class ScreenshotTests: XCTestCase {
         PlayerLine(id: "d", name: "Chloé", count: 20),
     ]
 
+    /// The lobby's players: one ready, one still choosing their photos, one short of the minimum.
+    private let lobbyPlayers = [
+        PlayerLine(id: "a", name: "Antoine", count: 24),
+        PlayerLine(id: "b", name: "Ana", count: 0),
+        PlayerLine(id: "c", name: "Ben", count: 12),
+        PlayerLine(id: "d", name: "Chloé", count: 20),
+    ]
+
     /// A photo for the round and reveal screens: a drawn landscape, the same on every run.
     private static let photo: String = {
         let size = CGSize(width: 900, height: 1200)
@@ -64,6 +72,11 @@ final class ScreenshotTests: XCTestCase {
         try verify("lobby_guest", lobby(isHost: false))
     }
 
+    func testLobbyWithARenewalOffer() throws {
+        // This player's photos are ready: only the renewal adds more.
+        try verify("lobby_renewal", lobby(isHost: false, canChoosePhotos: false, renewal: RenewalLine(shownPhotos: 17, newPhotos: 17)))
+    }
+
     func testConnectionCode() throws {
         try verify("connection_code", ZStack {
             lobby(isHost: true)
@@ -91,6 +104,31 @@ final class ScreenshotTests: XCTestCase {
 
     func testScores() throws {
         try verify("scores", ScoreView(ranked: players.sorted { $0.count > $1.count }, isHost: false, showScores: true, onReturnToLobby: {}))
+    }
+
+    // MARK: - The review of the photos (decision D1, issue #207)
+
+    func testReview() throws {
+        try verify("review", review(Self.reviewPhotos.map { ReviewLine(uri: $0) }))
+    }
+
+    func testReviewOfAReplacement() throws {
+        // The second photo was taken out: a new one took its place, and the gallery had no more for
+        // another one taken out, so the pool is one short.
+        var photos = Self.reviewPhotos.dropLast().map { ReviewLine(uri: $0) }
+        photos[1].isNew = true
+        try verify("review_replacement", review(photos, canUndo: true, onPickMore: {}))
+    }
+
+    func testReviewOfARenewal() throws {
+        try verify("review_renewal", review(Self.reviewPhotos.prefix(17).map { ReviewLine(uri: $0, isNew: false) }, wanted: 17, renewal: true))
+    }
+
+    func testAPhotoOfTheReviewShownLarge() throws {
+        try verify("review_enlarged", PhotoReviewView(
+            photos: Self.reviewPhotos.map { ReviewLine(uri: $0) }, wanted: 50,
+            onTurnDown: { _ in }, onUndo: {}, onConfirm: {}, onBack: {}, enlarged: Self.photo
+        ))
     }
 
     func testPhotoFilters() throws {
@@ -147,6 +185,10 @@ final class ScreenshotTests: XCTestCase {
         ) { EmptyView() }, typeSize: .accessibility3)
     }
 
+    func testReviewWithLargeText() throws {
+        try verify("review_large_text", review(Self.reviewPhotos.map { ReviewLine(uri: $0) }), typeSize: .accessibility3)
+    }
+
     func testLobbyWithLargeText() throws {
         try verify("lobby_host_large_text", lobby(isHost: true), typeSize: .accessibility3)
     }
@@ -199,11 +241,42 @@ final class ScreenshotTests: XCTestCase {
         IosImportFiltersKt.storedImportFilters(defaults: UserDefaults(suiteName: "ScreenshotTests-\(UUID().uuidString)")!)
     }
 
-    private func lobby(isHost: Bool) -> LobbyView {
+    private func lobby(isHost: Bool, canChoosePhotos: Bool = true, renewal: RenewalLine? = nil) -> LobbyView {
         LobbyView(
-            players: players, isHost: isHost, modeName: "Competitive", modeNames: ["Casual", "Competitive", "Champion"],
-            minimum: 20, canStart: false, onStart: {}, onModeSelected: { _ in }, onMinimumChanged: { _ in }, onLeave: {}, onImport: {}, onFilters: {}
+            players: lobbyPlayers, isHost: isHost, modeName: "Competitive", modeNames: ["Casual", "Competitive", "Champion"],
+            minimum: 20, canStart: false, onStart: {}, onModeSelected: { _ in }, onMinimumChanged: { _ in }, onLeave: {},
+            onChoosePhotos: {}, onFilters: {}, canChoosePhotos: canChoosePhotos, renewal: renewal
         )
+    }
+
+    private func review(
+        _ photos: [ReviewLine], wanted: Int = 50, canUndo: Bool = false, renewal: Bool = false, onPickMore: (() -> Void)? = nil
+    ) -> PhotoReviewView {
+        PhotoReviewView(
+            photos: photos, wanted: wanted, canUndo: canUndo, renewal: renewal,
+            onTurnDown: { _ in }, onUndo: {}, onConfirm: {}, onBack: {}, onPickMore: onPickMore, onFilters: {}
+        )
+    }
+
+    /// 50 drawn photos for the review, each its own: a sky, a sun and a hill, in colours of their
+    /// own, the same on every run.
+    private static let reviewPhotos: [String] = (0..<50).map { index in
+        let size = CGSize(width: 300, height: 400)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let hue = CGFloat(index) / 50
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor(hue: hue, saturation: 0.35, brightness: 0.9, alpha: 1).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            UIColor(hue: 0.13, saturation: 0.7, brightness: 0.98, alpha: 1).setFill()
+            let sun = CGFloat(index % 5) * 50
+            context.cgContext.fillEllipse(in: CGRect(x: 30 + sun, y: 50 + CGFloat(index % 3) * 30, width: 70, height: 70))
+            UIColor(hue: (hue + 0.4).truncatingRemainder(dividingBy: 1), saturation: 0.55, brightness: 0.55, alpha: 1).setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: -100, y: 240 + CGFloat(index % 4) * 15, width: 500, height: 300))
+        }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("review-photo-\(index).png")
+        try? image.pngData()?.write(to: url)
+        return url.absoluteString
     }
 
     // MARK: - Capture and comparison

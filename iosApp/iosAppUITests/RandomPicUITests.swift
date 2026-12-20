@@ -51,28 +51,54 @@ final class RandomPicUITests: XCTestCase {
 
     // MARK: - Photo access (decision D1)
 
-    func testTheAppSaysWhyBeforeTheSystemAsksThenImportsFromTheLibrary() {
+    /// The photos drawn from the library are reviewed before anything is sent (issue #207): one is
+    /// taken out and another takes its place, the review passes the accessibility audit, and once
+    /// confirmed the player is no longer "choosing their photos" in the lobby.
+    func testTheAppSaysWhyBeforeTheSystemAsksThenReviewsPhotosFromTheLibrary() throws {
+        guard #available(iOS 17.0, *) else {
+            return XCTFail("the audit needs an iOS 17 simulator or newer")
+        }
         app.resetAuthorizationStatus(for: .photos)
         openLobby()
-        XCTAssertTrue(app.staticTexts["0 photos"].exists, "no photo before the import")
+        let choosing = app.staticTexts["choosing their photos…"]
+        XCTAssertTrue(choosing.exists, "no photo before the review")
 
-        app.buttons["import_photos"].tap()
+        app.buttons["choose_photos"].tap()
         let explanation = explanationAlert()
         XCTAssertTrue(explanation.buttons["Pick photos myself"].exists, "the picker stays one tap away")
         explanation.buttons["Allow access"].tap()
 
         systemButton(labelled: "Allow Full Access").tap()
 
-        // 50 photos drawn, sorted by Vision and prepared: 25 to 60 s on the CI simulator, without the
-        // Neural Engine of an iPhone.
-        XCTAssertTrue(waitUntilGone(app.staticTexts["0 photos"], timeout: 180), "photos drawn from the library")
+        // 50 photos drawn and sorted by Vision: 25 to 60 s on the CI simulator, without the Neural
+        // Engine of an iPhone.
+        let confirm = app.buttons["confirm_photos"]
+        XCTAssertTrue(wait(until: NSPredicate(format: "isEnabled == true"), on: confirm, timeout: 180),
+                      "photos drawn from the library, to review")
+        let undo = app.buttons["undo_turn_down"]
+        XCTAssertFalse(undo.isEnabled, "nothing to undo yet")
+        let first = app.buttons["review_photo_0"]
+        XCTAssertTrue(first.exists)
+        XCTAssertTrue(first.label.hasPrefix("Photo 1 of "), first.label)
+
+        first.tap()
+        XCTAssertTrue(wait(until: NSPredicate(format: "isEnabled == true"), on: undo, timeout: 60),
+                      "the photo is taken out, and can be put back")
+        XCTAssertTrue(wait(until: NSPredicate(format: "isEnabled == true"), on: confirm, timeout: 60))
+        var issues: [String] = []
+        try audit("review", into: &issues)
+
+        confirm.tap()
+        XCTAssertTrue(waitUntilGone(choosing, timeout: 180), "the confirmed photos are ready in the lobby")
+        XCTAssertTrue(app.buttons["start_game"].exists, "back in the lobby")
+        XCTAssertTrue(issues.isEmpty, "accessibility issues:\n" + issues.joined(separator: "\n"))
     }
 
     func testARefusalLeadsToThePicker() {
         app.resetAuthorizationStatus(for: .photos)
         openLobby()
 
-        app.buttons["import_photos"].tap()
+        app.buttons["choose_photos"].tap()
         let explanation = explanationAlert()
         explanation.buttons["Allow access"].tap()
         systemButton(labelled: "Don").tap() // "Don't Allow", with a typographic apostrophe.
@@ -80,14 +106,15 @@ final class RandomPicUITests: XCTestCase {
         let close = pickerCloseButton()
         XCTAssertTrue(close.waitForExistence(timeout: 20), "the system picker opens instead")
         close.tap()
-        XCTAssertTrue(app.staticTexts["0 photos"].waitForExistence(timeout: 10), "nothing imported without a choice")
+        XCTAssertTrue(app.staticTexts["choosing their photos…"].waitForExistence(timeout: 10), "nothing chosen without a choice")
+        XCTAssertFalse(app.buttons["confirm_photos"].exists, "and nothing to review")
     }
 
     func testPickingPhotosMyselfNeverAsksForTheLibrary() {
         app.resetAuthorizationStatus(for: .photos)
         openLobby()
 
-        app.buttons["import_photos"].tap()
+        app.buttons["choose_photos"].tap()
         let explanation = explanationAlert()
         explanation.buttons["Pick photos myself"].tap()
 
@@ -247,9 +274,10 @@ final class RandomPicUITests: XCTestCase {
         XCTAssertEqual(app.buttons["accept_connection"].label, "Accepter")
         acceptPlayers(2)
 
-        XCTAssertTrue(app.buttons["import_photos"].waitForExistence(timeout: 30))
-        XCTAssertEqual(app.buttons["import_photos"].label, "IMPORTER DES PHOTOS")
+        XCTAssertTrue(app.buttons["choose_photos"].waitForExistence(timeout: 30))
+        XCTAssertEqual(app.buttons["choose_photos"].label, "CHOISIR MES PHOTOS")
         XCTAssertTrue(app.staticTexts["Salon de la partie"].exists, "the lobby's title in French")
+        XCTAssertTrue(app.staticTexts["choisit ses photos…"].exists, "this player's status in French")
         printScreen(named: "french_lobby")
         var issues: [String] = []
         try audit("lobby_fr", into: &issues)
@@ -342,7 +370,7 @@ final class RandomPicUITests: XCTestCase {
         enterName("Alex")
         app.buttons["simulated_game_2"].tap()
         acceptPlayers(2)
-        XCTAssertTrue(app.buttons["import_photos"].waitForExistence(timeout: 30), "the lobby")
+        XCTAssertTrue(app.buttons["choose_photos"].waitForExistence(timeout: 30), "the lobby")
     }
 
     /// Accepts the simulated players one by one, as the host does once the codes match: until then,
