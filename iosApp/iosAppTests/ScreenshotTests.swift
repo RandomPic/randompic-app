@@ -189,6 +189,16 @@ final class ScreenshotTests: XCTestCase {
         try verify("review_large_text", review(Self.reviewPhotos.map { ReviewLine(uri: $0) }), typeSize: .accessibility3)
     }
 
+    func testTheNewMarkFollowsThePlayersTextSize() {
+        // The mark is drawn, not laid out as text: its font must still grow with the text size.
+        let usual = NewMark.font(at: .large)
+        let caption = UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large))
+        XCTAssertEqual(usual.pointSize, caption.pointSize)
+        XCTAssertTrue(usual.fontDescriptor.symbolicTraits.contains(.traitBold))
+        XCTAssertLessThan(NewMark.font(at: .xSmall).pointSize, usual.pointSize)
+        XCTAssertGreaterThan(NewMark.font(at: .accessibility3).pointSize, NewMark.font(at: .xxxLarge).pointSize)
+    }
+
     func testLobbyWithLargeText() throws {
         try verify("lobby_host_large_text", lobby(isHost: true), typeSize: .accessibility3)
     }

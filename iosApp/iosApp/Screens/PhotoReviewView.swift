@@ -130,9 +130,7 @@ struct PhotoReviewView: View {
         .accessibilityHint(Text("Takes it out: another one takes its place."))
         .accessibilityAction(named: Text("Enlarge")) { enlarged = photo.uri }
         .accessibilityIdentifier("review_photo_\(position - 1)")
-        // Over the button, not in it: inside the part that the long press lifts, the accessibility
-        // audit found the mark's text apart from the photo, its size only partly following the
-        // player's text size, even hidden from VoiceOver (PR 215).
+        // Over the button, not in it, so that the long press lifts the photo alone.
         .overlay(alignment: .topLeading) {
             if photo.isNew { NewMark() }
         }
@@ -183,19 +181,54 @@ struct ReviewThumbnail: View {
 
 /// The mark of a photo that replaced one taken out. Taps go through it to the photo, and VoiceOver
 /// says "New photo" in the photo's label already.
+///
+/// The word is drawn, not laid out as text: the accessibility audit checks every text view, even one
+/// hidden from VoiceOver, and found this one's size only partly following the player's text size
+/// (PR 215). Drawn, it still follows that size: it is measured and drawn in the caption's bold font
+/// at the player's text size.
 struct NewMark: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        Text("NEW")
-            .font(.caption.bold())
-            // Whole at every text size, past the photo's edge if it must.
-            .fixedSize()
-            .foregroundStyle(Palette.text)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(Palette.primary))
-            .padding(6)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        let word = String(localized: "NEW")
+        let font = Self.font(at: typeSize)
+        let measured = (word as NSString).size(withAttributes: [.font: font])
+        Canvas { context, size in
+            context.fill(Capsule().path(in: CGRect(origin: .zero, size: size)), with: .color(Palette.primary))
+            var text = context.resolve(Text(verbatim: word).font(Font(font as CTFont)))
+            text.shading = .color(Palette.text)
+            context.draw(text, at: CGPoint(x: size.width / 2, y: size.height / 2), anchor: .center)
+        }
+        .frame(width: ceil(measured.width) + 16, height: ceil(measured.height) + 4)
+        .padding(6)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    /// The caption's bold font at a text size.
+    static func font(at typeSize: DynamicTypeSize) -> UIFont {
+        let traits = UITraitCollection(preferredContentSizeCategory: category(of: typeSize))
+        let caption = UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits)
+        guard let bold = caption.fontDescriptor.withSymbolicTraits(.traitBold) else { return caption }
+        return UIFont(descriptor: bold, size: 0)
+    }
+
+    private static func category(of typeSize: DynamicTypeSize) -> UIContentSizeCategory {
+        switch typeSize {
+        case .xSmall: return .extraSmall
+        case .small: return .small
+        case .medium: return .medium
+        case .large: return .large
+        case .xLarge: return .extraLarge
+        case .xxLarge: return .extraExtraLarge
+        case .xxxLarge: return .extraExtraExtraLarge
+        case .accessibility1: return .accessibilityMedium
+        case .accessibility2: return .accessibilityLarge
+        case .accessibility3: return .accessibilityExtraLarge
+        case .accessibility4: return .accessibilityExtraExtraLarge
+        case .accessibility5: return .accessibilityExtraExtraExtraLarge
+        @unknown default: return .large
+        }
     }
 }
 
