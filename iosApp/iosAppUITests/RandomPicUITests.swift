@@ -62,6 +62,7 @@ final class RandomPicUITests: XCTestCase {
         openLobby()
         let choosing = app.staticTexts["choosing their photos…"]
         XCTAssertTrue(choosing.exists, "no photo before the review")
+        keepDocuments()
 
         app.buttons["choose_photos"].tap()
         let explanation = explanationAlert()
@@ -70,10 +71,9 @@ final class RandomPicUITests: XCTestCase {
 
         systemButton(labelled: "Allow Full Access").tap()
 
-        // 50 photos drawn and sorted by Vision: 25 to 60 s on the CI simulator, without the Neural
-        // Engine of an iPhone.
+        // 50 photos drawn, with no sorting by Vision (see `keepDocuments`).
         let confirm = app.buttons["confirm_photos"]
-        XCTAssertTrue(wait(until: NSPredicate(format: "isEnabled == true"), on: confirm, timeout: 180),
+        XCTAssertTrue(wait(until: NSPredicate(format: "isEnabled == true"), on: confirm, timeout: 60),
                       "photos drawn from the library, to review")
         let undo = app.buttons["undo_turn_down"]
         XCTAssertFalse(undo.isEnabled, "nothing to undo yet")
@@ -361,6 +361,21 @@ final class RandomPicUITests: XCTestCase {
         field.tap()
         field.typeText(name)
         XCTAssertTrue(app.buttons["host_game"].isEnabled)
+    }
+
+    /// Keeps the documents in the photo filters, from the lobby: the draw then needs no sorting by
+    /// Vision, which took from 15 s to more than 3 min for the same photos on the CI simulators
+    /// (PR 215). The sorting has tests of its own, and the audit of the filters waits for it.
+    private func keepDocuments() {
+        app.buttons["photo_filters"].tap()
+        let documents = app.switches["category_document"]
+        XCTAssertTrue(documents.waitForExistence(timeout: 10), "the filters offer to leave documents out")
+        XCTAssertEqual(documents.value as? String, "1", "documents are left out by default")
+        // The switch itself, at the end of its row: a tap in the row's middle lands on its label.
+        documents.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        XCTAssertTrue(wait(until: NSPredicate(format: "value == '0'"), on: documents, timeout: 5), "documents kept")
+        app.buttons["filters_done"].tap()
+        XCTAssertTrue(app.buttons["choose_photos"].waitForExistence(timeout: 10), "back in the lobby")
     }
 
     /// The lobby of a game against two simulated players, from a first launch.

@@ -62,15 +62,23 @@ struct PhotoReviewView: View {
         }
     }
 
+    /// Side by side, or one under the other at the largest text sizes. Not the lobby's shared
+    /// layout: here the photos take what the bar leaves, and a spacer in a column would take half.
+    @ViewBuilder
     private var topBar: some View {
-        // Side by side, or one under the other at the largest text sizes.
-        let row = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
-        return row {
-            Button("Back", action: onBack).accessibilityIdentifier("review_back")
-            Spacer(minLength: 0)
-            if let onFilters {
-                Button("Photo filters", action: onFilters).wrapping().accessibilityIdentifier("photo_filters")
+        let back = Button("Back", action: onBack).accessibilityIdentifier("review_back")
+        let filters = onFilters.map { Button("Photo filters", action: $0).wrapping().accessibilityIdentifier("photo_filters") }
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 8) {
+                back
+                filters
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack {
+                back
+                Spacer(minLength: 0)
+                filters
             }
         }
     }
