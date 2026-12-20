@@ -130,6 +130,12 @@ struct PhotoReviewView: View {
         .accessibilityHint(Text("Takes it out: another one takes its place."))
         .accessibilityAction(named: Text("Enlarge")) { enlarged = photo.uri }
         .accessibilityIdentifier("review_photo_\(position - 1)")
+        // Over the button, not in it: inside the part that the long press lifts, the accessibility
+        // audit found the mark's text apart from the photo, its size only partly following the
+        // player's text size, even hidden from VoiceOver (PR 215).
+        .overlay(alignment: .topLeading) {
+            if photo.isNew { NewMark() }
+        }
     }
 
     private var actions: some View {
@@ -164,7 +170,7 @@ struct PhotoReviewView: View {
     }
 }
 
-/// A photo of the grid, square, with its "new" mark when it replaced one taken out.
+/// A photo of the grid, square.
 struct ReviewThumbnail: View {
     let photo: ReviewLine
 
@@ -172,22 +178,24 @@ struct ReviewThumbnail: View {
         PhotoImage(uri: photo.uri, side: PhotoThumbnails.gridSide)
             .aspectRatio(1, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay(alignment: .topLeading) {
-                if photo.isNew {
-                    Text("NEW")
-                        .font(.caption.bold())
-                        // Whole at every text size, past the photo's edge if it must: in the photo's
-                        // frame, the largest sizes cut it, which the accessibility audit fails.
-                        .fixedSize()
-                        .foregroundStyle(Palette.text)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(Palette.primary))
-                        .padding(6)
-                        // VoiceOver says "New photo" with the photo's label already.
-                        .accessibilityHidden(true)
-                }
-            }
+    }
+}
+
+/// The mark of a photo that replaced one taken out. Taps go through it to the photo, and VoiceOver
+/// says "New photo" in the photo's label already.
+struct NewMark: View {
+    var body: some View {
+        Text("NEW")
+            .font(.caption.bold())
+            // Whole at every text size, past the photo's edge if it must.
+            .fixedSize()
+            .foregroundStyle(Palette.text)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(Palette.primary))
+            .padding(6)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
