@@ -62,9 +62,15 @@ final class GameModel: ObservableObject {
         return top
     }
 
-    /// Draws the photos the player still needs from the library, through the player's filters.
-    func importFromLibrary(access: MediaAccess) {
-        controller.importFromGallery(source: library(access))
+    /// Draws the photos the player still needs from the library, through the player's filters, for
+    /// them to review: nothing is sent before they confirm (decision D1, issue #207).
+    func reviewFromLibrary(access: MediaAccess) {
+        controller.reviewGalleryPhotos(source: library(access))
+    }
+
+    /// Accepts the renewal offer: new photos drawn from the library, reviewed alone (spec §4).
+    func renewFromLibrary(access: MediaAccess) {
+        controller.acceptRenewal(source: library(access))
     }
 
     /// Sorts the shared library while the player waits in the lobby (decision D1, issue #49): only
@@ -88,11 +94,23 @@ final class GameModel: ObservableObject {
         controller.loadGalleryAlbums(source: library(access))
     }
 
-    /// Brings the photos picked in the system picker. Each is copied to the app's caches under a
-    /// name drawn from the picker's identifier, so that a photo picked twice counts once; the
-    /// preparer deletes the copy once it has made the one the game sends.
-    func importPicked(_ items: [PhotosPickerItem]) async {
-        guard let pickedDirectory else { return }
+    /// The photos picked in the system picker join the review, which opens if it was not open.
+    func reviewPicked(_ items: [PhotosPickerItem]) async {
+        let uris = await copyPicked(items)
+        if !uris.isEmpty { controller.reviewPickedPhotos(uris: uris) }
+    }
+
+    /// The renewal offer, answered with photos picked in the system picker: they are reviewed alone.
+    func renewFromPicker(_ items: [PhotosPickerItem]) async {
+        let uris = await copyPicked(items)
+        controller.acceptRenewalFromPicker(uris: uris)
+    }
+
+    /// Copies the photos picked in the system picker to the app's caches, under a name drawn from
+    /// the picker's identifier, so that a photo picked twice counts once. The preparer deletes a copy
+    /// once it has made the one the game sends; the copy of a photo taken out goes with the session.
+    private func copyPicked(_ items: [PhotosPickerItem]) async -> [String] {
+        guard let pickedDirectory else { return [] }
         var uris: [String] = []
         for item in items {
             guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
@@ -101,7 +119,7 @@ final class GameModel: ObservableObject {
             guard (try? data.write(to: url)) != nil else { continue }
             uris.append(url.absoluteString)
         }
-        if !uris.isEmpty { controller.importPhotos(uris: uris) }
+        return uris
     }
 
     /// A file name for a picked photo: the same for the same photo, and nothing of its identifier.

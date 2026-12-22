@@ -11,6 +11,8 @@ struct GameRootView: View {
     @State var explainingLibrary = false
     @State var picking = false
     @State var picked: [PhotosPickerItem] = []
+    /// What the photos the player brings are for: their review, or a renewal (decision D1).
+    @State var purpose: PhotosPurpose = .review
     @State var showingFilters = false
     @State var showingLicenses = false
 
@@ -38,7 +40,7 @@ struct GameRootView: View {
             }
         }
         .alert("Bring your photos", isPresented: $explainingLibrary) {
-            Button("Allow access") { Task { importPhotos(await model.askForLibrary()) } }
+            Button("Allow access") { Task { follow(await model.askForLibrary(), for: purpose) } }
             Button("Pick photos myself") { picking = true }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -48,7 +50,10 @@ struct GameRootView: View {
         .onChange(of: picked) { items in
             guard !items.isEmpty else { return }
             Task {
-                await model.importPicked(items)
+                switch purpose {
+                case .review: await model.reviewPicked(items)
+                case .renewal: await model.renewFromPicker(items)
+                }
                 picked = []
             }
         }
@@ -89,23 +94,36 @@ struct GameRootView: View {
         "\(state.session?.state == .lobby)|\(state.importFilters.excludedCategoryNames.joined(separator: ","))"
     }
 
-    /// The lobby's import button. Right after the system's own question, `importPhotos` is called
-    /// directly: the player has just chosen which photos to share.
-    private func startImport() {
+    /// The lobby's "choose my photos" button, or its renewal offer accepted. Right after the
+    /// system's own question, `follow` is called directly: the player has just chosen which photos
+    /// to share.
+    private func bringPhotos(for purpose: PhotosPurpose) {
+        self.purpose = purpose
         let route = model.importRoute()
         if route.offersToChangeSharedPhotos {
-            model.changeSharedPhotos { importPhotos(route) }
+            model.changeSharedPhotos { follow(route, for: purpose) }
         } else {
-            importPhotos(route)
+            follow(route, for: purpose)
         }
     }
 
-    private func importPhotos(_ route: ImportRoute) {
+    /// Draws from the library for `purpose`, or explains or opens the picker; `purpose` is kept for
+    /// what the player picks.
+    private func follow(_ route: ImportRoute, for purpose: PhotosPurpose) {
         switch route {
-        case .library(let access): model.importFromLibrary(access: access)
+        case .library(let access):
+            switch purpose {
+            case .review: model.reviewFromLibrary(access: access)
+            case .renewal: model.renewFromLibrary(access: access)
+            }
         case .explain: explainingLibrary = true
         case .picker: picking = true
         }
+    }
+
+    private func openFilters() {
+        if case .library(let access) = model.importRoute() { model.loadAlbums(access: access) }
+        showingFilters = true
     }
 
     @ViewBuilder
@@ -114,27 +132,47 @@ struct GameRootView: View {
         if let session = state.session {
             switch session.state {
             case .lobby:
-                LobbyView(
-                    players: session.players.map { player in
-                        PlayerLine(id: player.id, name: player.displayName, count: session.manifestSizes[player.id]?.intValue ?? 0)
-                    },
-                    isHost: state.isHost,
-                    modeName: session.mode.name,
-                    modeNames: controller.availableModes.map(\.name),
-                    minimum: (session.mode.importConstraint as? MinimumPhotosConstraint).map { Int($0.minCount) },
-                    canStart: state.canStart,
-                    onStart: { controller.startGame() },
-                    onModeSelected: { name in
-                        if let mode = controller.availableModes.first(where: { $0.name == name }) { controller.changeMode(mode: mode) }
-                    },
-                    onMinimumChanged: { controller.changeMinimumPhotos(minCount: Int32($0)) },
-                    onLeave: { controller.leaveSession() },
-                    onImport: { startImport() },
-                    onFilters: {
-                        if case .library(let access) = model.importRoute() { model.loadAlbums(access: access) }
-                        showingFilters = true
-                    }
-                )
+                if let review = state.photoReview {
+                    PhotoReviewView(
+                        photos: review.photos.map { ReviewLine(uri: $0.uri, isNew: $0.isNew) },
+                        wanted: Int(review.wanted),
+                        drawing: review.drawing,
+                        canUndo: review.canUndo,
+                        renewal: review.renewal,
+                        onTurnDown: { controller.turnDownPhoto(uri: $0) },
+                        onUndo: { controller.undoTurnDown() },
+                        onConfirm: { controller.confirmPhotos() },
+                        onBack: { controller.cancelPhotoReview() },
+                        onPickMore: {
+                            purpose = .review
+                            picking = true
+                        },
+                        onFilters: openFilters
+                    )
+                } else {
+                    LobbyView(
+                        players: session.players.map { player in
+                            PlayerLine(id: player.id, name: player.displayName, count: session.manifestSizes[player.id]?.intValue ?? 0)
+                        },
+                        isHost: state.isHost,
+                        modeName: session.mode.name,
+                        modeNames: controller.availableModes.map(\.name),
+                        minimum: (session.mode.importConstraint as? MinimumPhotosConstraint).map { Int($0.minCount) },
+                        canStart: state.canStart,
+                        onStart: { controller.startGame() },
+                        onModeSelected: { name in
+                            if let mode = controller.availableModes.first(where: { $0.name == name }) { controller.changeMode(mode: mode) }
+                        },
+                        onMinimumChanged: { controller.changeMinimumPhotos(minCount: Int32($0)) },
+                        onLeave: { controller.leaveSession() },
+                        onChoosePhotos: { bringPhotos(for: .review) },
+                        onFilters: openFilters,
+                        canChoosePhotos: state.canChoosePhotos,
+                        renewal: state.renewalOffer.map { RenewalLine(shownPhotos: Int($0.shownPhotos), newPhotos: Int($0.newPhotos)) },
+                        onRenewalAccepted: { bringPhotos(for: .renewal) },
+                        onRenewalDeclined: { controller.declineRenewal() }
+                    )
+                }
             case .inRound:
                 RoundView(
                     photoURI: state.currentRoundUri,
@@ -182,6 +220,13 @@ struct GameRootView: View {
             }
         }
     }
+}
+
+/// What the photos the player brings are for (decision D1): the review of their pool, or the new
+/// photos of a renewal (spec §4).
+enum PhotosPurpose {
+    case review
+    case renewal
 }
 
 /// An error, at the bottom of the screen until tapped or for a few seconds.

@@ -70,6 +70,21 @@ struct GameButtonStyle: ButtonStyle {
     }
 }
 
+/// The plain text buttons, as Android's: the accent, or the grey of second-rank text once disabled
+/// (4.7:1), where the system's own grey would be too faint for the accessibility audit.
+struct TextButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(isEnabled ? Palette.secondary : Palette.textSecondary)
+            .wrapping()
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
 /// A row of the lobby and score lists: a rounded card with a leading and a trailing text.
 struct CardRow<Trailing: View>: View {
     let title: String
