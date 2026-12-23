@@ -14,26 +14,33 @@ data class AppContext(
     val gitSha: String
 )
 
+@Serializable
+enum class Platform { ANDROID, IOS }
+
 /**
- * OS and hardware metadata.
+ * OS and hardware metadata, on both platforms (decision D4).
  *
  * String fields here hold OS-supplied values such as the device model. They must never hold user
  * data. Unlike [DiagnosticEvent] this is a fixed, reviewed field set that does not grow over time,
  * which is why the type allow-list does not apply to it.
- *
- * The field set is the prototype's, which is Android-shaped (`apiLevel`, `playServicesAvailable`).
- * Its iOS form is not specified yet.
  */
 @Serializable
 data class DeviceContext(
+    val platform: Platform,
+    /** What the player reads in the phone's settings: "15", "18.2". */
+    val osVersion: String,
     val manufacturer: String,
+    /** The model ("Pixel 8", "iPhone17,1"), never the name the player gave the phone. */
     val model: String,
-    val apiLevel: Int,
+    /** Language and country only. */
     val locale: String,
     val screenWidthDp: Int,
     val screenHeightDp: Int,
     val freeStorageMb: Long,
-    val playServicesAvailable: Boolean
+    /** Android only; absent from an iPhone's report. */
+    val apiLevel: Int? = null,
+    /** Android only; absent from an iPhone's report. */
+    val playServicesAvailable: Boolean? = null
 )
 
 /** Shape of the session at report time. Never its id, name or player names. */
@@ -63,7 +70,7 @@ data class CrashInfo(val exceptionClass: String, val frames: List<String>)
 data class BugReport(
     val schemaVersion: Int = SCHEMA_VERSION,
     val category: ReportCategory,
-    /** The only free-form field in the payload. The user writes it and previews it before sending. */
+    /** The only free-form field in the payload. The player writes it and sees it again before sending. */
     val userDescription: String,
     val app: AppContext,
     val device: DeviceContext,

@@ -73,7 +73,7 @@ struct StoreScreenView: View {
                 modeNames: modes.map(\.name),
                 minimum: (mode.importConstraint as? MinimumPhotosConstraint).map { Int($0.minCount) },
                 canStart: true,
-                onStart: {}, onModeSelected: { _ in }, onMinimumChanged: { _ in }, onLeave: {}, onImport: {}, onFilters: {}
+                onStart: {}, onModeSelected: { _ in }, onMinimumChanged: { _ in }, onLeave: {}, onChoosePhotos: {}, onFilters: {}
             )
         case .scores:
             ScoreView(

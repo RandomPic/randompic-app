@@ -14,16 +14,7 @@ class ReportSerializerTest {
         category = ReportCategory.HOSTING,
         userDescription = description,
         app = AppContext("1.0", 1, "release", "abc1234"),
-        device = DeviceContext(
-            manufacturer = "Google",
-            model = "Pixel 8",
-            apiLevel = 35,
-            locale = "fr-FR",
-            screenWidthDp = 411,
-            screenHeightDp = 914,
-            freeStorageMb = 12_000,
-            playServicesAvailable = true
-        ),
+        device = samplePixel,
         session = SessionContext(Role.HOST, 4, ModeKind.COMPETITIVE, 3, SessionStateKind.IN_ROUND, 40),
         permissions = listOf(PermissionState(PermissionKind.BLUETOOTH_SCAN, granted = true)),
         events = events
@@ -47,7 +38,26 @@ class ReportSerializerTest {
     @Test
     fun eventsAreTaggedWithTheirStableSerialName() {
         val json = ReportSerializer.encode(report(events = listOf(DiagnosticEvent.RoundAdvanced(10, 3))))
-        assertTrue("\"type\":\"round_advanced\"" in json, json)
+        assertTrue("\"type\": \"round_advanced\"" in json, json)
+    }
+
+    /** The player reads the report before sending it: one fact per line (bug-reporting.md §7). */
+    @Test
+    fun aReportIsWrittenForThePlayerToRead() {
+        val lines = ReportSerializer.encode(report()).lines()
+        assertTrue("  \"userDescription\": \"the photo never appeared\"," in lines, lines.joinToString("\n"))
+        assertTrue("    \"model\": \"Pixel 8\"," in lines, lines.joinToString("\n"))
+    }
+
+    @Test
+    fun anIphoneReportHasNoAndroidField() {
+        val original = report().copy(device = sampleIphone, session = null)
+        val json = ReportSerializer.encode(original)
+        assertTrue("\"platform\": \"IOS\"" in json, json)
+        for (absent in listOf("apiLevel", "playServicesAvailable", "session", "crash", "null")) {
+            assertTrue(absent !in json, "$absent in $json")
+        }
+        assertEquals(original, ReportSerializer.decode(json))
     }
 
     @Test
@@ -65,8 +75,8 @@ class ReportSerializerTest {
     @Test
     fun decodeReturnsNullWhenTheSchemaVersionDoesNotMatch() {
         val json = ReportSerializer.encode(report()).replace(
-            "\"schemaVersion\":${BugReport.SCHEMA_VERSION}",
-            "\"schemaVersion\":999"
+            "\"schemaVersion\": ${BugReport.SCHEMA_VERSION}",
+            "\"schemaVersion\": 999"
         )
         assertNull(ReportSerializer.decode(json))
     }
