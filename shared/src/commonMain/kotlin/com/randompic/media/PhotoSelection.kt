@@ -44,9 +44,14 @@ class PhotoSelection(
 
     /**
      * Draws up to [count] photos. The moments of [alongside], photos already in the pool, count as
-     * taken: a replacement does not bring back the scene of a photo the pool holds.
+     * taken: a replacement does not bring back the scene of a photo the pool holds. Each photo goes
+     * to [onChosen] as soon as it is drawn: with a classifier, the whole draw can take a while.
      */
-    suspend fun select(count: Int, alongside: Collection<PhotoInfo> = emptyList()): SelectedPhotos {
+    suspend fun select(
+        count: Int,
+        alongside: Collection<PhotoInfo> = emptyList(),
+        onChosen: (PhotoInfo) -> Unit = {}
+    ): SelectedPhotos {
         require(count > 0) { "count must be positive: $count" }
         val photos = source.listPhotos()
         val momentOf = moments(photos + alongside.filter { kept -> photos.none { it.id == kept.id } })
@@ -66,12 +71,16 @@ class PhotoSelection(
             if (accepts(photo) { analyzed++ }) {
                 chosen += photo
                 takenMoments += moment
+                onChosen(photo)
             }
         }
         // Short of photos: the other photos of a moment fill in rather than leave the pool short.
         for (photo in sameMoment) {
             if (chosen.size == count) break
-            if (accepts(photo) { analyzed++ }) chosen += photo
+            if (accepts(photo) { analyzed++ }) {
+                chosen += photo
+                onChosen(photo)
+            }
         }
         if (analyzed > 0) cache.save()
         return SelectedPhotos(chosen, examined, analyzed)

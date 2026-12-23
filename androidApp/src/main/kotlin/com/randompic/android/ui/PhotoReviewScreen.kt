@@ -168,7 +168,8 @@ private fun ReviewHeader(review: PhotoReview) {
         Text(
             text = pluralStringResource(R.plurals.review_count, count, count, review.wanted),
             style = MaterialTheme.typography.titleMedium,
-            color = if (count < review.wanted) colors.error else colors.onBackground
+            // While photos are drawn, the count goes up: it is short only once the draw is over.
+            color = if (count < review.wanted && !review.drawing) colors.error else colors.onBackground
         )
         listOf(R.string.review_hint, R.string.review_only_these, R.string.review_keep_screen).forEach {
             Text(text = stringResource(it), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)

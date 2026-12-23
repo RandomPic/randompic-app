@@ -8,6 +8,7 @@ import com.randompic.media.PhotoAnalysis
 import com.randompic.media.PhotoClassifier
 import com.randompic.media.PhotoInfo
 import com.randompic.media.PhotoSelection
+import kotlinx.coroutines.Job
 
 /**
  * A photo of the pool under review, as the screens show it. Its URI is where the thumbnail is read
@@ -82,6 +83,12 @@ internal class PoolUnderReview(
     /** Changes waiting or running: the screens show the review as drawing until they are done. */
     var pending = 0
 
+    /** Every change started, to stop them with [stop]. */
+    val changes = mutableListOf<Job>()
+
+    /** The review is closed: a draw still sorting photos must not hold up the next review. */
+    fun stop() = changes.forEach { it.cancel() }
+
     val size: Int get() = entries.size
 
     val uris: List<String> get() = entries.map { it.uri }
@@ -97,12 +104,15 @@ internal class PoolUnderReview(
         renewal = renewal
     )
 
-    /** Draws up to [count] photos from the gallery that [filters] keep. Returns how many it found. */
-    suspend fun draw(count: Int, filters: List<MediaFilter>): Int {
-        val found = drawFromGallery(count, filters)
-        entries += found.map { Entry(it.uri, it, isNew = false) }
-        return found.size
-    }
+    /**
+     * Draws up to [count] photos from the gallery that [filters] keep. Each one joins the pool as
+     * soon as it is found, then [onDrawn] runs. Returns how many it found.
+     */
+    suspend fun draw(count: Int, filters: List<MediaFilter>, onDrawn: () -> Unit): Int =
+        drawFromGallery(count, filters) { photo ->
+            entries += Entry(photo.uri, photo, isNew = false)
+            onDrawn()
+        }.size
 
     /** Adds the photos the player picked in the system picker: they show as picked, never as new. */
     fun addPicked(uris: List<String>) {
@@ -163,14 +173,18 @@ internal class PoolUnderReview(
         return replacedAll
     }
 
-    private suspend fun drawFromGallery(count: Int, filters: List<MediaFilter>): List<PhotoInfo> {
+    private suspend fun drawFromGallery(
+        count: Int,
+        filters: List<MediaFilter>,
+        onDrawn: (PhotoInfo) -> Unit = {}
+    ): List<PhotoInfo> {
         val source = gallery ?: return emptyList()
         val drawnBefore = object : MediaFilter {
             override fun accepts(photo: PhotoInfo, analysis: PhotoAnalysis?) =
                 photo.uri !in turnedDown && !alreadySent(photo.uri) && entries.none { it.uri == photo.uri }
         }
         return PhotoSelection(source, listOf(drawnBefore) + filters, classifier, cache)
-            .select(count, alongside = sentFromGallery + galleryPhotos).photos
+            .select(count, alongside = sentFromGallery + galleryPhotos, onChosen = onDrawn).photos
     }
 
     /** The gallery as it was at the first draw: a replacement does not read it all again. */

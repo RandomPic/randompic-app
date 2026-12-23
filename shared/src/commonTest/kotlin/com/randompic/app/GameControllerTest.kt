@@ -7,6 +7,10 @@ import com.randompic.media.ImportFilters
 import com.randompic.media.MediaAccess
 import com.randompic.media.MediaPreparer
 import com.randompic.media.MediaSource
+import com.randompic.media.NoClassifier
+import com.randompic.media.PhotoAnalysis
+import com.randompic.media.PhotoCategory
+import com.randompic.media.PhotoClassifier
 import com.randompic.media.PhotoInfo
 import com.randompic.model.SessionState
 import com.randompic.session.ClientSession
@@ -21,6 +25,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -45,6 +50,10 @@ class GameControllerTest {
         val stored = mutableMapOf<String, ByteArray>()
         val preparedFrom = mutableListOf<String>()
         var cleared = 0
+
+        /** How long preparing one photo takes, and the photos that cannot be read. */
+        var prepareMs = 0L
+        val unreadable = mutableSetOf<String>()
         override fun read(uri: String): ByteArray? = stored[uri]
         override fun save(mediaId: String, bytes: ByteArray): String = "file:///received/$mediaId".also { stored[it] = bytes }
         override fun clear() {
@@ -52,6 +61,8 @@ class GameControllerTest {
             stored.keys.removeAll { !it.startsWith("content://") }
         }
         override suspend fun prepare(sourceUri: String): String? {
+            delay(prepareMs)
+            if (sourceUri in unreadable) return null
             preparedFrom += sourceUri
             return stored[sourceUri]?.let { bytes -> "file:///prepared/${sourceUri.hashCode()}".also { stored[it] = bytes } }
         }
@@ -81,7 +92,16 @@ class GameControllerTest {
     private val players = InMemoryPlayers()
     private val files = InMemoryFiles()
 
-    private fun TestScope.controller(withSimulatedGames: Boolean = true): GameController {
+    /** Finds nothing in any photo, one second each: the sorting on a slow phone. */
+    private val slowClassifier = object : PhotoClassifier {
+        override val categories = setOf(PhotoCategory.DOCUMENT)
+        override suspend fun classify(photo: PhotoInfo): PhotoAnalysis {
+            delay(1_000)
+            return PhotoAnalysis(emptySet())
+        }
+    }
+
+    private fun TestScope.controller(withSimulatedGames: Boolean = true, classifier: PhotoClassifier = NoClassifier): GameController {
         val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
         val games = FakeNetworkGames(
             files = files,
@@ -97,7 +117,8 @@ class GameControllerTest {
             preparer = files,
             scope = scope,
             simulatedGames = games.takeIf { withSimulatedGames },
-            clock = { testScheduler.currentTime }
+            clock = { testScheduler.currentTime },
+            classifier = classifier
         )
     }
 
@@ -172,9 +193,9 @@ class GameControllerTest {
     // --- Reviewing the photos before they are sent (decision D1, issue #205) ---------------------
 
     /** Hosts a game that two simulated players joined: the lobby where the review takes place. */
-    private fun TestScope.lobby(): GameController {
+    private fun TestScope.lobby(classifier: PhotoClassifier = NoClassifier): GameController {
         players.displayName = "Me"
-        val game = controller()
+        val game = controller(classifier = classifier)
         game.hostSimulatedGame(2)
         repeat(2) {
             settle(100)
@@ -476,6 +497,142 @@ class GameControllerTest {
         settle()
         assertEquals(50, game.myPhotosSent())
         assertFalse(game.uiState.value.canChoosePhotos, "the pool reached the minimum: only a renewal adds photos")
+        game.close()
+    }
+
+    // --- What the player sees while their photos come (issue #179) --------------------------------
+
+    @Test
+    fun eachPhotoShowsAsSoonAsItIsDrawn() = runTest {
+        val game = lobby(slowClassifier)
+
+        game.reviewGalleryPhotos(FakeGallery(80, files))
+        settle(10_500)
+        val drawing = assertNotNull(game.uiState.value.photoReview)
+        assertTrue(drawing.drawing)
+        assertEquals(10, drawing.photos.size, "a photo a second")
+
+        settle(60_000)
+        val drawn = assertNotNull(game.uiState.value.photoReview)
+        assertFalse(drawn.drawing)
+        assertEquals(50, drawn.photos.size)
+        assertEquals(drawing.photos, drawn.photos.take(10), "the photos already shown stay in place")
+        game.close()
+    }
+
+    @Test
+    fun aReviewClosedWhileDrawingDoesNotHoldUpTheNextOne() = runTest {
+        val game = lobby(slowClassifier)
+        val gallery = FakeGallery(80, files)
+        game.reviewGalleryPhotos(gallery)
+        settle(2_500)
+        game.cancelPhotoReview()
+
+        // The photos picked next need no sorting: they are ready at once.
+        game.reviewPickedPhotos(listOf(gallery.photos[1].uri))
+        settle(100)
+
+        val review = assertNotNull(game.uiState.value.photoReview)
+        assertFalse(review.drawing)
+        assertEquals(listOf(gallery.photos[1].uri), review.photos.map { it.uri })
+        game.close()
+    }
+
+    @Test
+    fun theLobbyShowsTheConfirmedPhotosBeingPrepared() = runTest {
+        val game = lobby()
+        val gallery = FakeGallery(120, files)
+        files.prepareMs = 1_000
+        game.reviewGalleryPhotos(gallery)
+        settle(100)
+        assertNull(game.uiState.value.photoPreparation, "nothing is prepared during the review")
+
+        game.confirmPhotos()
+        settle(10_500)
+        assertEquals(PhotoPreparation(done = 10, total = 50), game.uiState.value.photoPreparation)
+        assertNull(game.uiState.value.confirmedPhotos("me"))
+        assertFalse(game.uiState.value.canChoosePhotos, "these photos are on their way")
+        game.reviewGalleryPhotos(gallery)
+        assertNull(game.uiState.value.photoReview, "no second pool drawn meanwhile")
+
+        settle(60_000)
+        assertNull(game.uiState.value.photoPreparation)
+        assertEquals(50, game.uiState.value.confirmedPhotos("me"))
+        assertNull(game.uiState.value.error)
+        game.close()
+    }
+
+    @Test
+    fun photosThatCannotBeReadAreSaidAndCanBeDrawnAgain() = runTest {
+        val game = lobby()
+        // 49 photos to draw from, screenshots left out: all of them are drawn.
+        val gallery = FakeGallery(66, files)
+        val unreadable = listOf(1, 2, 3).map { gallery.photos[it].uri }.toSet()
+        files.unreadable += unreadable
+
+        game.reviewGalleryPhotos(gallery)
+        settle()
+        assertEquals(49, game.reviewed().size)
+        game.confirmPhotos()
+        settle()
+
+        assertEquals(GameError.PhotosUnreadable(3), game.uiState.value.error)
+        assertNull(game.uiState.value.photoPreparation)
+        assertEquals(46, game.myPhotosSent())
+        assertTrue(game.uiState.value.canChoosePhotos, "the pool is short: the player can choose again")
+
+        // Read this time: brought back from iCloud, for instance.
+        files.unreadable.clear()
+        game.dismissError()
+        game.reviewGalleryPhotos(gallery)
+        settle()
+        assertEquals(unreadable, game.reviewed().map { it.uri }.toSet(), "back in the draw")
+        game.confirmPhotos()
+        settle()
+        assertEquals(49, game.myPhotosSent())
+        game.close()
+    }
+
+    @Test
+    fun anImportThatBringsNothingSaysSo() = runTest {
+        val game = lobby()
+        val picked = FakeGallery(2, files).photos.map { it.uri }
+        files.unreadable += picked
+
+        game.reviewPickedPhotos(picked)
+        game.confirmPhotos()
+        settle()
+
+        assertEquals(GameError.PhotosUnreadable(2), game.uiState.value.error)
+        assertNull(game.uiState.value.photoPreparation)
+        assertNull(game.uiState.value.confirmedPhotos("me"))
+        assertTrue(game.uiState.value.canChoosePhotos)
+
+        game.reviewPickedPhotos(picked)
+        settle()
+        assertEquals(picked, game.reviewed().map { it.uri }, "the same photos can be picked again")
+        game.close()
+    }
+
+    @Test
+    fun leavingWhileThePhotosArePreparedStopsThere() = runTest {
+        val game = lobby()
+        val gallery = FakeGallery(80, files)
+        files.prepareMs = 1_000
+        files.unreadable += gallery.photos.map { it.uri }
+        game.reviewGalleryPhotos(gallery)
+        settle(100)
+        game.confirmPhotos()
+        settle(2_500)
+        assertNotNull(game.uiState.value.photoPreparation)
+
+        game.leaveSession()
+        assertNull(game.uiState.value.photoPreparation)
+        game.hostSimulatedGame(2)
+        settle(60_000)
+
+        assertNull(game.uiState.value.photoPreparation)
+        assertNull(game.uiState.value.error, "the photos of the game left are not this one's")
         game.close()
     }
 

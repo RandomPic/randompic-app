@@ -64,9 +64,21 @@ sealed interface GameError {
      */
     data class GalleryShort(val found: Int, val wanted: Int) : GameError
 
+    /**
+     * [count] of the photos the player confirmed could not be read, and were left out (issue #179):
+     * one kept only in iCloud, for instance. They can be drawn or picked again.
+     */
+    data class PhotosUnreadable(val count: Int) : GameError
+
     /** The phone could not sort the photos (issue #36): documents and screens may come up. Said once. */
     data object SortingUnavailable : GameError
 }
+
+/**
+ * The photos the player confirmed, being prepared for the game (audit S5): the lobby shows [done] of
+ * [total], those that could not be read included, until all are done (issue #179).
+ */
+data class PhotoPreparation(val done: Int, val total: Int)
 
 /** Everything the game screens render. */
 data class GameUiState(
@@ -95,6 +107,8 @@ data class GameUiState(
     val galleryAnalysis: AnalysisProgress? = null,
     /** The photos the player reviews before sending them (decision D1, issue #205); null otherwise. */
     val photoReview: PhotoReview? = null,
+    /** The confirmed photos on their way to the lobby (issue #179); null once they are ready. */
+    val photoPreparation: PhotoPreparation? = null,
     /** Shown in the lobby once a third of the player's pool came up in the session (spec §4). */
     val renewalOffer: RenewalOffer? = null
 ) {
@@ -108,10 +122,12 @@ data class GameUiState(
 
     /**
      * True in the lobby while the player's confirmed photos are short of what the session asks for
-     * and no review is open: the lobby offers to choose them. Past that, only a renewal adds photos.
+     * and neither under review nor being prepared: the lobby offers to choose them. Past that, only
+     * a renewal adds photos.
      */
     val canChoosePhotos: Boolean
-        get() = session?.let { it.state == SessionState.LOBBY && photoReview == null && photosStillWanted(it, localPlayerId) > 0 } == true
+        get() = photoReview == null && photoPreparation == null &&
+            session?.let { it.state == SessionState.LOBBY && photosStillWanted(it, localPlayerId) > 0 } == true
 
     val hasVoted: Boolean
         get() = session?.currentRound?.votes?.containsKey(localPlayerId) == true
@@ -158,6 +174,9 @@ class GameController(
 
     /** The pool the player reviews, before any of it is prepared or sent. Declared before [_uiState] too. */
     private var review: PoolUnderReview? = null
+
+    /** The confirmed photos not ready yet. Declared before [_uiState] too. */
+    private var preparation: PhotoPreparation? = null
 
     /** The review's changes wait for each other: a replacement must see the one drawn before it. */
     private val reviewChanges = Mutex()
@@ -361,8 +380,9 @@ class GameController(
 
     /**
      * Offers the photos picked in the system picker, given as readable URIs. Each is first
-     * prepared (audit S5): only the prepared copy is offered, and a photo that cannot be prepared
-     * is left out. Photos prepared after the player left the session are not offered.
+     * prepared (audit S5), while the lobby shows how far it is: only the prepared copy is offered.
+     * A photo that cannot be prepared is left out, the player is told, and it can be drawn or picked
+     * again. Nothing more is prepared once the player left the session.
      */
     fun importPhotos(uris: List<String>) {
         val picked = pickedPhotos.add(uris)
@@ -370,11 +390,34 @@ class GameController(
         val hostSession = host
         val guestSession = guest
         if (hostSession == null && guestSession == null) return
+        showPreparation(total = picked.size)
         scope.launch {
-            val prepared = picked.mapNotNull { (mediaId, uri) -> preparer.prepare(uri)?.let { mediaId to it } }.toMap()
-            if (prepared.isEmpty() || host !== hostSession || guest !== guestSession) return@launch
-            hostSession?.addLocalMedia(prepared) ?: guestSession?.addLocalMedia(prepared)
+            val prepared = mutableMapOf<String, String>()
+            for ((mediaId, uri) in picked) {
+                val copy = preparer.prepare(uri)
+                if (host !== hostSession || guest !== guestSession) return@launch
+                if (copy != null) prepared[mediaId] = copy
+                showPreparation(done = 1)
+            }
+            if (prepared.isNotEmpty()) hostSession?.addLocalMedia(prepared) ?: guestSession?.addLocalMedia(prepared)
+            showPreparation(done = -picked.size, total = -picked.size)
+            if (prepared.size < picked.size) leaveOut(picked.filterKeys { it !in prepared }.values)
         }
+    }
+
+    /** Adds to the photos being prepared, or takes away the ones done: none left hides it. */
+    private fun showPreparation(done: Int = 0, total: Int = 0) {
+        val before = preparation ?: PhotoPreparation(done = 0, total = 0)
+        preparation = PhotoPreparation(before.done + done, before.total + total).takeIf { it.total > 0 }
+        _uiState.update { it.copy(photoPreparation = preparation) }
+    }
+
+    /** The photos at [uris] could not be read: they go back to the draw, and the player is told. */
+    private fun leaveOut(uris: Collection<String>) {
+        uris.forEach(pickedPhotos::forget)
+        confirmedFromGallery.removeAll { it.uri in uris }
+        localError = GameError.PhotosUnreadable(uris.size)
+        _uiState.update { it.copy(error = localError) }
     }
 
     // --- Reviewing the photos before they are sent (decision D1, amended 13 Dec. 2026) ----------
@@ -382,11 +425,12 @@ class GameController(
     /**
      * Draws from the gallery, at random, the photos the player still needs to reach the session's
      * minimum, for them to review: nothing is prepared or sent before [confirmPhotos]. Coming short
-     * is reported, as for [importFromGallery]. Does nothing outside the lobby, or while a review is open.
+     * is reported, as for [importFromGallery]. Does nothing outside the lobby, while a review is open,
+     * or while the photos already confirmed are being prepared.
      */
     fun reviewGalleryPhotos(source: MediaSource) {
         val session = _uiState.value.session ?: return
-        if (session.state != SessionState.LOBBY || review != null) return
+        if (session.state != SessionState.LOBBY || review != null || preparation != null) return
         val wanted = photosStillWanted(session, players.playerId)
         if (wanted <= 0) return
         openGalleryReview(source, wanted, renewal = false)
@@ -475,6 +519,7 @@ class GameController(
 
     /** Closes the review without sending anything. */
     fun cancelPhotoReview() {
+        review?.stop()
         review = null
         _uiState.update { it.copy(photoReview = null) }
         showRenewalOffer()
@@ -559,7 +604,7 @@ class GameController(
         val pool = newPool(source, wanted, renewal)
         review = pool
         changeReview(pool) {
-            if (pool.draw(wanted, players.importFilters.chain(clock())) < wanted) reportShort(pool)
+            if (pool.draw(wanted, players.importFilters.chain(clock()), onDrawn = ::showReview) < wanted) reportShort(pool)
             // The rest of the gallery is analyzed while the player reviews, for the replacements.
             startGalleryAnalysis(source)
         }
@@ -596,7 +641,7 @@ class GameController(
     private fun changeReview(pool: PoolUnderReview, change: suspend () -> Unit) {
         pool.pending++
         showReview()
-        scope.launch {
+        pool.changes += scope.launch {
             try {
                 reviewChanges.withLock { if (review === pool) change() }
             } finally {
@@ -673,7 +718,9 @@ class GameController(
         guest?.leave()
         host = null
         guest = null
+        review?.stop()
         review = null
+        preparation = null
         turnedDown.clear()
         confirmedFromGallery.clear()
         shownPhotos.clear()
@@ -697,7 +744,8 @@ class GameController(
         galleryAlbums = galleryAlbums,
         availableCategories = classifier.categories,
         galleryAnalysis = analysisProgress,
-        photoReview = review?.state()
+        photoReview = review?.state(),
+        photoPreparation = preparation
     )
 
     private companion object {

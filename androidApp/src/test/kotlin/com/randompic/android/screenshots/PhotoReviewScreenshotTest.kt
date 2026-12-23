@@ -84,6 +84,12 @@ class PhotoReviewScreenshotTest {
     }
 
     @Test
+    fun reviewWhileThePhotosAreDrawn() {
+        show(PhotoReview(samplePhotos(12).map(::ReviewPhoto), wanted = 50, drawing = true))
+        capture("review_drawing")
+    }
+
+    @Test
     fun aPhotoEnlarged() {
         show(PhotoReview(samplePhotos(50).map(::ReviewPhoto), wanted = 50))
         awaitThumbnails()
