@@ -44,7 +44,7 @@ class SimulatedGameTest {
         compose.waitFor(hasText("Ana (sim)"))
         compose.onNodeWithText("Ben (sim)").assertIsDisplayed()
         // Three sample photos each, offered once joined.
-        compose.waitFor(hasText("3 photos"), count = 2)
+        compose.waitFor(hasText("ready (3)"), count = 2)
 
         compose.onNodeWithText("START GAME").performClick()
 
