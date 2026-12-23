@@ -88,7 +88,8 @@ struct PhotoReviewView: View {
             (renewal ? Text("Your new photos") : Text("Your photos")).font(.largeTitle.bold()).wrapping()
             HStack(spacing: 8) {
                 Text("\(photos.count) of \(wanted) photos").font(.headline)
-                    .foregroundStyle(photos.count < wanted ? Palette.error : Palette.text)
+                    // While photos are drawn, the count goes up: it is short only once the draw is over.
+                    .foregroundStyle(photos.count < wanted && !drawing ? Palette.error : Palette.text)
                     .wrapping()
                 // A spinner is drawn by UIKit: in an image, it would come out as a placeholder.
                 if drawing && !drawnAsImage {
