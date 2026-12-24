@@ -186,6 +186,7 @@ class GameViewModelTest {
         viewModel.importPhotos(listOf("content://broken"))
 
         assertTrue(host().calls.none { it.startsWith("media") })
+        assertEquals(GameError.PhotosUnreadable(1), ui.error, "and the player is told")
     }
 
     @Test

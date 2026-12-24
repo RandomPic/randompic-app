@@ -208,6 +208,7 @@ fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
                         onMinimumPhotosChanged = viewModel::changeMinimumPhotos,
                         onFiltersClicked = openFilters,
                         canChoosePhotos = state.canChoosePhotos,
+                        photoPreparation = state.photoPreparation,
                         renewalOffer = state.renewalOffer,
                         onRenewalAccepted = acceptRenewal,
                         onRenewalDeclined = viewModel::declineRenewal

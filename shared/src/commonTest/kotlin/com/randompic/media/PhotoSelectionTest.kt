@@ -160,10 +160,13 @@ class PhotoSelectionTest {
     @Test
     fun theOtherPhotosOfAMomentFillInRatherThanLeaveThePoolShort() = runTest {
         val gallery = DatedGallery(burstAndDays.take(10))
+        val drawn = mutableListOf<PhotoInfo>()
 
-        val result = PhotoSelection(gallery, emptyList(), CountingClassifier(), InMemoryAnalysisCache(), Random(8)).select(6)
+        val result = PhotoSelection(gallery, emptyList(), CountingClassifier(), InMemoryAnalysisCache(), Random(8))
+            .select(6, onChosen = { drawn += it })
 
         assertEquals(6, result.photos.size)
+        assertEquals(result.photos, drawn, "each photo is told as it is drawn, the ones that fill in too")
         assertTrue(result.photos.map { it.id }.containsAll(listOf("day0", "day1")), "the separate moments first")
     }
 
