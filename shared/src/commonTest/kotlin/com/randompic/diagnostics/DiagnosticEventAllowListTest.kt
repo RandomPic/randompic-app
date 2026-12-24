@@ -51,8 +51,10 @@ class DiagnosticEventAllowListTest {
         val expected = setOf(
             "session_started", "session_ended", "peer_connected", "peer_disconnected",
             "manifest_received", "media_transfer_started", "media_transfer_completed",
-            "media_transfer_failed", "media_filter_run", "mlkit_unavailable", "round_advanced",
+            "media_transfer_failed", "media_filter_run", "round_advanced",
             "vote_submitted", "permission_result",
+            // The prototype's mlkit_unavailable: the model is now embedded (issue #36).
+            "classifier_unavailable",
             // Added in the port: a round given up before its vote (spec §8, issue #30).
             "round_skipped"
         )

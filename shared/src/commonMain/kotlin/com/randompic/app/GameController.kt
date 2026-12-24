@@ -1,5 +1,7 @@
 package com.randompic.app
 
+import com.randompic.diagnostics.DiagnosticEvent
+import com.randompic.diagnostics.DiagnosticLog
 import com.randompic.game.GameModePresets
 import com.randompic.game.MAX_PHOTOS_PER_PLAYER
 import com.randompic.media.AlbumSummary
@@ -139,7 +141,9 @@ class GameController(
     /** Finds documents and screens on the phone (issue #36); none until the app embeds its model. */
     private val classifier: PhotoClassifier = NoClassifier,
     /** Keeps the analyses of earlier imports and lobbies between launches (issue #37); none in tests. */
-    analysisStore: AnalysisStore? = null
+    analysisStore: AnalysisStore? = null,
+    /** What a bug report tells of the games (issue #53): numbers and enums, never a name or a photo. */
+    diagnostics: DiagnosticLog = DiagnosticLog.NoOp
 ) {
 
     /** Valid for this classifier's version only: a new model analyzes the gallery again. */
@@ -186,6 +190,7 @@ class GameController(
     private var host: HostSession? = null
     private var guest: ClientSession? = null
     private var watchJob: Job? = null
+    private val gameLog = GameDiagnostics(diagnostics, players.playerId)
     private var pickedPhotos = PickedPhotos()
 
     /** A failure of this phone's own, not of the session: shown before the session's until dismissed. */
@@ -193,6 +198,7 @@ class GameController(
 
     /** A failing classifier keeps every photo and says so once (decision D1). */
     private val sorting = FailOpenClassifier(classifier) {
+        diagnostics.record { at -> DiagnosticEvent.ClassifierUnavailable(at) }
         localError = GameError.SortingUnavailable
         _uiState.update { state -> state.copy(error = localError) }
     }
@@ -630,6 +636,7 @@ class GameController(
     private fun renderHost(session: HostSession, state: HostSessionState) {
         stopGalleryAnalysisOutsideTheLobby(state.session)
         noteShownPhoto(state.session)
+        gameLog.note(state.session)
         _uiState.value = idleState().copy(
             role = Role.HOST,
             pendingConnection = state.pendingConnections.firstOrNull(),
@@ -644,6 +651,7 @@ class GameController(
     private fun renderGuest(state: ClientSessionState) {
         stopGalleryAnalysisOutsideTheLobby(state.session)
         noteShownPhoto(state.session)
+        gameLog.note(state.session)
         if (state.phase == ClientPhase.ENDED) {
             // A controller serves one session: drop it, and keep why it ended for the player.
             endSession()
@@ -667,6 +675,7 @@ class GameController(
 
     private fun endSession() {
         stopGalleryAnalysis()
+        gameLog.ended()
         watchJob?.cancel()
         watchJob = null
         host?.close()

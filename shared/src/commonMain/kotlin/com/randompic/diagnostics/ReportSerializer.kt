@@ -1,12 +1,21 @@
 package com.randompic.diagnostics
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 
+/**
+ * Writes a report as the text that is both shown to the player and sent (bug-reporting.md §7): laid
+ * out for them to read, one fact per line, with nothing for what this phone does not have.
+ */
 object ReportSerializer {
 
     const val TRUNCATION_MARKER = "…[truncated]"
 
+    @OptIn(ExperimentalSerializationApi::class)
     private val json = Json {
+        prettyPrint = true
+        prettyPrintIndent = "  "
+        explicitNulls = false
         // A pending report on disk may have been written by an older app version.
         ignoreUnknownKeys = true
         encodeDefaults = true
