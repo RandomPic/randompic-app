@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -43,7 +44,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -54,6 +59,7 @@ import com.randompic.android.ui.theme.ScreenBackground
 import com.randompic.android.ui.theme.mainButtonColors
 import com.randompic.android.ui.theme.outlinedButtonBorder
 import com.randompic.android.ui.theme.outlinedButtonColors
+import com.randompic.app.PhotoPreparation
 import com.randompic.app.RenewalOffer
 import com.randompic.model.GameMode
 import com.randompic.model.MIN_PHOTOS_RANGE
@@ -87,6 +93,8 @@ fun LobbyScreen(
     onFiltersClicked: (() -> Unit)? = null,
     /** False once this player's confirmed photos reach the minimum: only a renewal adds more. */
     canChoosePhotos: Boolean = true,
+    /** This player's confirmed photos while they are prepared; null once they are ready. */
+    photoPreparation: PhotoPreparation? = null,
     /** The renewal this player is offered, once a third of their photos came up (spec §4). */
     renewalOffer: RenewalOffer? = null,
     onRenewalAccepted: () -> Unit = {},
@@ -122,6 +130,7 @@ fun LobbyScreen(
             isHost = isHost,
             canStart = canStart,
             canChoosePhotos = canChoosePhotos,
+            photoPreparation = photoPreparation,
             renewalOffer = renewalOffer,
             onRenewalAccepted = onRenewalAccepted,
             onRenewalDeclined = onRenewalDeclined,
@@ -222,12 +231,16 @@ private fun LobbyHeader(
     }
 }
 
-/** The renewal offer, choosing the photos, their filters, and the host's start (or what the guests wait for). */
+/**
+ * The renewal offer, choosing the photos and how far their preparation is, their filters, and the
+ * host's start (or what the guests wait for).
+ */
 @Composable
 private fun LobbyActions(
     isHost: Boolean,
     canStart: Boolean,
     canChoosePhotos: Boolean,
+    photoPreparation: PhotoPreparation?,
     renewalOffer: RenewalOffer?,
     onRenewalAccepted: () -> Unit,
     onRenewalDeclined: () -> Unit,
@@ -238,6 +251,7 @@ private fun LobbyActions(
     val colors = MaterialTheme.colorScheme
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         renewalOffer?.let { RenewalCard(it, onRenewalAccepted, onRenewalDeclined) }
+        photoPreparation?.let { PreparationProgress(it) }
         OutlinedButton(
             onClick = onChoosePhotosClicked,
             enabled = canChoosePhotos,
@@ -246,7 +260,10 @@ private fun LobbyActions(
             border = outlinedButtonBorder(enabled = canChoosePhotos)
         ) {
             Text(
-                text = stringResource(if (canChoosePhotos) R.string.choose_photos else R.string.photos_chosen),
+                // Not ready while they are prepared: the button only waits.
+                text = stringResource(
+                    if (canChoosePhotos || photoPreparation != null) R.string.choose_photos else R.string.photos_chosen
+                ),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 textAlign = TextAlign.Center
             )
@@ -281,6 +298,26 @@ private fun LobbyActions(
                 textAlign = TextAlign.Center
             )
         }
+    }
+}
+
+/** How many of the confirmed photos are ready (issue #179): TalkBack reads the text and the bar as one. */
+@Composable
+private fun PreparationProgress(preparation: PhotoPreparation) {
+    val fraction = preparation.done.toFloat() / preparation.total
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
+            .semantics(mergeDescendants = true) { progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f) },
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.preparing_photos, preparation.done, preparation.total),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().clearAndSetSemantics {})
     }
 }
 

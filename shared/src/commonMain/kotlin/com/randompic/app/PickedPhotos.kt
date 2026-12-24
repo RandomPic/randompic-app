@@ -16,6 +16,11 @@ class PickedPhotos(private val newId: () -> String = { Uuid.random().toString() 
     /** True if the photo at [uri] was picked before. */
     operator fun contains(uri: String): Boolean = uri in idsByUri
 
+    /** Forgets the photo at [uri], which could not be prepared: it can be drawn or picked again. */
+    fun forget(uri: String) {
+        idsByUri -= uri
+    }
+
     /** Returns media id -> URI for the photos of [uris] not picked before. */
     fun add(uris: List<String>): Map<String, String> =
         uris.distinct()

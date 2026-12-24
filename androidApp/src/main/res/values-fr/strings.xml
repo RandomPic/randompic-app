@@ -25,6 +25,7 @@
     <string name="error_send">Un message n’a pas pu être envoyé.</string>
     <string name="error_photo_transfer">Une photo n’a pas pu être transférée.</string>
     <string name="error_gallery_short">Pas assez de photos dans ta galerie. Partage-en plus, ou choisis les autres toi-même.</string>
+    <string name="error_photos_unreadable">Photos laissées de côté, illisibles sur ce téléphone : %1$d.</string>
     <string name="error_session_lost">La partie s’est arrêtée pendant que l’appli était en arrière-plan. Crée ou rejoins une nouvelle partie.</string>
 
     <!-- Connection confirmation -->
@@ -38,6 +39,7 @@
     <string name="waiting_for_players">En attente des joueurs…</string>
     <string name="choose_photos">CHOISIR MES PHOTOS</string>
     <string name="photos_chosen">MES PHOTOS SONT PRÊTES</string>
+    <string name="preparing_photos">Préparation de tes photos… %1$d sur %2$d</string>
     <string name="player_choosing">choisit ses photos…</string>
     <string name="player_ready">prêt (%1$d)</string>
     <string name="renewal_decline">Pas maintenant</string>
