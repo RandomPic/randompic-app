@@ -5,9 +5,9 @@ dans le repo privé de tri `randompic-triage` (décision D4, `docs/product/bug-r
 spec). Porté du prototype (`randompic-spec`, tag `legacy-v0`) par l'issue #38, avec deux
 corrections :
 
-- **Audit S7** : sans `APP_KEY` ou sans `GITHUB_TOKEN`, le Worker répond 500 à toute requête,
-  avant toute comparaison. Le prototype comparait l'en-tête à `undefined` et laissait passer les
-  requêtes sans clé.
+- **Audit S7** : sans `APP_KEY`, `GITHUB_TOKEN` ou `IP_HASH_KEY`, le Worker répond 500 à toute
+  requête, avant toute comparaison. Le prototype comparait l'en-tête à `undefined` et laissait passer
+  les requêtes sans clé.
 - **Catégorie** : `category` doit être l'une des catégories du sélecteur de l'app (`HOSTING`,
   `JOINING`, `IMPORTING`, `VOTING`, `REVEAL`, `OTHER`), sinon 400. Elle sert au titre et au label de
   l'issue.
@@ -15,6 +15,11 @@ corrections :
 Le Worker ne lit que `schemaVersion` et `category` ; le reste du rapport est recopié tel quel dans
 l'issue, re-sérialisé pour éviter toute injection Markdown. L'IP du client sert à la limite de débit
 et n'est jamais écrite ni journalisée.
+
+Pour compter les envois d'une même adresse, le Worker garde dans KV une empreinte de l'adresse et de
+l'heure en cours (HMAC-SHA-256 avec le secret `IP_HASH_KEY`), jamais l'adresse. Sans ce secret, on ne
+peut pas retrouver l'adresse à partir de l'empreinte. Celle-ci change toutes les heures et s'efface
+une heure après le dernier envoi qu'elle a compté (issue #222).
 
 ## Tests
 
@@ -42,8 +47,10 @@ rapports par jour.
 5. Déployer : `npx wrangler deploy`. La commande affiche l'adresse du Worker. Il répond 500 à tout
    tant qu'il n'a pas ses secrets.
 6. Fabriquer la clé de l'app avec `openssl rand -hex 32` et la garder dans un gestionnaire de mots de
-   passe, puis poser les deux secrets : `npx wrangler secret put APP_KEY` et
-   `npx wrangler secret put GITHUB_TOKEN`. Aucun des deux ne doit jamais être committé.
+   passe. Poser ensuite les trois secrets : `npx wrangler secret put APP_KEY`,
+   `npx wrangler secret put GITHUB_TOKEN` et `npx wrangler secret put IP_HASH_KEY`. Pour le dernier,
+   refaire `openssl rand -hex 32` : une valeur au hasard qui ne sert à rien d'autre. Aucun des trois ne
+   doit jamais être committé.
 7. Vérifier : `curl -i -X POST https://<hôte>/report` répond 401, parce que la clé manque. Une réponse
    500 veut dire qu'il manque un secret.
 
