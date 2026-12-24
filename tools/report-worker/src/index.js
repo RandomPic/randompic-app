@@ -1,7 +1,26 @@
 import { handleReport } from "./handler.js";
 
+const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
+
 /**
- * Per-IP fixed-window rate limiter backed by Workers KV.
+ * What stands for an IP address in Workers KV during one hour: HMAC-SHA-256 of the hour and the
+ * address, under a secret of the Worker (issue #222).
+ *
+ * A plain hash would not do: every IPv4 address can be hashed in minutes. With the hour in it, two
+ * fingerprints of one address cannot be linked from one hour to the next.
+ */
+async function fingerprint(ip, hour, secret) {
+  const encoder = new TextEncoder();
+  const algorithm = { name: "HMAC", hash: "SHA-256" };
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), algorithm, false, ["sign"]);
+  const digest = await crypto.subtle.sign("HMAC", key, encoder.encode(`${hour}:${ip}`));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Per-IP fixed-window rate limiter backed by Workers KV. The address itself is never written: a
+ * count is kept under its fingerprint, and expires an hour after the last report that it counted.
  *
  * KV is eventually consistent and lacks atomic increment, so concurrent
  * requests within the same window can bypass the limit. This is acceptable:
@@ -11,12 +30,13 @@ import { handleReport } from "./handler.js";
 function rateLimiter(env) {
   return {
     async check(ip) {
-      const windowKey = `rl:${ip}:${Math.floor(Date.now() / 3_600_000)}`;
+      const hour = Math.floor(Date.now() / HOUR_MS);
+      const windowKey = `rl:ip:${await fingerprint(ip, hour, env.IP_HASH_KEY)}`;
       const count = Number((await env.RATE_LIMIT.get(windowKey)) ?? 0);
       if (count >= Number(env.MAX_PER_IP_PER_HOUR)) return { allowed: false };
       await env.RATE_LIMIT.put(windowKey, String(count + 1), { expirationTtl: 3_600 });
 
-      const dayKey = `rl:global:${Math.floor(Date.now() / 86_400_000)}`;
+      const dayKey = `rl:global:${Math.floor(Date.now() / DAY_MS)}`;
       const daily = Number((await env.RATE_LIMIT.get(dayKey)) ?? 0);
       if (daily >= Number(env.MAX_PER_DAY_GLOBAL)) return { allowed: false };
       await env.RATE_LIMIT.put(dayKey, String(daily + 1), { expirationTtl: 86_400 });
