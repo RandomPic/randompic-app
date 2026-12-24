@@ -24,19 +24,21 @@ fun errorMessage(error: GameError): Int = when (error) {
     }
     GameError.SessionLost -> R.string.error_session_lost
     is GameError.GalleryShort -> R.string.error_gallery_short
+    is GameError.PhotosUnreadable -> R.string.error_photos_unreadable
     GameError.SortingUnavailable -> R.string.error_sorting_unavailable
 }
 
 /**
  * The text of [error], from [getString] (`Resources.getString(id, *args)` in the app). A photo
- * shortage names the players who must import more (spec §4), so nobody has to guess who.
+ * shortage names the players who must import more (spec §4), so nobody has to guess who. Photos
+ * that could not be read are counted.
  */
 fun errorText(error: GameError, getString: (resId: Int, args: Array<out Any>) -> String): String {
     val short = ((error as? GameError.Host)?.error as? HostError.NotEnoughPhotos)?.playerNames.orEmpty()
-    return if (short.isEmpty()) {
-        getString(errorMessage(error), emptyArray())
-    } else {
-        getString(R.string.error_players_short_of_photos, arrayOf(short.joinToString(", ")))
+    return when {
+        short.isNotEmpty() -> getString(R.string.error_players_short_of_photos, arrayOf(short.joinToString(", ")))
+        error is GameError.PhotosUnreadable -> getString(errorMessage(error), arrayOf(error.count))
+        else -> getString(errorMessage(error), emptyArray())
     }
 }
 

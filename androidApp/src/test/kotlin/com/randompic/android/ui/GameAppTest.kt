@@ -35,6 +35,13 @@ class GameAppTest {
     }
 
     @Test
+    fun photosThatCouldNotBeReadAreCounted() {
+        val text = errorText(GameError.PhotosUnreadable(3)) { id, args -> "$id:${args.joinToString("|")}" }
+
+        assertEquals("${R.string.error_photos_unreadable}:3", text)
+    }
+
+    @Test
     fun anErrorWithoutNamesKeepsItsPlainMessage() {
         val text = errorText(GameError.Host(HostError.NotEnoughPlayers)) { id, args -> "$id:${args.size}" }
 

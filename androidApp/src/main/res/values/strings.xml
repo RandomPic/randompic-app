@@ -26,6 +26,8 @@
     <string name="error_send">A message could not be sent.</string>
     <string name="error_photo_transfer">A photo could not be transferred.</string>
     <string name="error_gallery_short">Not enough photos found in your gallery. Share more, or pick the rest yourself.</string>
+    <!-- No plural to agree with: the count comes last. -->
+    <string name="error_photos_unreadable">Photos left out because this phone could not read them: %1$d.</string>
     <string name="error_session_lost">The game stopped while the app was in the background. Host or join a game again.</string>
 
     <!-- Connection confirmation -->
@@ -39,6 +41,7 @@
     <string name="waiting_for_players">Waiting for players to join…</string>
     <string name="choose_photos">CHOOSE MY PHOTOS</string>
     <string name="photos_chosen">MY PHOTOS ARE READY</string>
+    <string name="preparing_photos">Getting your photos ready… %1$d of %2$d</string>
     <string name="player_choosing">choosing their photos…</string>
     <string name="player_ready">ready (%1$d)</string>
     <string name="renewal_decline">Not now</string>

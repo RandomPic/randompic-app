@@ -24,6 +24,7 @@ import com.randompic.android.ui.ScoreScreen
 import com.randompic.android.ui.StartScreen
 import com.randompic.android.ui.TestTags
 import com.randompic.android.ui.theme.RandomPicTheme
+import com.randompic.app.PhotoPreparation
 import com.randompic.app.RenewalOffer
 import com.randompic.game.GameModePresets
 import com.randompic.licenses.EmbeddedNotice
@@ -181,6 +182,24 @@ class GameScreensScreenshotTest {
         )
     }
 
+    /** The host's photos are confirmed, 12 of them ready so far (issue #179). */
+    @Composable
+    private fun LobbyWhileThePhotosArePrepared() = LobbyScreen(
+        players = listOf(alice, bob, chloe),
+        manifestSizes = mapOf("alice" to 0, "bob" to 50, "chloe" to 12),
+        isHost = true,
+        currentMode = GameModePresets.Competitive,
+        modes = GameModePresets.beta,
+        canStart = false,
+        onChoosePhotosClicked = {},
+        onStartGameClicked = {},
+        onModeChanged = {},
+        onBackClicked = {},
+        onFiltersClicked = {},
+        canChoosePhotos = false,
+        photoPreparation = PhotoPreparation(done = 12, total = 50)
+    )
+
     /** A guest whose photos are confirmed, after a game that showed 17 of them (spec §4). */
     @Composable
     private fun LobbyWithARenewal() = LobbyScreen(
@@ -197,6 +216,13 @@ class GameScreensScreenshotTest {
         canChoosePhotos = false,
         renewalOffer = RenewalOffer(shownPhotos = 17, newPhotos = 17)
     )
+
+    @Test
+    fun lobbyWhileThePhotosArePrepared() = capture("lobby_preparing") { LobbyWhileThePhotosArePrepared() }
+
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR)
+    fun lobbyWhileThePhotosArePreparedInFrench() = capture("lobby_preparing_fr") { LobbyWhileThePhotosArePrepared() }
 
     @Test
     fun lobbyWithARenewal() = capture("lobby_renewal") { LobbyWithARenewal() }

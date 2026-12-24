@@ -62,7 +62,7 @@ final class RandomPicUITests: XCTestCase {
         openLobby()
         let choosing = app.staticTexts["choosing their photos…"]
         XCTAssertTrue(choosing.exists, "no photo before the review")
-        keepDocuments()
+        keepDocumentsAndScreens()
 
         app.buttons["choose_photos"].tap()
         let explanation = explanationAlert()
@@ -71,7 +71,7 @@ final class RandomPicUITests: XCTestCase {
 
         systemButton(labelled: "Allow Full Access").tap()
 
-        // 50 photos drawn, with no sorting by Vision (see `keepDocuments`).
+        // 50 photos drawn, with no sorting by Vision (see `keepDocumentsAndScreens`).
         let confirm = app.buttons["confirm_photos"]
         XCTAssertTrue(wait(until: NSPredicate(format: "isEnabled == true"), on: confirm, timeout: 60),
                       "photos drawn from the library, to review")
@@ -152,7 +152,8 @@ final class RandomPicUITests: XCTestCase {
             rounds += 1
             XCTAssertTrue(vote.waitForExistence(timeout: 30), "round \(rounds): whose photo is this?")
             XCTAssertFalse(app.buttons["submit_vote"].isEnabled, "no vote before a name is chosen")
-            if rounds == 1 { try audit("round", into: &issues) }
+            // The timer never holds still: waiting for it would only leave less of the round to audit.
+            if rounds == 1 { try audit("round", into: &issues, settling: 2) }
             // The round's 30 s timer runs on during the audit: on a slow simulator, it may have ended
             // the round already, and the result is then on screen.
             if rounds > 1 || vote.exists {
@@ -356,11 +357,15 @@ final class RandomPicUITests: XCTestCase {
     /// for Apple Intelligence" at a moment of its own, and its banner once came during the audit of
     /// the filters, which then failed a white text at the edge of the banner. The audit starts once
     /// no banner is shown, and is made again, once, when one came while it ran and it found issues.
-    /// It is made again, once too, when XCTest says it could not complete it in time.
+    /// It is made again too, twice at most, when XCTest says it could not complete it in time.
+    ///
+    /// `settling` is how long the screen has to hold still.
     @available(iOS 17.0, *)
-    private func audit(_ screen: String, into issues: inout [String], again: Bool = false) throws {
+    private func audit(
+        _ screen: String, into issues: inout [String], settling: TimeInterval = 10, again: Bool = false, timeouts: Int = 0
+    ) throws {
         dismissTheSystemBanner()
-        waitUntilTheScreenIsStill()
+        waitUntilTheScreenIsStill(timeout: settling)
         let list = app.scrollViews.firstMatch
         let viewport = list.exists ? list.frame : nil
         let before = XCUIScreen.main.screenshot().pngRepresentation
@@ -388,12 +393,14 @@ final class RandomPicUITests: XCTestCase {
                 return true // Kept here, and failed once all the screens are audited.
             }
         } catch let error as NSError where error.domain == "com.apple.xcode.xctest.accessibilityAudit"
-            && error.code == -56 && !again {
+            && error.code == -56 && timeouts < 2 {
             // "Audit failed to complete in time": XCTest gave up before the end of the screen, twice in
-            // one run on a slow CI Mac (PR 181), once on the still start screen. The screen is audited
-            // again from the start, once: a second time-out fails the test, as any other error does.
+            // one run on a slow CI Mac (PR 181), once on the still start screen; then twice in a row, the
+            // second time on a still screen (PR 219). The screen is audited again from the start, after
+            // a pause: a third time-out fails the test, as any other error does.
             print("ACCESSIBILITY TIMEOUT \(screen): \(error.localizedDescription); the screen is audited again")
-            return try audit(screen, into: &issues, again: true)
+            _ = XCTWaiter().wait(for: [XCTestExpectation(description: "the Mac catches up")], timeout: 5)
+            return try audit(screen, into: &issues, settling: settling, again: again, timeouts: timeouts + 1)
         }
         if !found.isEmpty {
             // What iOS draws over the app, to find what came over the screen.
@@ -401,7 +408,7 @@ final class RandomPicUITests: XCTestCase {
             if !again, systemBanner.exists {
                 print("ACCESSIBILITY BANNER \(screen): a system banner came during the audit; its issues are dropped and the screen audited again")
                 printScreen(named: "audit_\(screen)_banner")
-                return try audit(screen, into: &issues, again: true)
+                return try audit(screen, into: &issues, settling: settling, again: true, timeouts: timeouts)
             }
         }
         issues += found
@@ -423,17 +430,20 @@ final class RandomPicUITests: XCTestCase {
         XCTAssertTrue(app.buttons["host_game"].isEnabled)
     }
 
-    /// Keeps the documents in the photo filters, from the lobby: the draw then needs no sorting by
-    /// Vision, which took from 15 s to more than 3 min for the same photos on the CI simulators
-    /// (PR 215). The sorting has tests of its own, and the audit of the filters waits for it.
-    private func keepDocuments() {
+    /// Keeps the documents and the photos of screens in the photo filters, from the lobby: the draw
+    /// then needs no sorting by Vision, which took from 15 s to more than 3 min for the same photos on
+    /// the CI simulators (PR 215). With one of the two still left out, Vision sorts every photo drawn.
+    /// The sorting has tests of its own, and the audit of the filters waits for it.
+    private func keepDocumentsAndScreens() {
         app.buttons["photo_filters"].tap()
-        let documents = app.switches["category_document"]
-        XCTAssertTrue(documents.waitForExistence(timeout: 10), "the filters offer to leave documents out")
-        XCTAssertEqual(documents.value as? String, "1", "documents are left out by default")
-        // The switch itself, at the end of its row: a tap in the row's middle lands on its label.
-        documents.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-        XCTAssertTrue(wait(until: NSPredicate(format: "value == '0'"), on: documents, timeout: 5), "documents kept")
+        for category in ["document", "screen"] {
+            let leftOut = app.switches["category_\(category)"]
+            XCTAssertTrue(leftOut.waitForExistence(timeout: 10), "the filters offer to leave out: \(category)")
+            XCTAssertEqual(leftOut.value as? String, "1", "left out by default: \(category)")
+            // The switch itself, at the end of its row: a tap in the row's middle lands on its label.
+            leftOut.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+            XCTAssertTrue(wait(until: NSPredicate(format: "value == '0'"), on: leftOut, timeout: 5), "kept: \(category)")
+        }
         app.buttons["filters_done"].tap()
         XCTAssertTrue(app.buttons["choose_photos"].waitForExistence(timeout: 10), "back in the lobby")
     }

@@ -1,12 +1,15 @@
 package com.randompic.android.ui
 
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.randompic.android.ui.theme.RandomPicTheme
+import com.randompic.app.PhotoPreparation
 import com.randompic.app.RenewalOffer
 import com.randompic.game.GameModePresets
 import com.randompic.model.Player
@@ -35,7 +38,11 @@ class LobbyPhotosTest {
     )
     private val taps = mutableListOf<String>()
 
-    private fun lobby(canChoosePhotos: Boolean = true, renewalOffer: RenewalOffer? = null) = compose.setContent {
+    private fun lobby(
+        canChoosePhotos: Boolean = true,
+        renewalOffer: RenewalOffer? = null,
+        photoPreparation: PhotoPreparation? = null
+    ) = compose.setContent {
         RandomPicTheme {
             LobbyScreen(
                 players = players,
@@ -49,6 +56,7 @@ class LobbyPhotosTest {
                 onModeChanged = {},
                 onBackClicked = {},
                 canChoosePhotos = canChoosePhotos,
+                photoPreparation = photoPreparation,
                 renewalOffer = renewalOffer,
                 onRenewalAccepted = { taps += "renew" },
                 onRenewalDeclined = { taps += "not now" }
@@ -79,6 +87,16 @@ class LobbyPhotosTest {
         lobby(canChoosePhotos = false)
 
         compose.onNodeWithText("MY PHOTOS ARE READY").assertIsNotEnabled()
+    }
+
+    @Test
+    fun theLobbyCountsTheConfirmedPhotosBeingPrepared() {
+        lobby(canChoosePhotos = false, photoPreparation = PhotoPreparation(done = 12, total = 50))
+
+        compose.onNodeWithText("Getting your photos ready… 12 of 50")
+            .assertRangeInfoEquals(ProgressBarRangeInfo(0.24f, 0f..1f))
+        compose.onNodeWithText("CHOOSE MY PHOTOS").assertIsNotEnabled()
+        compose.onNodeWithText("MY PHOTOS ARE READY").assertDoesNotExist()
     }
 
     @Test
