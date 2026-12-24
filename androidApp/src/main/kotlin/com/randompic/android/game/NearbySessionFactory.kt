@@ -2,6 +2,7 @@ package com.randompic.android.game
 
 import android.content.Context
 import com.randompic.app.SessionFactory
+import com.randompic.diagnostics.DiagnosticLog
 import com.randompic.transport.nearby.NearbySessionTransport
 import com.randompic.android.transport.nearbySessionTransport
 import com.randompic.android.transport.receivedMediaAssembler
@@ -20,7 +21,10 @@ import kotlinx.coroutines.cancel
  * The app's sessions, over Nearby Connections. Every session reuses one transport: a controller
  * serves one session and stops reading the transport when it ends, so the next one can.
  */
-class NearbySessionFactory(context: Context) : SessionFactory {
+class NearbySessionFactory(
+    context: Context,
+    private val diagnostics: DiagnosticLog = DiagnosticLog.NoOp
+) : SessionFactory {
 
     private val appContext = context.applicationContext
 
@@ -28,7 +32,7 @@ class NearbySessionFactory(context: Context) : SessionFactory {
     private val transportScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val transport: NearbySessionTransport by lazy {
-        nearbySessionTransport(appContext, transportScope)
+        nearbySessionTransport(appContext, transportScope, diagnostics)
     }
 
     init {
@@ -42,7 +46,8 @@ class NearbySessionFactory(context: Context) : SessionFactory {
             scope,
             player,
             clock = System::currentTimeMillis,
-            revealHoldMs = DEFAULT_REVEAL_HOLD_MS
+            revealHoldMs = DEFAULT_REVEAL_HOLD_MS,
+            diagnostics = diagnostics
         )
 
     override fun guest(player: LocalPlayer, scope: CoroutineScope): ClientSession =

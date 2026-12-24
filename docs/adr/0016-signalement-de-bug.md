@@ -29,6 +29,11 @@ pouvoir sortir sans lui.
 - **L'adresse et la clé du relais arrivent à la compilation**, jamais dans le repo : propriétés Gradle
   sur Android, réglages de compilation Xcode sur iOS. Sans elles, l'app n'a pas de contrôleur et ne
   montre pas le bouton. L'adresse est un simple nom d'hôte : toujours en https, toujours `/report`.
+- **Entrée depuis l'accueil**, à côté des licences : il n'y a pas d'écran de réglages, et un joueur
+  signale un problème après la partie. Le journal vit autant que l'app, pas que la partie.
+- **Android** : envoi par `HttpURLConnection`, sans dépendance de plus ni redirection suivie, avec un
+  `User-Agent` neutre (celui d'Android nomme le modèle et la version du téléphone). La permission
+  `INTERNET` entre dans la version release.
 - **Contexte de l'appareil pour les deux plateformes** (demandé par D4) : `platform` et `osVersion`
   s'ajoutent ; `apiLevel` et `playServicesAvailable` n'existent que sur Android et sont absents d'un
   rapport iOS. `schemaVersion` reste à 1 : aucun rapport n'a jamais été envoyé.

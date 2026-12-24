@@ -39,6 +39,26 @@ remplacer au moment du déploiement, hors du repo.
    deux ne doit jamais être committé.
 5. Déployer : `wrangler deploy`.
 
+## Activer l'envoi dans les apps
+
+Sans l'adresse et la clé du relais, une app se construit normalement et ne propose pas de signaler un
+bug (ADR 0016). Une fois le Worker déployé, les donner à la compilation d'une version à distribuer,
+jamais dans ce repo :
+
+- **l'hôte** : le nom d'hôte du Worker, sans `https://` ni chemin, par exemple
+  `randompic-reports.exemple.workers.dev` ;
+- **la clé** : la valeur du secret `APP_KEY`.
+
+Android, par des propriétés Gradle ou les variables d'environnement
+`ORG_GRADLE_PROJECT_reportRelayHost` et `ORG_GRADLE_PROJECT_reportRelayKey` :
+
+```
+./gradlew :androidApp:assembleRelease -PreportRelayHost=… -PreportRelayKey=… -PgitSha=$(git rev-parse --short HEAD)
+```
+
+Pour vérifier : l'accueil montre « Signaler un bug », et un rapport envoyé crée une issue dans
+`randompic-triage`.
+
 ## Coupure d'urgence
 
 `INTAKE_ENABLED` différent de `"true"` (dans `wrangler.toml` ou le tableau de bord Cloudflare) : le

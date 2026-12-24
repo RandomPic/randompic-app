@@ -16,6 +16,8 @@ object TestTags {
     const val ENLARGED_PHOTO = "enlarged_photo"
     const val ENLARGED_IMAGE = "enlarged_image"
     const val RENEWAL_OFFER = "renewal_offer"
+    const val REPORT_DESCRIPTION = "report_description"
+    const val REPORT_PAYLOAD = "report_payload"
 
     /** The photo at [index] of the review, counted from 0. */
     fun reviewPhoto(index: Int) = "review_photo_$index"
