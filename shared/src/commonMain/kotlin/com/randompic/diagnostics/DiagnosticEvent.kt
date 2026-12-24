@@ -22,7 +22,16 @@ enum class PermissionKind {
     BLUETOOTH_ADVERTISE,
     BLUETOOTH_CONNECT,
     FINE_LOCATION,
-    MEDIA_PICKER
+    MEDIA_PICKER,
+
+    /** Every photo of the gallery (decision D1), on both platforms. */
+    PHOTO_LIBRARY,
+
+    /** Only the photos the player chose to share: Android 14 and later, and iOS. */
+    PHOTO_LIBRARY_PARTIAL,
+
+    /** iOS, which has one Bluetooth permission. */
+    BLUETOOTH
 }
 
 @Serializable
@@ -46,6 +55,7 @@ enum class SkipReason { PHOTO_NEVER_ARRIVED, OWNER_LEFT }
 sealed interface DiagnosticEvent {
     val atMs: Long
 
+    /** A game's first round, on this phone. */
     @Serializable
     @SerialName("session_started")
     data class SessionStarted(
@@ -54,6 +64,7 @@ sealed interface DiagnosticEvent {
         val mode: ModeKind
     ) : DiagnosticEvent
 
+    /** The game's end, or this phone leaving it. */
     @Serializable
     @SerialName("session_ended")
     data class SessionEnded(
@@ -119,9 +130,10 @@ sealed interface DiagnosticEvent {
         val excludedByMl: Int
     ) : DiagnosticEvent
 
+    /** This phone cannot sort photos (issue #36): the import keeps them all. */
     @Serializable
-    @SerialName("mlkit_unavailable")
-    data class MlKitUnavailable(
+    @SerialName("classifier_unavailable")
+    data class ClassifierUnavailable(
         override val atMs: Long
     ) : DiagnosticEvent
 

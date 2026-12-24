@@ -3,6 +3,10 @@ package com.randompic.app
 import com.randompic.app.simulation.FakeNetworkGames
 import com.randompic.app.simulation.MediaFiles
 import com.randompic.app.simulation.SampleImages
+import com.randompic.diagnostics.DiagnosticEvent
+import com.randompic.diagnostics.ModeKind
+import com.randompic.diagnostics.RecordingDiagnosticLog
+import com.randompic.diagnostics.Role as ReportRole
 import com.randompic.media.ImportFilters
 import com.randompic.media.MediaAccess
 import com.randompic.media.MediaPreparer
@@ -101,7 +105,13 @@ class GameControllerTest {
         }
     }
 
-    private fun TestScope.controller(withSimulatedGames: Boolean = true, classifier: PhotoClassifier = NoClassifier): GameController {
+    /** What the game leaves in the log of a bug report (issue #53). */
+    private val log = RecordingDiagnosticLog { 0L }
+
+    private fun TestScope.controller(
+        withSimulatedGames: Boolean = true,
+        classifier: PhotoClassifier = NoClassifier
+    ): GameController {
         val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
         val games = FakeNetworkGames(
             files = files,
@@ -118,7 +128,8 @@ class GameControllerTest {
             scope = scope,
             simulatedGames = games.takeIf { withSimulatedGames },
             clock = { testScheduler.currentTime },
-            classifier = classifier
+            classifier = classifier,
+            diagnostics = log
         )
     }
 
@@ -187,6 +198,46 @@ class GameControllerTest {
         assertEquals(Role.NONE, game.uiState.value.role)
         assertNull(game.uiState.value.session)
         assertTrue(files.stored.keys.none { it.startsWith("file:///prepared/") }, "the copies sent go with the session")
+        game.close()
+    }
+
+    // --- What a bug report says of the games (issue #53) ----------------------------------------
+
+    @Test
+    fun aGameLeavesItsStartAndItsEndInTheLogOfABugReport() = runTest {
+        files.stored["content://gallery/1"] = byteArrayOf(9)
+        val game = lobby()
+        game.changeMode(game.availableModes.first { it.name == "Casual" })
+        game.importPhotos(listOf("content://gallery/1"))
+        settle()
+        assertEquals(emptyList(), log.snapshot(), "the lobby is not a game yet")
+
+        game.startGame()
+        settle(100)
+        assertEquals(listOf<DiagnosticEvent>(DiagnosticEvent.SessionStarted(0, ReportRole.HOST, ModeKind.CASUAL)), log.snapshot())
+        val round = assertNotNull(game.uiState.value.session?.roundNumber)
+
+        game.leaveSession()
+        assertEquals(DiagnosticEvent.SessionEnded(0, roundsPlayed = round), log.snapshot().last())
+        assertEquals(2, log.snapshot().size)
+        game.close()
+        assertEquals(2, log.snapshot().size, "a game ends once")
+    }
+
+    @Test
+    fun aPhoneThatCannotSortPhotosSaysSoOnceInTheLogOfABugReport() = runTest {
+        val broken = object : PhotoClassifier {
+            override val categories = setOf(PhotoCategory.DOCUMENT)
+            override suspend fun classify(photo: PhotoInfo): PhotoAnalysis = error("/data/app/model.tflite is missing")
+        }
+        players.importFilters = ImportFilters(excludedCategories = setOf(PhotoCategory.DOCUMENT))
+        val game = lobby(broken)
+
+        game.reviewGalleryPhotos(FakeGallery(80, files))
+        settle()
+
+        assertEquals(GameError.SortingUnavailable, game.uiState.value.error)
+        assertEquals(listOf<DiagnosticEvent>(DiagnosticEvent.ClassifierUnavailable(0)), log.snapshot())
         game.close()
     }
 

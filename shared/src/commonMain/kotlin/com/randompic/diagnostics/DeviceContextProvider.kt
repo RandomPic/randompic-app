@@ -8,4 +8,7 @@ package com.randompic.diagnostics
 interface DeviceContextProvider {
     fun appContext(): AppContext
     fun deviceContext(): DeviceContext
+
+    /** What the player allows the app to use now, from what the system says without asking them. */
+    fun permissions(): List<PermissionState>
 }
