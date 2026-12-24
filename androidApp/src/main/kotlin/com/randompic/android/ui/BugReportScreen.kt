@@ -22,7 +22,10 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -66,6 +69,8 @@ fun BugReportScreen(state: BugReportUiState, reports: BugReportController, onBac
 @Composable
 private fun Writing(state: BugReportUiState, reports: BugReportController, onBack: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    // Updated at once, where [state] comes a frame later: fast typing would lose letters.
+    var description by remember { mutableStateOf(state.description) }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -83,8 +88,11 @@ private fun Writing(state: BugReportUiState, reports: BugReportController, onBac
             }
         }
         OutlinedTextField(
-            value = state.description,
-            onValueChange = reports::describe,
+            value = description,
+            onValueChange = {
+                reports.describe(it)
+                description = reports.uiState.value.description
+            },
             label = { Text(stringResource(R.string.report_description)) },
             supportingText = { Text(stringResource(R.string.report_description_note)) },
             minLines = 3,

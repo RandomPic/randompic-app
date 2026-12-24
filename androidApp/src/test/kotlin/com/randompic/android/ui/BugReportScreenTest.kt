@@ -2,6 +2,7 @@ package com.randompic.android.ui
 
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.randompic.android.report.testReports
 import com.randompic.android.ui.theme.RandomPicTheme
+import com.randompic.app.BugReportController
 import com.randompic.diagnostics.DiagnosticEvent
 import com.randompic.diagnostics.RingBufferDiagnosticLog
 import com.randompic.diagnostics.SendResult
@@ -84,6 +86,15 @@ class BugReportScreenTest {
         compose.onNodeWithText("Thank you! Your report was sent.").assertIsDisplayed()
         compose.onNodeWithText("Done").performClick()
         assertTrue(closed)
+    }
+
+    @Test
+    fun theFieldShowsOnlyTheTextThatIsKept() {
+        show()
+        compose.onNodeWithTag(TestTags.REPORT_DESCRIPTION).performScrollTo().performTextInput("a".repeat(BugReportController.MAX_DESCRIPTION_LENGTH + 5))
+
+        compose.onNodeWithTag(TestTags.REPORT_DESCRIPTION)
+            .assert(hasText("a".repeat(BugReportController.MAX_DESCRIPTION_LENGTH)))
     }
 
     @Test
