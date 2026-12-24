@@ -209,7 +209,7 @@ final class PhotoImportTests: XCTestCase {
         let preparer = PhotoPreparer(directory: directory.appendingPathComponent("prepared"))
         let controller = IosGameKt.iosGameController(
             players: players,
-            sessions: IosSessionFactory(newTransport: { fatalError("no radio in these tests") }),
+            sessions: IosSessionFactory(newTransport: { fatalError("no radio in these tests") }, diagnostics: DiagnosticLogNoOp.shared),
             preparer: preparer,
             simulatedGames: IosGameKt.iosSimulatedGames(
                 files: SimulatedGameFiles(directory: directory.appendingPathComponent("received")),
@@ -217,7 +217,8 @@ final class PhotoImportTests: XCTestCase {
                 resultsWaitForTheHost: false
             ),
             classifier: nil,
-            analysisStore: nil
+            analysisStore: nil,
+            diagnostics: DiagnosticLogNoOp.shared
         )
         let game = GameModel(controller: controller)
         defer { game.release() }
@@ -253,7 +254,7 @@ final class PhotoImportTests: XCTestCase {
         let players = UserDefaultsPlayerStore(defaults: UserDefaults(suiteName: "PhotoImportTests-\(UUID().uuidString)")!)
         let controller = IosGameKt.iosGameController(
             players: players,
-            sessions: IosSessionFactory(newTransport: { fatalError("no radio in these tests") }),
+            sessions: IosSessionFactory(newTransport: { fatalError("no radio in these tests") }, diagnostics: DiagnosticLogNoOp.shared),
             preparer: PhotoPreparer(directory: directory.appendingPathComponent("prepared")),
             simulatedGames: IosGameKt.iosSimulatedGames(
                 files: SimulatedGameFiles(directory: directory.appendingPathComponent("received")),
@@ -261,7 +262,8 @@ final class PhotoImportTests: XCTestCase {
                 resultsWaitForTheHost: false
             ),
             classifier: nil,
-            analysisStore: nil
+            analysisStore: nil,
+            diagnostics: DiagnosticLogNoOp.shared
         )
         let game = GameModel(controller: controller)
         controller.setDisplayName(name: "Tester")

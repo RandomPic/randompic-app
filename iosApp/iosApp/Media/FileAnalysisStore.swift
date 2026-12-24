@@ -6,23 +6,41 @@ import Shared
 /// it never leaves the phone. A write replaces the old file in one step, and an unreadable file
 /// reads as none.
 final class FileAnalysisStore: NSObject, AnalysisStore {
-    let url: URL
+    private let file: PrivateFile
+    var url: URL { file.url }
 
     init(url: URL) {
-        self.url = url
+        file = PrivateFile(url: url)
     }
 
-    /// The app's file, in its Application Support folder.
     static func forApp() -> FileAnalysisStore {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return FileAnalysisStore(url: support.appendingPathComponent("photo-analysis.txt"))
+        FileAnalysisStore(url: PrivateFile.appDirectory.appendingPathComponent("photo-analysis.txt"))
     }
 
+    func read() -> String? { file.read() }
+
+    /// A cache that cannot be written is sorted again next time: nothing is lost.
+    func write(text: String) { file.write(text) }
+
+    func delete() { file.delete() }
+}
+
+/// A text of the app's own, on this phone only: out of iCloud and computer backups.
+struct PrivateFile {
+    /// The app's Application Support folder.
+    static var appDirectory: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    }
+
+    let url: URL
+
+    /// Nil when there is none, or when it cannot be read.
     func read() -> String? {
         try? String(contentsOf: url, encoding: .utf8)
     }
 
-    func write(text: String) {
+    /// Replaces the old text in one step. A failure is left for `read` to show.
+    func write(_ text: String) {
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data(text.utf8).write(to: url, options: .atomic)
@@ -31,7 +49,7 @@ final class FileAnalysisStore: NSObject, AnalysisStore {
             var file = url
             try file.setResourceValues(values)
         } catch {
-            // A cache that cannot be written is sorted again next time: nothing is lost.
+            // See above.
         }
     }
 

@@ -56,6 +56,13 @@ Android, par des propriétés Gradle ou les variables d'environnement
 ./gradlew :androidApp:assembleRelease -PreportRelayHost=… -PreportRelayKey=… -PgitSha=$(git rev-parse --short HEAD)
 ```
 
+iOS, par des réglages de compilation donnés à `xcodebuild` (vides dans le projet) :
+
+```
+xcodebuild archive -project iosApp/iosApp.xcodeproj -scheme iosApp … \
+  REPORT_RELAY_HOST=… REPORT_RELAY_KEY=… GIT_SHA=$(git rev-parse --short HEAD)
+```
+
 Pour vérifier : l'accueil montre « Signaler un bug », et un rapport envoyé crée une issue dans
 `randompic-triage`.
 

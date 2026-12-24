@@ -10,6 +10,7 @@ struct RandomPicApp: App {
         if ProcessInfo.processInfo.arguments.contains("--fresh-start"), let id = Bundle.main.bundleIdentifier {
             UserDefaults.standard.removePersistentDomain(forName: id)
             FileAnalysisStore.forApp().delete()
+            FilePendingReportStore.forApp().delete()
         }
         #endif
         _model = StateObject(wrappedValue: GameModel.forApp())

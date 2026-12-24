@@ -27,7 +27,7 @@ final class GameModelTests: XCTestCase {
         let controller = IosGameKt.iosGameController(
             players: UserDefaultsPlayerStore(defaults: defaults),
             // No radio in these tests: the transport is only made for a real game.
-            sessions: IosSessionFactory(newTransport: { fatalError("no radio in these tests") }),
+            sessions: IosSessionFactory(newTransport: { fatalError("no radio in these tests") }, diagnostics: DiagnosticLogNoOp.shared),
             preparer: CopyingPreparer(directory: directory.appendingPathComponent("prepared")),
             simulatedGames: IosGameKt.iosSimulatedGames(
                 files: SimulatedGameFiles(directory: directory.appendingPathComponent("received")),
@@ -35,7 +35,8 @@ final class GameModelTests: XCTestCase {
                 resultsWaitForTheHost: false
             ),
             classifier: nil,
-            analysisStore: nil
+            analysisStore: nil,
+            diagnostics: DiagnosticLogNoOp.shared
         )
         let made = GameModel(controller: controller)
         game = made

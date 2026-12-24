@@ -57,6 +57,14 @@ final class DrawnSampleImages: NSObject, SampleImages {
     }
 }
 
+/// Answers as the relay does once it has filed a report, and sends nothing: for the UI tests
+/// (`--simulated-report-relay`, issue #53).
+final class SimulatedReportRelay: NSObject, SwiftReportSink {
+    func send(payload: String, onAnswer: @escaping (KotlinInt?) -> Void) {
+        onAnswer(KotlinInt(value: Int32(201)))
+    }
+}
+
 /// The start screen's way into a simulated game with 2 to 5 players, and into the network test (#156).
 struct SimulatedGameEntry: View {
     let enabled: Bool

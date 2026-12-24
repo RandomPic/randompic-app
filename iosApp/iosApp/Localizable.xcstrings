@@ -390,6 +390,16 @@
         }
       }
     },
+    "Bringing my photos" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "J’apportais mes photos"
+          }
+        }
+      }
+    },
     "CHOOSE MY PHOTOS" : {
       "localizations" : {
         "fr" : {
@@ -688,6 +698,16 @@
         }
       }
     },
+    "Hosting a game" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je créais une partie"
+          }
+        }
+      }
+    },
     "In %@" : {
       "localizations" : {
         "fr" : {
@@ -750,6 +770,16 @@
     },
     "Join" : {
       "shouldTranslate" : false
+    },
+    "Joining a game" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je rejoignais une partie"
+          }
+        }
+      }
     },
     "Keep your screen to yourself." : {
       "localizations" : {
@@ -1155,6 +1185,16 @@
         }
       }
     },
+    "Report a bug" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaler un bug"
+          }
+        }
+      }
+    },
     "Results" : {
       "shouldTranslate" : false
     },
@@ -1174,6 +1214,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Photo de la manche"
+          }
+        }
+      }
+    },
+    "SEE WHAT WILL BE SENT" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VOIR CE QUI SERA ENVOYÉ"
+          }
+        }
+      }
+    },
+    "SEND" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ENVOYER"
           }
         }
       }
@@ -1198,8 +1258,28 @@
         }
       }
     },
+    "Seeing whose photo it was" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je découvrais à qui était la photo"
+          }
+        }
+      }
+    },
     "Send the test photo (%lld kB)" : {
       "shouldTranslate" : false
+    },
+    "Sending your report…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoi de ton signalement…"
+          }
+        }
+      }
     },
     "Session Lobby" : {
       "localizations" : {
@@ -1207,6 +1287,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Salon de la partie"
+          }
+        }
+      }
+    },
+    "Something else" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autre chose"
           }
         }
       }
@@ -1294,12 +1384,32 @@
         }
       }
     },
+    "Thank you! Your report was sent." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merci ! Ton signalement est envoyé."
+          }
+        }
+      }
+    },
     "The connection failed. Try again." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "La connexion a échoué. Réessaie."
+          }
+        }
+      }
+    },
+    "The developer will read this text. Leave out names and personal details." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le développeur lira ce texte. N’y mets ni prénom ni information personnelle."
           }
         }
       }
@@ -1330,6 +1440,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’hôte a refusé ce téléphone. Essaie de rejoindre à nouveau."
+          }
+        }
+      }
+    },
+    "The report you wrote earlier could not be sent." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le signalement que tu avais écrit n’a pas pu être envoyé."
+          }
+        }
+      }
+    },
+    "This is the whole message, word for word. The app never adds a photo, a file name or a player’s name." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voici le message entier, mot pour mot. L’appli n’y ajoute jamais de photo, de nom de fichier ni de prénom."
           }
         }
       }
@@ -1367,6 +1497,16 @@
         }
       }
     },
+    "Voting" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je votais"
+          }
+        }
+      }
+    },
     "Waiting for host…" : {
       "localizations" : {
         "fr" : {
@@ -1383,6 +1523,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En attente des joueurs…"
+          }
+        }
+      }
+    },
+    "What happened?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Que s’est-il passé ?"
+          }
+        }
+      }
+    },
+    "What were you doing?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Que faisais-tu ?"
+          }
+        }
+      }
+    },
+    "What will be sent" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce qui sera envoyé"
           }
         }
       }
@@ -1463,6 +1633,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tes photos n’ont pas pu être triées sur ce téléphone : des documents et des écrans peuvent sortir."
+          }
+        }
+      }
+    },
+    "Your report could not be sent for now. RandomPic will send it the next time you open the app with internet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton signalement n’a pas pu partir pour l’instant. RandomPic l’enverra quand tu rouvriras l’appli avec internet."
+          }
+        }
+      }
+    },
+    "Your report could not be sent." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton signalement n’a pas pu être envoyé."
           }
         }
       }

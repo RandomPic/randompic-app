@@ -15,6 +15,7 @@ struct GameRootView: View {
     @State var purpose: PhotosPurpose = .review
     @State var showingFilters = false
     @State var showingLicenses = false
+    @State var reporting = false
 
     var body: some View {
         let state = model.state
@@ -38,6 +39,9 @@ struct GameRootView: View {
             if let error = state.error {
                 ErrorBanner(text: errorText(error)) { model.controller.dismissError() }
             }
+        }
+        .overlay(alignment: .bottom) {
+            if let reports = model.reports { KeptReportBanner(reports: reports) }
         }
         .alert("Bring your photos", isPresented: $explainingLibrary) {
             Button("Allow access") { Task { follow(await model.askForLibrary(), for: purpose) } }
@@ -81,6 +85,11 @@ struct GameRootView: View {
             )
             .preferredColorScheme(.dark)
         }
+        .fullScreenCover(isPresented: $reporting) {
+            if let reports = model.reports {
+                BugReportPage(reports: reports) { reporting = false }.preferredColorScheme(.dark)
+            }
+        }
         // The library is sorted while the player waits in the lobby (decision D1, issue #49), when
         // they already share it; a category they start leaving out starts it too.
         .task(id: analysisTrigger(state)) {
@@ -119,6 +128,11 @@ struct GameRootView: View {
         case .explain: explainingLibrary = true
         case .picker: picking = true
         }
+    }
+
+    private func openReport(_ reports: BugReportModel) {
+        reports.controller.open()
+        reporting = true
     }
 
     private func openFilters() {
@@ -211,7 +225,8 @@ struct GameRootView: View {
                 onJoin: { controller.findGames() },
                 onCancelJoin: { controller.cancelDiscovery() },
                 onHostSelected: { controller.joinGame(endpointId: $0) },
-                onLicenses: { showingLicenses = true }
+                onLicenses: { showingLicenses = true },
+                onReport: model.reports.map { reports in { openReport(reports) } }
             ) {
                 #if DEBUG
                 // Needs no radio, so no permission (issue #19).
@@ -227,6 +242,41 @@ struct GameRootView: View {
 enum PhotosPurpose {
     case review
     case renewal
+}
+
+/// The bug report, over the start screen (issue #53).
+struct BugReportPage: View {
+    @ObservedObject var reports: BugReportModel
+    let onClose: () -> Void
+
+    var body: some View {
+        let controller = reports.controller
+        BugReportView(
+            state: reports.state,
+            onCategory: { controller.chooseCategory(category: $0) },
+            onDescribe: {
+                controller.describe(text: $0)
+                return controller.currentUiState.writtenText
+            },
+            onCheck: { controller.check() },
+            onBackToWriting: { controller.backToWriting() },
+            onSend: { controller.send() },
+            onClose: onClose
+        )
+    }
+}
+
+/// Said once when the relay refused a report kept by an earlier launch.
+private struct KeptReportBanner: View {
+    @ObservedObject var reports: BugReportModel
+
+    var body: some View {
+        if reports.state.keptReportRefused {
+            ErrorBanner(text: String(localized: "The report you wrote earlier could not be sent.")) {
+                reports.controller.dismissKeptReportRefused()
+            }
+        }
+    }
 }
 
 /// An error, at the bottom of the screen until tapped or for a few seconds.

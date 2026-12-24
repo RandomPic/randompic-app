@@ -34,6 +34,10 @@ pouvoir sortir sans lui.
 - **Android** : envoi par `HttpURLConnection`, sans dépendance de plus ni redirection suivie, avec un
   `User-Agent` neutre (celui d'Android nomme le modèle et la version du téléphone). La permission
   `INTERNET` entre dans la version release.
+- **iOS** : envoi par `URLSession` en session éphémère, sans redirection suivie. `User-Agent` et
+  `Accept-Language` sont neutres : ceux d'iOS disent sa version et les langues du joueur.
+  `PrivacyInfo.xcprivacy` déclare à Apple pourquoi l'app lit l'espace libre (le rapport, raison
+  7D9E.1) et ses propres réglages (CA92.1).
 - **Contexte de l'appareil pour les deux plateformes** (demandé par D4) : `platform` et `osVersion`
   s'ajoutent ; `apiLevel` et `playServicesAvailable` n'existent que sur Android et sont absents d'un
   rapport iOS. `schemaVersion` reste à 1 : aucun rapport n'a jamais été envoyé.
