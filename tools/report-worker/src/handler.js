@@ -9,9 +9,9 @@ const APP_KEY_HEADER = "x-randompic-key";
  */
 export const CATEGORIES = Object.freeze(["HOSTING", "JOINING", "IMPORTING", "VOTING", "REVEAL", "OTHER"]);
 
-/** True when the Worker has both secrets; an empty one counts as missing. */
+/** True when the Worker has its three secrets; an empty one counts as missing. */
 function isConfigured(env) {
-  return isNonEmptyString(env.APP_KEY) && isNonEmptyString(env.GITHUB_TOKEN);
+  return [env.APP_KEY, env.GITHUB_TOKEN, env.IP_HASH_KEY].every(isNonEmptyString);
 }
 
 function isNonEmptyString(value) {
@@ -39,7 +39,8 @@ function timingSafeEqual(a, b) {
  * requires deploying this Worker.
  *
  * The client IP is used for rate limiting only. It is never logged, never
- * stored, and never written into an issue.
+ * stored, and never written into an issue: the rate limiter keeps a keyed
+ * fingerprint of it (index.js).
  */
 export async function handleReport(request, env, deps) {
   if (env.INTAKE_ENABLED !== "true") {
