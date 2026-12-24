@@ -176,13 +176,7 @@ final class BugReportTests: XCTestCase {
     }
 
     func testAReportWithoutANetworkWaitsAndLeavesAtTheNextLaunch() async throws {
-        let first = model(RecordingRelay(answer: nil))
-        first.controller.open()
-        first.controller.describe(text: "it froze")
-        first.controller.check()
-        first.controller.send()
-        _ = try await until("the report to be kept") { first.state.step == .kept ? true : nil }
-        let waiting = try XCTUnwrap(store.read())
+        let waiting = try await keepAReport()
         XCTAssertTrue(waiting.contains("it froze"))
 
         let relay = RecordingRelay(answer: 201)
@@ -194,7 +188,7 @@ final class BugReportTests: XCTestCase {
     }
 
     func testAKeptReportThatTheRelayRefusesIsSaidToThePlayer() async throws {
-        store.write(payload: "{}")
+        _ = try await keepAReport()
         let reports = model(RecordingRelay(answer: 422))
         reports.controller.sendPending()
         _ = try await until("the refusal") { reports.state.keptReportRefused ? true : nil }
@@ -205,6 +199,17 @@ final class BugReportTests: XCTestCase {
     }
 
     // MARK: - Helpers
+
+    /// A report sent without a network: the text that waits.
+    private func keepAReport() async throws -> String {
+        let reports = model(RecordingRelay(answer: nil))
+        reports.controller.open()
+        reports.controller.describe(text: "it froze")
+        reports.controller.check()
+        reports.controller.send()
+        _ = try await until("the report to be kept") { reports.state.step == .kept ? true : nil }
+        return try XCTUnwrap(store.read())
+    }
 
     private var store: FilePendingReportStore {
         FilePendingReportStore(url: directory.appendingPathComponent("pending-bug-report.json"))
