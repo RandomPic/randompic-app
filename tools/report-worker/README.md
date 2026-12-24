@@ -28,16 +28,24 @@ dossier.
 ## Déploiement (porteur du projet, au plus tôt en M4)
 
 Rien ici ne contient de secret ni d'identifiant Cloudflare : `wrangler.toml` garde des valeurs à
-remplacer au moment du déploiement, hors du repo.
+remplacer au moment du déploiement, hors du repo. L'offre gratuite de Cloudflare suffit : chaque
+rapport écrit deux compteurs, l'offre permet 1 000 écritures par jour, et le Worker s'arrête à 500
+rapports par jour.
 
-1. Créer le repo privé `randompic-triage`.
+1. Créer un compte Cloudflare (offre gratuite) et le repo privé `randompic-triage`.
 2. Créer un token GitHub à grain fin limité à ce repo, avec le seul droit **Issues : lecture et
-   écriture**.
-3. Créer l'espace KV de limite de débit : `wrangler kv namespace create RATE_LIMIT`, puis reporter
-   son `id` et `GITHUB_REPO` dans une copie locale de `wrangler.toml`.
-4. Poser les secrets : `wrangler secret put GITHUB_TOKEN` et `wrangler secret put APP_KEY`. Aucun des
-   deux ne doit jamais être committé.
-5. Déployer : `wrangler deploy`.
+   écriture**. Noter sa date d'expiration : passé ce jour, plus aucun rapport n'arrive.
+3. Copier ce dossier hors du repo et travailler dans la copie, avec Node 20 ou plus :
+   `npx wrangler login`.
+4. Créer l'espace KV de limite de débit : `npx wrangler kv namespace create RATE_LIMIT`. Reporter son
+   `id` et le vrai `GITHUB_REPO` dans le `wrangler.toml` de la copie.
+5. Déployer : `npx wrangler deploy`. La commande affiche l'adresse du Worker. Il répond 500 à tout
+   tant qu'il n'a pas ses secrets.
+6. Fabriquer la clé de l'app avec `openssl rand -hex 32` et la garder dans un gestionnaire de mots de
+   passe, puis poser les deux secrets : `npx wrangler secret put APP_KEY` et
+   `npx wrangler secret put GITHUB_TOKEN`. Aucun des deux ne doit jamais être committé.
+7. Vérifier : `curl -i -X POST https://<hôte>/report` répond 401, parce que la clé manque. Une réponse
+   500 veut dire qu'il manque un secret.
 
 ## Activer l'envoi dans les apps
 
