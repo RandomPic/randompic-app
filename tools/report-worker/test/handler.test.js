@@ -8,6 +8,7 @@ function env(overrides = {}) {
   return {
     APP_KEY,
     GITHUB_TOKEN: "gh-token",
+    IP_HASH_KEY: "hash-key",
     GITHUB_REPO: "owner/randompic-triage",
     INTAKE_ENABLED: "true",
     ...overrides,
@@ -147,7 +148,7 @@ test("an upstream GitHub failure returns 502", async () => {
 
 // --- Audit S7 and the category allow-list (issue #38) ------------------------------------
 
-for (const missing of ["APP_KEY", "GITHUB_TOKEN"]) {
+for (const missing of ["APP_KEY", "GITHUB_TOKEN", "IP_HASH_KEY"]) {
   test(`a relay without ${missing} refuses every report`, async () => {
     for (const value of [undefined, ""]) {
       const d = deps();

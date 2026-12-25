@@ -3,7 +3,8 @@ main = "src/index.js"
 compatibility_date = "2026-08-07"
 
 # Request logging stays off: the Worker sees every reporter's IP and must not
-# retain it. It is used for rate limiting and nothing else.
+# retain it. It is used for rate limiting and nothing else, and KV only gets a
+# fingerprint of it, made with IP_HASH_KEY.
 logpush = false
 
 [vars]
@@ -12,7 +13,7 @@ GITHUB_REPO = "REPLACE_WITH_OWNER/randompic-triage"
 MAX_PER_IP_PER_HOUR = "5"
 MAX_PER_DAY_GLOBAL = "500"
 
-# APP_KEY and GITHUB_TOKEN are secrets, never vars. See README.md.
+# APP_KEY, GITHUB_TOKEN and IP_HASH_KEY are secrets, never vars. See README.md.
 
 [[kv_namespaces]]
 binding = "RATE_LIMIT"
