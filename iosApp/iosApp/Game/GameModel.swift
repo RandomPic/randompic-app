@@ -11,6 +11,8 @@ import UIKit
 @MainActor
 final class GameModel: ObservableObject {
     @Published private(set) var state: GameUiState
+    /// The photos picked in the system picker, while iOS hands them over one by one (issue #179).
+    @Published private(set) var copying: PhotoProgress?
     let controller: GameController
     /// Where the picker's photos wait to be prepared; none in tests that pick nothing.
     private let pickedDirectory: URL?
@@ -95,29 +97,36 @@ final class GameModel: ObservableObject {
     }
 
     /// The photos picked in the system picker join the review, which opens if it was not open.
-    func reviewPicked(_ items: [PhotosPickerItem]) async {
-        let uris = await copyPicked(items)
+    func reviewPicked(_ photos: [PickedPhoto]) async {
+        let uris = await copyPicked(photos)
         if !uris.isEmpty { controller.reviewPickedPhotos(uris: uris) }
     }
 
     /// The renewal offer, answered with photos picked in the system picker: they are reviewed alone.
-    func renewFromPicker(_ items: [PhotosPickerItem]) async {
-        let uris = await copyPicked(items)
+    func renewFromPicker(_ photos: [PickedPhoto]) async {
+        let uris = await copyPicked(photos)
         controller.acceptRenewalFromPicker(uris: uris)
     }
 
     /// Copies the photos picked in the system picker to the app's caches, under a name drawn from
     /// the picker's identifier, so that a photo picked twice counts once. The preparer deletes a copy
     /// once it has made the one the game sends; the copy of a photo taken out goes with the session.
-    private func copyPicked(_ items: [PhotosPickerItem]) async -> [String] {
+    /// `copying` counts them meanwhile, and the player is told of those that could not be copied.
+    private func copyPicked(_ photos: [PickedPhoto]) async -> [String] {
         guard let pickedDirectory else { return [] }
+        copying = PhotoProgress(done: 0, total: photos.count)
+        defer { copying = nil }
+        try? FileManager.default.createDirectory(at: pickedDirectory, withIntermediateDirectories: true)
         var uris: [String] = []
-        for item in items {
-            guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
-            try? FileManager.default.createDirectory(at: pickedDirectory, withIntermediateDirectories: true)
-            let url = pickedDirectory.appendingPathComponent(Self.pickedName(item.itemIdentifier))
-            guard (try? data.write(to: url)) != nil else { continue }
-            uris.append(url.absoluteString)
+        for photo in photos {
+            let url = pickedDirectory.appendingPathComponent(Self.pickedName(photo.identifier))
+            if let data = await photo.load(), (try? data.write(to: url)) != nil {
+                uris.append(url.absoluteString)
+            }
+            copying?.done += 1
+        }
+        if uris.count < photos.count {
+            controller.reportUnreadablePhotos(count: Int32(photos.count - uris.count))
         }
         return uris
     }
@@ -166,6 +175,26 @@ final class GameModel: ObservableObject {
         )
         return GameModel(controller: controller, pickedDirectory: preparer.pickedDirectory)
     }
+}
+
+/// A photo picked in the system picker, not read yet. The tests make their own: only the system makes
+/// a `PhotosPickerItem` that has a photo to load.
+struct PickedPhoto {
+    let identifier: String?
+    /// The photo's data, or nil when the system could not give it.
+    let load: @MainActor () async -> Data?
+}
+
+extension PickedPhoto {
+    init(_ item: PhotosPickerItem) {
+        self.init(identifier: item.itemIdentifier) { try? await item.loadTransferable(type: Data.self) }
+    }
+}
+
+/// How many of the player's photos are ready, out of those on their way (issue #179).
+struct PhotoProgress: Equatable {
+    var done: Int
+    let total: Int
 }
 
 /// This phone's player in the app's private settings. The id is the only identifier that travels

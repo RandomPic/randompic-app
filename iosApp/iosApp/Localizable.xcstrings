@@ -665,6 +665,16 @@
         }
       }
     },
+    "Getting your photos ready… %lld of %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préparation de tes photos… %1$lld sur %2$lld"
+          }
+        }
+      }
+    },
     "HOST GAME" : {
       "localizations" : {
         "fr" : {
@@ -1072,6 +1082,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les photos n’ont pas pu être triées sur ce téléphone. Elles sont toutes gardées."
+          }
+        }
+      }
+    },
+    "Photos left out because they could not be read, such as those kept only in iCloud: %lld." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos laissées de côté car illisibles, comme celles restées seulement dans iCloud : %lld."
           }
         }
       }
