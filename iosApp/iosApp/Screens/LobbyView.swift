@@ -33,6 +33,31 @@ struct RenewalLine: Equatable {
     let newPhotos: Int
 }
 
+/// How many of the player's photos are ready (issue #179): the text says it, the bar shows it. The bar
+/// is drawn here, as `ImageRenderer` draws no view that UIKit backs.
+struct PhotoProgressView: View {
+    let progress: PhotoProgress
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text("Getting your photos ready… \(progress.done) of \(progress.total)")
+                .multilineTextAlignment(.center)
+                .wrapping()
+                .accessibilityAddTraits(.updatesFrequently)
+                .accessibilityIdentifier("photo_preparation")
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Palette.surfaceDisabled)
+                    Capsule().fill(Palette.secondary)
+                        .frame(width: proxy.size.width * CGFloat(progress.done) / CGFloat(max(progress.total, 1)))
+                }
+            }
+            .frame(height: 4)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
 /// The lobby: who has joined and where each one stands with their photos: still choosing them, or
 /// ready with how many they confirmed, never which ones (spec §4). The host picks the mode, sets the
 /// photos each player must bring, and starts the game once `canStart`. A player whose confirmed
@@ -56,6 +81,8 @@ struct LobbyView: View {
     let onFilters: () -> Void
     /// False once this player's confirmed photos reach the minimum: only a renewal adds more.
     var canChoosePhotos = true
+    /// This player's photos on their way: picked and being copied, or confirmed and being prepared.
+    var preparation: PhotoProgress?
     /// The renewal this player is offered, once a third of their photos came up (spec §4).
     var renewal: RenewalLine?
     var onRenewalAccepted: () -> Void = {}
@@ -139,8 +166,12 @@ struct LobbyView: View {
             if let renewal {
                 renewalCard(renewal).padding(.bottom, 16)
             }
+            if let preparation {
+                PhotoProgressView(progress: preparation).padding(.bottom, 16)
+            }
             Button(action: onChoosePhotos) {
-                canChoosePhotos ? Text("CHOOSE MY PHOTOS") : Text("MY PHOTOS ARE READY")
+                // Not ready while they are on their way: the button only waits.
+                canChoosePhotos || preparation != nil ? Text("CHOOSE MY PHOTOS") : Text("MY PHOTOS ARE READY")
             }
                 .buttonStyle(GameButtonStyle(filled: false))
                 .disabled(!canChoosePhotos)

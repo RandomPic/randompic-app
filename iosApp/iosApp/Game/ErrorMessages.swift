@@ -33,6 +33,9 @@ func errorText(_ error: GameError) -> String {
         return String(localized: "The game stopped while the app was in the background. Host or join a game again.")
     case is GameErrorGalleryShort:
         return String(localized: "Not enough photos found in your gallery. Share more, or pick the rest yourself.")
+    case let unreadable as GameErrorPhotosUnreadable:
+        // The count comes last: no plural to agree with.
+        return String(localized: "Photos left out because they could not be read, such as those kept only in iCloud: \(Int(unreadable.count)).")
     case is GameErrorSortingUnavailable:
         return String(localized: "Your photos could not be sorted on this phone: documents and screens may come up.")
     default:

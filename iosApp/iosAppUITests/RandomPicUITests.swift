@@ -89,7 +89,9 @@ final class RandomPicUITests: XCTestCase {
         try audit("review", into: &issues)
 
         confirm.tap()
+        // On a failure, the elements printed in the log say how many photos were ready (issue #179).
         XCTAssertTrue(waitUntilGone(choosing, timeout: 180), "the confirmed photos are ready in the lobby")
+        XCTAssertTrue(waitUntilGone(app.staticTexts["photo_preparation"], timeout: 10), "and no longer on their way")
         XCTAssertTrue(app.buttons["start_game"].exists, "back in the lobby")
         XCTAssertTrue(issues.isEmpty, "accessibility issues:\n" + issues.joined(separator: "\n"))
     }

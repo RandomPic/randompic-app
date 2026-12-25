@@ -734,6 +734,19 @@ class GameControllerTest {
     }
 
     @Test
+    fun photosThePhoneCouldNotCopyFromThePickerAreSaidInTheSessionOnly() = runTest {
+        val game = lobby()
+
+        game.reportUnreadablePhotos(2)
+        assertEquals(GameError.PhotosUnreadable(2), game.uiState.value.error)
+
+        game.leaveSession()
+        game.reportUnreadablePhotos(2)
+        assertNull(game.uiState.value.error, "the player left while the photos were copied")
+        game.close()
+    }
+
+    @Test
     fun leavingWhileThePhotosArePreparedStopsThere() = runTest {
         val game = lobby()
         val gallery = FakeGallery(80, files)

@@ -50,9 +50,10 @@ struct GameRootView: View {
         .onChange(of: picked) { items in
             guard !items.isEmpty else { return }
             Task {
+                let photos = items.map { PickedPhoto($0) }
                 switch purpose {
-                case .review: await model.reviewPicked(items)
-                case .renewal: await model.renewFromPicker(items)
+                case .review: await model.reviewPicked(photos)
+                case .renewal: await model.renewFromPicker(photos)
                 }
                 picked = []
             }
@@ -136,7 +137,8 @@ struct GameRootView: View {
                     PhotoReviewView(
                         photos: review.photos.map { ReviewLine(uri: $0.uri, isNew: $0.isNew) },
                         wanted: Int(review.wanted),
-                        drawing: review.drawing,
+                        // Picked photos on their way to the review count as being drawn.
+                        drawing: review.drawing || model.copying != nil,
                         canUndo: review.canUndo,
                         renewal: review.renewal,
                         onTurnDown: { controller.turnDownPhoto(uri: $0) },
@@ -167,7 +169,9 @@ struct GameRootView: View {
                         onLeave: { controller.leaveSession() },
                         onChoosePhotos: { bringPhotos(for: .review) },
                         onFilters: openFilters,
-                        canChoosePhotos: state.canChoosePhotos,
+                        canChoosePhotos: state.canChoosePhotos && model.copying == nil,
+                        preparation: state.photoPreparation.map { PhotoProgress(done: Int($0.done), total: Int($0.total)) }
+                            ?? model.copying,
                         renewal: state.renewalOffer.map { RenewalLine(shownPhotos: Int($0.shownPhotos), newPhotos: Int($0.newPhotos)) },
                         onRenewalAccepted: { bringPhotos(for: .renewal) },
                         onRenewalDeclined: { controller.declineRenewal() },

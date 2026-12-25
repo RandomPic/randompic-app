@@ -72,6 +72,10 @@ final class ScreenshotTests: XCTestCase {
         try verify("lobby_guest", lobby(isHost: false))
     }
 
+    func testLobbyWhileThePhotosArePrepared() throws {
+        try verify("lobby_preparing", lobby(isHost: true, canChoosePhotos: false, preparation: PhotoProgress(done: 12, total: 50)))
+    }
+
     func testLobbyWithARenewalOffer() throws {
         // This player's photos are ready: only the renewal adds more.
         try verify("lobby_renewal", lobby(isHost: false, canChoosePhotos: false, renewal: RenewalLine(shownPhotos: 17, newPhotos: 17)))
@@ -128,6 +132,11 @@ final class ScreenshotTests: XCTestCase {
         var photos = Self.reviewPhotos.dropLast().map { ReviewLine(uri: $0) }
         photos[1].isNew = true
         try verify("review_replacement", review(photos, canUndo: true, onPickMore: {}))
+    }
+
+    func testReviewWhileThePhotosAreDrawn() throws {
+        // The spinner next to the count is not drawn in an image.
+        try verify("review_drawing", review(Self.reviewPhotos.prefix(12).map { ReviewLine(uri: $0) }, drawing: true))
     }
 
     func testReviewOfARenewal() throws {
@@ -261,19 +270,22 @@ final class ScreenshotTests: XCTestCase {
         IosImportFiltersKt.storedImportFilters(defaults: UserDefaults(suiteName: "ScreenshotTests-\(UUID().uuidString)")!)
     }
 
-    private func lobby(isHost: Bool, canChoosePhotos: Bool = true, renewal: RenewalLine? = nil) -> LobbyView {
+    private func lobby(
+        isHost: Bool, canChoosePhotos: Bool = true, preparation: PhotoProgress? = nil, renewal: RenewalLine? = nil
+    ) -> LobbyView {
         LobbyView(
             players: lobbyPlayers, isHost: isHost, modeName: "Competitive", modeNames: ["Casual", "Competitive", "Champion"],
             minimum: 20, canStart: false, onStart: {}, onModeSelected: { _ in }, onMinimumChanged: { _ in }, onLeave: {},
-            onChoosePhotos: {}, onFilters: {}, canChoosePhotos: canChoosePhotos, renewal: renewal
+            onChoosePhotos: {}, onFilters: {}, canChoosePhotos: canChoosePhotos, preparation: preparation, renewal: renewal
         )
     }
 
     private func review(
-        _ photos: [ReviewLine], wanted: Int = 50, canUndo: Bool = false, renewal: Bool = false, onPickMore: (() -> Void)? = nil
+        _ photos: [ReviewLine], wanted: Int = 50, drawing: Bool = false, canUndo: Bool = false, renewal: Bool = false,
+        onPickMore: (() -> Void)? = nil
     ) -> PhotoReviewView {
         PhotoReviewView(
-            photos: photos, wanted: wanted, canUndo: canUndo, renewal: renewal,
+            photos: photos, wanted: wanted, drawing: drawing, canUndo: canUndo, renewal: renewal,
             onTurnDown: { _ in }, onUndo: {}, onConfirm: {}, onBack: {}, onPickMore: onPickMore, onFilters: {}
         )
     }
