@@ -50,10 +50,26 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // The bug report (issue #53, decision D4). The relay's host name and app key are never in
+        // the repository: whoever builds a version that can send reports gives both, for example
+        // `-PreportRelayHost=… -PreportRelayKey=…`. Without them the app offers no bug report.
+        val relayHost = providers.gradleProperty("reportRelayHost").getOrElse("")
+        val relayKey = providers.gradleProperty("reportRelayKey").getOrElse("")
+        require(relayHost.isEmpty() == relayKey.isEmpty()) { "Give both reportRelayHost and reportRelayKey, or neither." }
+        // The host goes in https://<host>/report: an address would silently turn the report off.
+        require(relayHost.isEmpty() || Regex("[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+").matches(relayHost)) {
+            "reportRelayHost is a host name alone, such as reports.example.com."
+        }
+        buildConfigField("String", "REPORT_RELAY_HOST", "\"$relayHost\"")
+        buildConfigField("String", "REPORT_RELAY_KEY", "\"$relayKey\"")
+        // Which commit a report comes from: `-PgitSha=$(git rev-parse --short HEAD)`.
+        buildConfigField("String", "GIT_SHA", "\"${providers.gradleProperty("gitSha").getOrElse("unknown")}\"")
     }
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {

@@ -194,6 +194,22 @@ final class ScreenshotTests: XCTestCase {
         ))
     }
 
+    func testStartWithTheBugReport() throws {
+        try verify("start_report", startWithTheBugReport())
+    }
+
+    func testWritingABugReport() throws {
+        try verify("report_writing", BugReportView(state: Self.report(.writing), onClose: {}))
+    }
+
+    func testCheckingABugReport() throws {
+        try verify("report_checking", BugReportView(state: Self.report(.checking), onClose: {}))
+    }
+
+    func testAKeptBugReport() throws {
+        try verify("report_kept", BugReportView(state: Self.report(.kept), onClose: {}))
+    }
+
     // MARK: - The largest text sizes (issue #52): the page scrolls, nothing is cut short. The images
     // show the top of each page.
 
@@ -260,11 +276,52 @@ final class ScreenshotTests: XCTestCase {
         )
     }
 
+    func testStartWithTheBugReportAndLargeText() throws {
+        try verify("start_report_large_text", startWithTheBugReport(), typeSize: .accessibility3)
+    }
+
+    func testWritingABugReportWithLargeText() throws {
+        try verify("report_writing_large_text", BugReportView(state: Self.report(.writing), onClose: {}), typeSize: .accessibility3)
+    }
+
+    func testCheckingABugReportWithLargeText() throws {
+        try verify("report_checking_large_text", BugReportView(state: Self.report(.checking), onClose: {}), typeSize: .accessibility3)
+    }
+
     private let albums = [
         AlbumLine(name: "Holidays 2026", count: 214),
         AlbumLine(name: "Me", count: 38),
         AlbumLine(name: "Recipes", count: 12),
     ]
+
+    private func startWithTheBugReport() -> some View {
+        StartView(
+            displayName: "Antoine", discovering: false, connecting: false, hosts: [],
+            onNameChanged: { _ in }, onHost: {}, onJoin: {}, onCancelJoin: {}, onHostSelected: { _ in }, onReport: {}
+        ) { EmptyView() }
+    }
+
+    /// A report on a made-up iPhone, as the shared serializer writes it.
+    private static func report(_ step: ReportStep) -> BugReportUiState {
+        let words = "The photo of round 3 never came to my phone."
+        let payload = ReportSerializer.shared.encode(report: BugReport(
+            schemaVersion: 1,
+            category: .voting,
+            userDescription: words,
+            app: AppContext(versionName: "1.0", versionCode: 12, buildType: "release", gitSha: "abc1234"),
+            device: DeviceContext(
+                platform: .ios, osVersion: "18.2", manufacturer: "Apple", model: "iPhone17,1", locale: "en-US",
+                screenWidthDp: 402, screenHeightDp: 874, freeStorageMb: 12_000, apiLevel: nil, playServicesAvailable: nil
+            ),
+            session: nil,
+            permissions: [PermissionState(kind: .photoLibrary, granted: true), PermissionState(kind: .bluetooth, granted: true)],
+            events: [],
+            crash: nil
+        ))
+        return BugReportUiState(
+            category: .voting, description: words, step: step, payload: step == .writing ? nil : payload, keptReportRefused: false
+        )
+    }
 
     private func newPlayersFilters() -> ImportFilters {
         IosImportFiltersKt.storedImportFilters(defaults: UserDefaults(suiteName: "ScreenshotTests-\(UUID().uuidString)")!)

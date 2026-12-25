@@ -133,4 +133,25 @@
     <string name="licenses_read">lire la licence</string>
     <string name="licenses_link_only">%1$s, à lire sur %2$s</string>
     <string name="back">Retour</string>
+
+    <!-- Signalement de bug (issue #53) -->
+    <string name="report_title">Signaler un bug</string>
+    <string name="report_doing">Que faisais-tu ?</string>
+    <string name="report_hosting">Je créais une partie</string>
+    <string name="report_joining">Je rejoignais une partie</string>
+    <string name="report_importing">J’apportais mes photos</string>
+    <string name="report_voting">Je votais</string>
+    <string name="report_reveal">Je découvrais à qui était la photo</string>
+    <string name="report_other">Autre chose</string>
+    <string name="report_description">Que s’est-il passé ?</string>
+    <string name="report_description_note">Le développeur lira ce texte. N’y mets ni prénom ni information personnelle.</string>
+    <string name="report_check">VOIR CE QUI SERA ENVOYÉ</string>
+    <string name="report_check_title">Ce qui sera envoyé</string>
+    <string name="report_check_note">Voici le message entier, mot pour mot. L’appli n’y ajoute jamais de photo, de nom de fichier ni de prénom.</string>
+    <string name="report_send">ENVOYER</string>
+    <string name="report_sending">Envoi de ton signalement…</string>
+    <string name="report_sent">Merci ! Ton signalement est envoyé.</string>
+    <string name="report_kept">Ton signalement n’a pas pu partir pour l’instant. RandomPic l’enverra quand tu rouvriras l’appli avec internet.</string>
+    <string name="report_refused">Ton signalement n’a pas pu être envoyé.</string>
+    <string name="report_kept_refused">Le signalement que tu avais écrit n’a pas pu être envoyé.</string>
 </resources>

@@ -3,6 +3,7 @@ package com.randompic.app
 import com.randompic.app.simulation.FakeNetworkGames
 import com.randompic.app.simulation.MediaFiles
 import com.randompic.app.simulation.SampleImages
+import com.randompic.diagnostics.DiagnosticLog
 import com.randompic.media.AnalysisStore
 import com.randompic.media.MediaPreparer
 import com.randompic.media.NoClassifier
@@ -64,7 +65,9 @@ fun iosGameController(
     /** Vision (issue #49), or null for none: no photo is then left out for its category. */
     classifier: PhotoClassifier?,
     /** Keeps the analyses between launches (issue #49), or null to keep them for this process. */
-    analysisStore: AnalysisStore?
+    analysisStore: AnalysisStore?,
+    /** What a bug report tells of the games (issue #53). */
+    diagnostics: DiagnosticLog
 ): GameController = GameController(
     players = players,
     sessions = sessions,
@@ -73,7 +76,8 @@ fun iosGameController(
     simulatedGames = simulatedGames,
     clock = ::iosNowMs,
     classifier = classifier ?: NoClassifier,
-    analysisStore = analysisStore
+    analysisStore = analysisStore,
+    diagnostics = diagnostics
 )
 
 /** The state the screens show now; `uiState.value` reaches Swift untyped. */
@@ -91,11 +95,21 @@ fun GameController.watchUiState(onChange: (GameUiState) -> Unit): Stoppable {
  * first one: a controller stops reading the transport when its session ends, so the next can. The
  * transport lives as long as the app.
  */
-class IosSessionFactory(newTransport: () -> SessionTransport) : SessionFactory {
+class IosSessionFactory(
+    newTransport: () -> SessionTransport,
+    private val diagnostics: DiagnosticLog
+) : SessionFactory {
     private val transport by lazy(newTransport)
 
     override fun host(player: LocalPlayer, scope: CoroutineScope): HostSession =
-        HostSessionController(transport, scope, player, clock = ::iosNowMs, revealHoldMs = DEFAULT_REVEAL_HOLD_MS)
+        HostSessionController(
+            transport,
+            scope,
+            player,
+            clock = ::iosNowMs,
+            revealHoldMs = DEFAULT_REVEAL_HOLD_MS,
+            diagnostics = diagnostics
+        )
 
     override fun guest(player: LocalPlayer, scope: CoroutineScope): ClientSession =
         ClientSessionController(transport, scope, player, clock = ::iosNowMs)
