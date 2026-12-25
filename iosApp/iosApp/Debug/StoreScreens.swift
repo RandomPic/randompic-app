@@ -67,13 +67,15 @@ struct StoreScreenView: View {
             let modes = GameModePresets.shared.beta
             let mode = modes.first { $0.name == "Competitive" } ?? modes[0]
             LobbyView(
-                players: zip(Self.players, [64, 52, 50, 71]).map { PlayerLine(id: $0.id, name: $0.name, count: $1) },
+                // Everyone confirmed the 50 photos of the minimum, this player too: nothing left to choose.
+                players: Self.players.map { PlayerLine(id: $0.id, name: $0.name, count: 50) },
                 isHost: true,
                 modeName: mode.name,
                 modeNames: modes.map(\.name),
                 minimum: (mode.importConstraint as? MinimumPhotosConstraint).map { Int($0.minCount) },
                 canStart: true,
-                onStart: {}, onModeSelected: { _ in }, onMinimumChanged: { _ in }, onLeave: {}, onChoosePhotos: {}, onFilters: {}
+                onStart: {}, onModeSelected: { _ in }, onMinimumChanged: { _ in }, onLeave: {}, onChoosePhotos: {}, onFilters: {},
+                canChoosePhotos: false
             )
         case .scores:
             ScoreView(

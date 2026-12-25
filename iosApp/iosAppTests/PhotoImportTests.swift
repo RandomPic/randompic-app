@@ -202,6 +202,56 @@ final class PhotoImportTests: XCTestCase {
         XCTAssertEqual(copies.filter { $0.hasSuffix(".jpg") }.count, 2, "only the confirmed photos are prepared")
     }
 
+    // MARK: - What the player sees while their photos come (issue #179)
+
+    func testAPhotoThatCannotBeReadIsSaidAndLeftOut() async throws {
+        let (game, controller, players) = simulatedLobby()
+        defer { game.release() }
+        _ = try await until("the lobby") { game.state.session }
+        // Three photos to draw, the first of which is no photo.
+        let photos = try library(of: 4)
+        try Data("not a photo".utf8).write(to: directory.appendingPathComponent("library-0.jpg"))
+
+        controller.reviewGalleryPhotos(source: IosMediaKt.iosMediaSource(swift: FixedLibrary(photos: photos)))
+        _ = try await until("the photos to review") {
+            game.state.photoReview.flatMap { $0.drawing || $0.photos.count != 3 ? nil : $0 }
+        }
+        controller.confirmPhotos()
+
+        let error = try await until("the photo left out") { game.state.error as? GameErrorPhotosUnreadable }
+        XCTAssertEqual(error.count, 1)
+        XCTAssertTrue(errorText(error).hasSuffix(": 1."), errorText(error))
+        XCTAssertNil(game.state.photoPreparation, "nothing left to wait for")
+        _ = try await until("the other two in the lobby") {
+            game.state.session?.manifestSizes[players.playerId].flatMap { $0.intValue == 2 ? $0 : nil }
+        }
+        XCTAssertTrue(game.state.canChoosePhotos, "the player can choose others")
+    }
+
+    func testThePhotosPickedAreCountedWhileTheyAreCopied() async throws {
+        let (game, _, _) = simulatedLobby()
+        defer { game.release() }
+        _ = try await until("the lobby") { game.state.session }
+        let file = directory.appendingPathComponent("picked.jpg")
+        try writeJPEG(to: file, width: 800, height: 600)
+        let data = try Data(contentsOf: file)
+        let seen = SeenProgress()
+
+        await game.reviewPicked([
+            PickedPhoto(identifier: "a") { seen.note(game.copying); return data },
+            PickedPhoto(identifier: "b") { seen.note(game.copying); return nil },
+            PickedPhoto(identifier: "c") { seen.note(game.copying); return data },
+        ])
+
+        XCTAssertEqual(seen.all, (0..<3).map { PhotoProgress(done: $0, total: 3) })
+        XCTAssertNil(game.copying)
+        let review = try await until("the photos to review") {
+            game.state.photoReview.flatMap { $0.drawing || $0.photos.isEmpty ? nil : $0 }
+        }
+        XCTAssertEqual(review.photos.count, 2)
+        XCTAssertEqual((game.state.error as? GameErrorPhotosUnreadable)?.count, 1, "the one the system could not give is said")
+    }
+
     // MARK: - The whole import
 
     func testTheLibraryImportDrawsThroughTheFiltersAndSendsOnlyPreparedCopies() async throws {
@@ -252,10 +302,11 @@ final class PhotoImportTests: XCTestCase {
     /// The lobby of a game against two simulated players, with no radio.
     private func simulatedLobby() -> (GameModel, GameController, UserDefaultsPlayerStore) {
         let players = UserDefaultsPlayerStore(defaults: UserDefaults(suiteName: "PhotoImportTests-\(UUID().uuidString)")!)
+        let preparer = PhotoPreparer(directory: directory.appendingPathComponent("prepared"))
         let controller = IosGameKt.iosGameController(
             players: players,
             sessions: IosSessionFactory(newTransport: { fatalError("no radio in these tests") }, diagnostics: DiagnosticLogNoOp.shared),
-            preparer: PhotoPreparer(directory: directory.appendingPathComponent("prepared")),
+            preparer: preparer,
             simulatedGames: IosGameKt.iosSimulatedGames(
                 files: SimulatedGameFiles(directory: directory.appendingPathComponent("received")),
                 sampleImages: DrawnSampleImages(),
@@ -265,7 +316,7 @@ final class PhotoImportTests: XCTestCase {
             analysisStore: nil,
             diagnostics: DiagnosticLogNoOp.shared
         )
-        let game = GameModel(controller: controller)
+        let game = GameModel(controller: controller, pickedDirectory: preparer.pickedDirectory)
         controller.setDisplayName(name: "Tester")
         controller.hostSimulatedGame(simulatedPlayers: 2)
         return (game, controller, players)
@@ -309,6 +360,16 @@ final class PhotoImportTests: XCTestCase {
         }
         XCTFail("waited \(Int(timeout)) s for \(what)")
         throw CancellationError()
+    }
+}
+
+/// What the lobby could show each time a picked photo was asked for.
+@MainActor
+private final class SeenProgress {
+    private(set) var all: [PhotoProgress?] = []
+
+    func note(_ progress: PhotoProgress?) {
+        all.append(progress)
     }
 }
 

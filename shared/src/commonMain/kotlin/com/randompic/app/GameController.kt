@@ -422,7 +422,17 @@ class GameController(
     private fun leaveOut(uris: Collection<String>) {
         uris.forEach(pickedPhotos::forget)
         confirmedFromGallery.removeAll { it.uri in uris }
-        localError = GameError.PhotosUnreadable(uris.size)
+        reportUnreadablePhotos(uris.size)
+    }
+
+    /**
+     * Tells the player that [count] of their photos could not be read. For iOS too, which copies the
+     * photos picked in the system picker before they reach [reviewPickedPhotos]. Nothing to say once
+     * the player left the session.
+     */
+    fun reportUnreadablePhotos(count: Int) {
+        if (_uiState.value.session == null) return
+        localError = GameError.PhotosUnreadable(count)
         _uiState.update { it.copy(error = localError) }
     }
 
