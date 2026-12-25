@@ -112,7 +112,11 @@ data class GameUiState(
     /** The confirmed photos on their way to the lobby (issue #179); null once they are ready. */
     val photoPreparation: PhotoPreparation? = null,
     /** Shown in the lobby once a third of the player's pool came up in the session (spec §4). */
-    val renewalOffer: RenewalOffer? = null
+    val renewalOffer: RenewalOffer? = null,
+    /** True when the host can offer everyone new photos: in the lobby, once after each game (spec §4). */
+    val canOfferRenewal: Boolean = false,
+    /** True on the host's phone once they offered everyone new photos in this lobby. */
+    val renewalOfferedToEveryone: Boolean = false
 ) {
     val isHost: Boolean get() = role == Role.HOST
 
@@ -199,6 +203,12 @@ class GameController(
 
     /** The count of shown photos at which the player last declined: asked again once more come up. */
     private var renewalDeclinedAt: Int? = null
+
+    /** The host offered everyone new photos in this lobby, and this player has not answered yet. */
+    private var hostOfferOpen = false
+
+    /** The session's word on the host's offer, to open it once and not again after the answer. */
+    private var hostOffered = false
 
     private val _uiState = MutableStateFlow(idleState())
     val uiState: StateFlow<GameUiState> = _uiState.asStateFlow()
@@ -468,8 +478,12 @@ class GameController(
         showRenewalOffer()
     }
 
-    /** The player turns the renewal down: it is offered again once more of their photos came up. */
+    /**
+     * The player turns the renewal down: it is offered again once more of their photos came up, or
+     * when the host offers one to everyone after another game.
+     */
     fun declineRenewal() {
+        hostOfferOpen = false
         renewalDeclinedAt = shownPhotos.size - renewedFor
         showRenewalOffer()
     }
@@ -516,6 +530,7 @@ class GameController(
             if (pool.renewal) {
                 renewedFor += pool.wanted
                 renewalDeclinedAt = null
+                hostOfferOpen = false
             }
             confirmedFromGallery += pool.galleryPhotos
             importPhotos(pool.uris)
@@ -529,6 +544,14 @@ class GameController(
         review = null
         _uiState.update { it.copy(photoReview = null) }
         showRenewalOffer()
+    }
+
+    /**
+     * The host offers every player to add new photos (spec §4), each on their own phone and free to
+     * decline. Only the host can, once after each game.
+     */
+    fun offerRenewalToEveryone() {
+        host?.offerRenewal()
     }
 
     fun changeMode(mode: GameMode) {
@@ -622,17 +645,25 @@ class GameController(
         if (session.mediaOwners[mediaId] == players.playerId) shownPhotos += mediaId
     }
 
+    /** Opens the host's offer to everyone when it comes; it ends with the lobby it was made in. */
+    private fun noteHostOffer(offered: Boolean) {
+        if (offered != hostOffered) hostOfferOpen = offered
+        hostOffered = offered
+    }
+
     /**
-     * The renewal threshold (spec §4): in the lobby, once the photos shown since the last renewal
-     * make a third of the player's pool, while the cap per player leaves room for new ones.
+     * The renewal (spec §4): in the lobby, once the photos shown since the last renewal make a third
+     * of the player's pool, or sooner when the host offers it to everyone. Only while the cap per
+     * player leaves room for new photos, and never to a player none of whose photos came up.
      */
     private fun renewalOffer(session: Session?): RenewalOffer? {
         if (session?.state != SessionState.LOBBY || review != null) return null
         val pool = session.manifestSizes[players.playerId] ?: 0
         val shown = shownPhotos.size - renewedFor
         val room = MAX_PHOTOS_PER_PLAYER - pool
-        if (pool <= 0 || shown <= 0 || shown * RENEWAL_DENOMINATOR < pool || room <= 0) return null
-        if (renewalDeclinedAt?.let { shown <= it } == true) return null
+        if (pool <= 0 || shown <= 0 || room <= 0) return null
+        val thresholdReached = shown * RENEWAL_DENOMINATOR >= pool && renewalDeclinedAt.let { it == null || shown > it }
+        if (!thresholdReached && !hostOfferOpen) return null
         return RenewalOffer(shownPhotos = shown, newPhotos = minOf(shown, room))
     }
 
@@ -681,6 +712,7 @@ class GameController(
     private fun renderHost(session: HostSession, state: HostSessionState) {
         stopGalleryAnalysisOutsideTheLobby(state.session)
         noteShownPhoto(state.session)
+        noteHostOffer(state.renewalOffered)
         gameLog.note(state.session)
         _uiState.value = idleState().copy(
             role = Role.HOST,
@@ -689,13 +721,16 @@ class GameController(
             currentRoundUri = state.currentRoundUri,
             canStart = session.canStart(),
             error = localError ?: state.error?.let(GameError::Host),
-            renewalOffer = renewalOffer(state.session)
+            renewalOffer = renewalOffer(state.session),
+            canOfferRenewal = state.canOfferRenewal,
+            renewalOfferedToEveryone = state.renewalOffered
         )
     }
 
     private fun renderGuest(state: ClientSessionState) {
         stopGalleryAnalysisOutsideTheLobby(state.session)
         noteShownPhoto(state.session)
+        noteHostOffer(state.renewalOffered)
         gameLog.note(state.session)
         if (state.phase == ClientPhase.ENDED) {
             // A controller serves one session: drop it, and keep why it ended for the player.
@@ -735,6 +770,8 @@ class GameController(
         shownPhotos.clear()
         renewedFor = 0
         renewalDeclinedAt = null
+        hostOfferOpen = false
+        hostOffered = false
         pickedPhotos = PickedPhotos()
         localError = null
         // The copies sent during the session go with it (PRIVACY.md).

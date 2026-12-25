@@ -153,6 +153,11 @@ object ProtocolVectorCatalog {
             NetMessage.RequestMedia(mediaId = "m1")
         ),
         ProtocolVector(
+            "renewal_offered",
+            "Host to every guest, in the lobby: add new photos if you want to. It carries nothing else.",
+            NetMessage.RenewalOffered
+        ),
+        ProtocolVector(
             "bye",
             "Sent before dropping a peer, with a reason to show.",
             NetMessage.Bye(reason = "host_left")

@@ -51,7 +51,11 @@ data class HostSessionState(
     val pendingConnections: List<PendingConnection> = emptyList(),
     /** Where this device can read the current round's photo, or null while it is still on its way. */
     val currentRoundUri: String? = null,
-    val error: HostError? = null
+    val error: HostError? = null,
+    /** True in the lobby after a game, until the host offers everyone new photos (spec §4). */
+    val canOfferRenewal: Boolean = false,
+    /** True once the host offered everyone new photos in this lobby. The next game ends the offer. */
+    val renewalOffered: Boolean = false
 )
 
 /**
@@ -230,6 +234,12 @@ class HostSessionController(
 
     override fun returnToLobby() = applyEvent(GameEvent.ReturnToLobby)
 
+    override fun offerRenewal() {
+        if (closed || !_state.value.canOfferRenewal) return
+        _state.update { it.copy(canOfferRenewal = false, renewalOffered = true) }
+        sendToGuests { NetMessage.RenewalOffered }
+    }
+
     override fun dismissError() = _state.update { it.copy(error = null) }
 
     // --- Reduction -----------------------------------------------------------------------------
@@ -241,8 +251,8 @@ class HostSessionController(
         val next = engine.reduce(current, event)
         if (next == current) return
 
-        _state.update { it.copy(session = next) }
-        sendViews(next)
+        _state.update { it.movedTo(next) }
+        sendToGuests { playerId -> NetMessage.StateSnapshot(next.viewFor(playerId)) }
 
         val newMediaId = next.currentRound?.mediaItemId
         if (newMediaId != null && newMediaId != current.currentRound?.mediaItemId) {
@@ -254,14 +264,21 @@ class HostSessionController(
         refreshCurrentRoundUri()
     }
 
+    /** Coming back to the lobby lets the host offer a renewal; leaving it ends the offer (spec §4). */
+    private fun HostSessionState.movedTo(next: Session): HostSessionState = when {
+        next.state != SessionState.LOBBY -> copy(session = next, canOfferRenewal = false, renewalOffered = false)
+        session.state != SessionState.LOBBY -> copy(session = next, canOfferRenewal = true)
+        else -> copy(session = next)
+    }
+
     /**
-     * Sends each guest its own view of [session] (audit S2). A connection that has not said Hello
-     * is nobody and gets nothing.
+     * Sends each guest the [message] made for their player id, such as their own view of the session
+     * (audit S2). A connection that has not said Hello is nobody and gets nothing.
      */
-    private fun sendViews(session: Session) {
+    private fun sendToGuests(message: (playerId: String) -> NetMessage) {
         for (endpointId in transport.connectedEndpoints.value) {
             val playerId = endpointToPlayer[endpointId] ?: continue
-            transport.send(endpointId, NetMessage.StateSnapshot(session.viewFor(playerId)))
+            transport.send(endpointId, message(playerId))
         }
     }
 
@@ -386,7 +403,8 @@ class HostSessionController(
             is NetMessage.Bye -> onDisconnected(endpointId)
 
             // Only the host sends these; a guest's copy is ignored. Headers stay inside the transport.
-            is NetMessage.Hello, is NetMessage.StateSnapshot, is NetMessage.ModeChanged, is NetMessage.MediaHeader -> Unit
+            is NetMessage.Hello, is NetMessage.StateSnapshot, is NetMessage.ModeChanged,
+            is NetMessage.MediaHeader, is NetMessage.RenewalOffered -> Unit
         }
     }
 

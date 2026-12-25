@@ -3,6 +3,7 @@
 package com.randompic.session
 
 import com.randompic.game.GameModePresets
+import com.randompic.game.withoutMinimum
 import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.Session
 import com.randompic.model.SessionState
@@ -16,6 +17,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -247,6 +249,45 @@ class ClientSessionControllerTest {
         advanceUntilIdle()
 
         assertEquals(GameModePresets.Champion, raw.guest.state.session?.mode)
+    }
+
+    @Test
+    fun theHostsRenewalOfferLastsUntilTheNextGame() = runTest {
+        val party = party()
+        val bob = party.joinedGuest("p-bob")
+        party.importHostPhoto("a1", photo(1))
+        party.host.startGame()
+        advanceTimeBy(photoTimeoutMs + 1)
+        party.host.returnToLobby()
+        advanceUntilIdle()
+        assertEquals(SessionState.LOBBY, bob.state.session?.state)
+        assertFalse(bob.state.renewalOffered)
+
+        party.host.offerRenewal()
+        advanceUntilIdle()
+        assertTrue(bob.state.renewalOffered)
+        party.host.changeMode(GameModePresets.Casual)
+        advanceUntilIdle()
+        assertTrue(bob.state.renewalOffered, "a change in the lobby keeps it")
+
+        party.host.changeMode(GameModePresets.Competitive.withoutMinimum())
+        party.host.startGame()
+        advanceUntilIdle()
+        assertEquals(SessionState.IN_ROUND, bob.state.session?.state)
+        assertFalse(bob.state.renewalOffered)
+    }
+
+    @Test
+    fun aRenewalOfferedDuringAGameIsIgnored() = runTest {
+        val raw = rawHost()
+        raw.toGuest(NetMessage.RenewalOffered)
+        advanceUntilIdle()
+        assertFalse(raw.guest.state.renewalOffered, "no lobby yet")
+
+        raw.toGuest(NetMessage.StateSnapshot(lobby.copy(state = SessionState.IN_ROUND)))
+        raw.toGuest(NetMessage.RenewalOffered)
+        advanceUntilIdle()
+        assertFalse(raw.guest.state.renewalOffered)
     }
 
     @Test

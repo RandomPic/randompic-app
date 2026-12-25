@@ -499,6 +499,74 @@ class GameControllerTest {
         game.close()
     }
 
+    /** Six of the player's photos, all shown by a first game, and the renewal it offers declined. */
+    private fun TestScope.lobbyAfterADeclinedRenewal(gallery: FakeGallery): GameController {
+        val game = lobby()
+        game.reviewPickedPhotos(listOf(1, 2, 3, 5, 6, 7).map { gallery.photos[it].uri })
+        game.confirmPhotos()
+        settle()
+        assertFalse(game.uiState.value.canOfferRenewal, "no game played yet")
+        playAGame(game)
+        game.declineRenewal()
+        assertNull(game.uiState.value.renewalOffer)
+        return game
+    }
+
+    @Test
+    fun theHostsOfferToEveryoneIsTheirsToAnswerToo() = runTest {
+        val gallery = FakeGallery(80, files)
+        val game = lobbyAfterADeclinedRenewal(gallery)
+        assertTrue(game.uiState.value.canOfferRenewal)
+
+        game.offerRenewalToEveryone()
+        settle()
+        assertTrue(game.uiState.value.renewalOfferedToEveryone)
+        assertFalse(game.uiState.value.canOfferRenewal)
+        assertEquals(RenewalOffer(shownPhotos = 6, newPhotos = 6), game.uiState.value.renewalOffer, "even after a refusal")
+
+        game.acceptRenewal(gallery)
+        settle()
+        assertEquals(6, assertNotNull(game.uiState.value.photoReview).photos.size)
+        game.confirmPhotos()
+        settle()
+        assertEquals(12, game.uiState.value.confirmedPhotos("me"))
+        assertNull(game.uiState.value.renewalOffer, "answered")
+        game.close()
+    }
+
+    @Test
+    fun theHostsOfferCanBeDeclinedAndComesBackOnlyWithANewOne() = runTest {
+        val game = lobbyAfterADeclinedRenewal(FakeGallery(80, files))
+        game.offerRenewalToEveryone()
+        settle()
+        game.declineRenewal()
+        assertNull(game.uiState.value.renewalOffer)
+        game.changeMode(game.availableModes.first { it.name == "Casual" })
+        settle()
+        assertNull(game.uiState.value.renewalOffer, "declined for this lobby")
+
+        // The same photos come up again: only the host's new offer brings the renewal back.
+        playAGame(game)
+        assertNull(game.uiState.value.renewalOffer)
+        game.offerRenewalToEveryone()
+        settle()
+        assertNotNull(game.uiState.value.renewalOffer)
+        game.close()
+    }
+
+    @Test
+    fun aPlayerWhosePhotosNeverCameUpHasNothingToRenew() = runTest {
+        val game = lobby()
+        playAGame(game)
+
+        game.offerRenewalToEveryone()
+        settle()
+
+        assertTrue(game.uiState.value.renewalOfferedToEveryone)
+        assertNull(game.uiState.value.renewalOffer)
+        game.close()
+    }
+
     @Test
     fun picksAnswerTheRenewalOfferOfAPlayerWithoutGallery() = runTest {
         val game = lobby()

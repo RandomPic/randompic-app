@@ -1,5 +1,5 @@
 {
   "description": "A hello without displayName.",
-  "wire": "{\"protocolVersion\":5,\"message\":{\"t\":\"hello\",\"playerId\":\"p1\",\"isHost\":true}}",
-  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjUsIm1lc3NhZ2UiOnsidCI6ImhlbGxvIiwicGxheWVySWQiOiJwMSIsImlzSG9zdCI6dHJ1ZX19"
+  "wire": "{\"protocolVersion\":6,\"message\":{\"t\":\"hello\",\"playerId\":\"p1\",\"isHost\":true}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjYsIm1lc3NhZ2UiOnsidCI6ImhlbGxvIiwicGxheWVySWQiOiJwMSIsImlzSG9zdCI6dHJ1ZX19"
 }

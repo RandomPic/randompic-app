@@ -1,5 +1,5 @@
 {
   "description": "A message type this build does not know.",
-  "wire": "{\"protocolVersion\":5,\"message\":{\"t\":\"teleport\",\"playerId\":\"p1\"}}",
-  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjUsIm1lc3NhZ2UiOnsidCI6InRlbGVwb3J0IiwicGxheWVySWQiOiJwMSJ9fQ=="
+  "wire": "{\"protocolVersion\":6,\"message\":{\"t\":\"teleport\",\"playerId\":\"p1\"}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjYsIm1lc3NhZ2UiOnsidCI6InRlbGVwb3J0IiwicGxheWVySWQiOiJwMSJ9fQ=="
 }
