@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.randompic.app.RenewalOffer
 import com.randompic.app.Role
 import com.randompic.app.SessionFactory
 import com.randompic.game.GameModePresets
@@ -130,6 +131,19 @@ class GameViewModelPartyTest {
 
         assertEquals(SessionState.ENDED, bob.uiState.value.session?.state)
         assertEquals(mapOf("alice" to 2, "bob" to 2), alice.uiState.value.session?.scores)
+
+        // Bob turns down the renewal his own photos bring up, then the host offers it to everyone.
+        alice.returnToLobby()
+        settle()
+        bob.declineRenewal()
+        assertNull(bob.uiState.value.renewalOffer)
+        assertTrue(alice.uiState.value.canOfferRenewal)
+        assertEquals(false, bob.uiState.value.canOfferRenewal, "only the host can")
+        alice.offerRenewalToEveryone()
+        settle()
+        assertEquals(RenewalOffer(shownPhotos = 1, newPhotos = 1), bob.uiState.value.renewalOffer)
+        assertTrue(alice.uiState.value.renewalOfferedToEveryone)
+        assertEquals(false, bob.uiState.value.renewalOfferedToEveryone, "the host's button is not Bob's")
 
         alice.leaveSession()
         settle()

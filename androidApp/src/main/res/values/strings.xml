@@ -45,6 +45,8 @@
     <string name="player_choosing">choosing their photos…</string>
     <string name="player_ready">ready (%1$d)</string>
     <string name="renewal_decline">Not now</string>
+    <string name="invite_everyone">Invite everyone to add photos</string>
+    <string name="everyone_invited">Everyone is invited to add photos</string>
     <string name="start_game">START GAME</string>
     <string name="host_configuring">Host is configuring the game…</string>
     <string name="gallery_title">Bring your photos</string>

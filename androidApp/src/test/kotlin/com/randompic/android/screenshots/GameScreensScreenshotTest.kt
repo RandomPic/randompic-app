@@ -217,6 +217,36 @@ class GameScreensScreenshotTest {
         renewalOffer = RenewalOffer(shownPhotos = 17, newPhotos = 17)
     )
 
+    /** The host after a game: they can invite everyone to add photos (issue #208). */
+    @Composable
+    private fun LobbyAfterAGame(invited: Boolean) = LobbyScreen(
+        players = listOf(alice, bob, chloe),
+        manifestSizes = mapOf("alice" to 50, "bob" to 50, "chloe" to 50),
+        isHost = true,
+        currentMode = GameModePresets.Competitive,
+        modes = GameModePresets.beta,
+        canStart = true,
+        onChoosePhotosClicked = {},
+        onStartGameClicked = {},
+        onModeChanged = {},
+        onBackClicked = {},
+        onFiltersClicked = {},
+        canChoosePhotos = false,
+        canOfferRenewal = !invited,
+        renewalOfferedToEveryone = invited
+    )
+
+    @Test
+    fun lobbyAfterAGame() = capture("lobby_invite") { LobbyAfterAGame(invited = false) }
+
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR)
+    fun lobbyAfterAGameInFrench() = capture("lobby_invite_fr") { LobbyAfterAGame(invited = false) }
+
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR)
+    fun lobbyOnceEveryoneIsInvitedInFrench() = capture("lobby_invited_fr") { LobbyAfterAGame(invited = true) }
+
     @Test
     fun lobbyWhileThePhotosArePrepared() = capture("lobby_preparing") { LobbyWhileThePhotosArePrepared() }
 

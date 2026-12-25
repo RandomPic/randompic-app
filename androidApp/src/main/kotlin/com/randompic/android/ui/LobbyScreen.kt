@@ -98,7 +98,12 @@ fun LobbyScreen(
     /** The renewal this player is offered, once a third of their photos came up (spec §4). */
     renewalOffer: RenewalOffer? = null,
     onRenewalAccepted: () -> Unit = {},
-    onRenewalDeclined: () -> Unit = {}
+    onRenewalDeclined: () -> Unit = {},
+    /** True for the host after a game, until they invite everyone to add photos (spec §4). */
+    canOfferRenewal: Boolean = false,
+    /** True once the host invited everyone in this lobby. */
+    renewalOfferedToEveryone: Boolean = false,
+    onRenewalOfferedToEveryone: () -> Unit = {}
 ) {
     var showModes by remember { mutableStateOf(false) }
     val minimum = (currentMode.importConstraint as? MinimumPhotosConstraint)?.minCount
@@ -136,7 +141,13 @@ fun LobbyScreen(
             onRenewalDeclined = onRenewalDeclined,
             onChoosePhotosClicked = onChoosePhotosClicked,
             onStartGameClicked = onStartGameClicked,
-            onFiltersClicked = onFiltersClicked
+            onFiltersClicked = onFiltersClicked,
+            inviteEveryone = {
+                // One question at a time: with the host's own renewal, a small screen would hide the players.
+                if (renewalOffer == null && (canOfferRenewal || renewalOfferedToEveryone)) {
+                    InviteEveryoneButton(invited = renewalOfferedToEveryone, onClick = onRenewalOfferedToEveryone)
+                }
+            }
         )
     }
 
@@ -246,7 +257,9 @@ private fun LobbyActions(
     onRenewalDeclined: () -> Unit,
     onChoosePhotosClicked: () -> Unit,
     onStartGameClicked: () -> Unit,
-    onFiltersClicked: (() -> Unit)?
+    onFiltersClicked: (() -> Unit)?,
+    /** The host's invitation to everyone to add photos, or nothing. */
+    inviteEveryone: @Composable () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -277,6 +290,8 @@ private fun LobbyActions(
             Spacer(Modifier.height(16.dp))
         }
 
+        inviteEveryone()
+
         if (isHost) {
             Button(
                 onClick = onStartGameClicked,
@@ -298,6 +313,22 @@ private fun LobbyActions(
                 textAlign = TextAlign.Center
             )
         }
+    }
+}
+
+/**
+ * The host invites every player to add photos (spec §4, issue #208): each one then answers on their
+ * own phone. Once sent, it stays in sight, disabled, until the next game.
+ */
+@Composable
+private fun InviteEveryoneButton(invited: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    TextButton(onClick = onClick, enabled = !invited, modifier = Modifier.testTag(TestTags.INVITE_EVERYONE)) {
+        Text(
+            text = stringResource(if (invited) R.string.everyone_invited else R.string.invite_everyone),
+            color = if (invited) colors.onSurfaceVariant else colors.secondary,
+            textAlign = TextAlign.Center
+        )
     }
 }
 

@@ -126,9 +126,12 @@ class GameViewModelTest {
         viewModel.submitVote("bob")
         viewModel.nextRound()
         viewModel.returnToLobby()
+        viewModel.offerRenewalToEveryone()
 
         assertEquals(
-            listOf("start", "mode Champion", "minimum 30", "startGame", "vote bob", "nextRound", "returnToLobby"),
+            listOf(
+                "start", "mode Champion", "minimum 30", "startGame", "vote bob", "nextRound", "returnToLobby", "offerRenewal"
+            ),
             host().calls
         )
     }
