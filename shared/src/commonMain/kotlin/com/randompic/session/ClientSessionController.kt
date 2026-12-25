@@ -62,7 +62,9 @@ data class ClientSessionState(
     val session: Session? = null,
     /** Where this device can read the current round's photo, or null while it is still on its way. */
     val currentRoundUri: String? = null,
-    val error: ClientError? = null
+    val error: ClientError? = null,
+    /** True once the host offered everyone new photos in this lobby. The next game ends the offer. */
+    val renewalOffered: Boolean = false
 ) {
     /** True once the host has counted this player's vote for the current round. */
     val hasVoted: Boolean
@@ -256,7 +258,12 @@ class ClientSessionController(
             }
 
             is NetMessage.StateSnapshot -> {
-                _state.update { it.copy(session = message.session) }
+                _state.update {
+                    it.copy(
+                        session = message.session,
+                        renewalOffered = it.renewalOffered && message.session.state == SessionState.LOBBY
+                    )
+                }
                 refreshCurrentRoundUri()
             }
 
@@ -269,6 +276,10 @@ class ClientSessionController(
                 if (session.currentRound?.mediaItemId != message.mediaId) return
                 val uri = mediaUris[message.mediaId] ?: return
                 hostEndpointId?.let { transport.sendMedia(listOf(it), message.mediaId, uri) }
+            }
+
+            is NetMessage.RenewalOffered -> _state.update {
+                it.copy(renewalOffered = it.renewalOffered || it.session?.state == SessionState.LOBBY)
             }
 
             is NetMessage.Bye -> end(

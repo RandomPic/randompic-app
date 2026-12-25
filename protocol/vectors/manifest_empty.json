@@ -4,6 +4,6 @@
     "t": "manifest",
     "mediaIds": []
   },
-  "wire": "{\"protocolVersion\":5,\"message\":{\"t\":\"manifest\",\"mediaIds\":[]}}",
-  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjUsIm1lc3NhZ2UiOnsidCI6Im1hbmlmZXN0IiwibWVkaWFJZHMiOltdfX0="
+  "wire": "{\"protocolVersion\":6,\"message\":{\"t\":\"manifest\",\"mediaIds\":[]}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjYsIm1lc3NhZ2UiOnsidCI6Im1hbmlmZXN0IiwibWVkaWFJZHMiOltdfX0="
 }

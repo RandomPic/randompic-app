@@ -87,6 +87,11 @@ struct LobbyView: View {
     var renewal: RenewalLine?
     var onRenewalAccepted: () -> Void = {}
     var onRenewalDeclined: () -> Void = {}
+    /// True for the host after a game, until they invite everyone to add photos (spec §4).
+    var canInviteEveryone = false
+    /// True once the host invited everyone in this lobby.
+    var everyoneInvited = false
+    var onInviteEveryone: () -> Void = {}
     @Environment(\.drawnAsImage) var drawnAsImage
     @Environment(\.dynamicTypeSize) var typeSize
 
@@ -175,6 +180,10 @@ struct LobbyView: View {
                 .foregroundStyle(Palette.secondary)
                 .padding(.vertical, 12)
                 .accessibilityIdentifier("photo_filters")
+            // One question at a time: with the host's own renewal, a small screen would hide the players.
+            if renewal == nil && (canInviteEveryone || everyoneInvited) {
+                inviteEveryoneButton
+            }
             if isHost {
                 Button("START GAME", action: onStart).buttonStyle(GameButtonStyle()).disabled(!canStart)
                     .accessibilityIdentifier("start_game")
@@ -184,6 +193,18 @@ struct LobbyView: View {
                     .wrapping()
             }
         }
+    }
+
+    /// The host invites every player to add photos (issue #208): each one then answers on their own
+    /// phone. Once sent, it stays in sight, disabled, until the next game.
+    private var inviteEveryoneButton: some View {
+        Button(action: onInviteEveryone) {
+            everyoneInvited ? Text("Everyone is invited to add photos") : Text("Invite everyone to add photos")
+        }
+            .buttonStyle(TextButtonStyle())
+            .disabled(everyoneInvited)
+            .padding(.bottom, 8)
+            .accessibilityIdentifier("invite_everyone")
     }
 
     /// How many of the player's photos came up, and the offer to add as many new ones (spec §4).

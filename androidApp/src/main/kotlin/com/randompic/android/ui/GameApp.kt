@@ -211,7 +211,10 @@ fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
                         photoPreparation = state.photoPreparation,
                         renewalOffer = state.renewalOffer,
                         onRenewalAccepted = acceptRenewal,
-                        onRenewalDeclined = viewModel::declineRenewal
+                        onRenewalDeclined = viewModel::declineRenewal,
+                        canOfferRenewal = state.canOfferRenewal,
+                        renewalOfferedToEveryone = state.renewalOfferedToEveryone,
+                        onRenewalOfferedToEveryone = viewModel::offerRenewalToEveryone
                     )
                 }
             }

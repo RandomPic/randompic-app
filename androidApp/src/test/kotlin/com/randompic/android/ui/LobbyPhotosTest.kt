@@ -21,8 +21,8 @@ import kotlin.test.assertEquals
 
 /**
  * The photos in the lobby (issue #206): where each player is with theirs, the button that opens
- * the review, and the renewal offer once a third of the player's photos came up. On a phone tall
- * enough for the offer and the buttons under the lobby's header.
+ * the review, the renewal offer once a third of the player's photos came up, and the host's
+ * invitation to everyone (issue #208). On a phone tall enough for the offer and the buttons under the lobby's header.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [36], qualifiers = "w360dp-h720dp")
@@ -41,13 +41,16 @@ class LobbyPhotosTest {
     private fun lobby(
         canChoosePhotos: Boolean = true,
         renewalOffer: RenewalOffer? = null,
-        photoPreparation: PhotoPreparation? = null
+        photoPreparation: PhotoPreparation? = null,
+        isHost: Boolean = false,
+        canOfferRenewal: Boolean = false,
+        renewalOfferedToEveryone: Boolean = false
     ) = compose.setContent {
         RandomPicTheme {
             LobbyScreen(
                 players = players,
                 manifestSizes = mapOf("alice" to 0, "bob" to 50, "chloe" to 12),
-                isHost = false,
+                isHost = isHost,
                 currentMode = GameModePresets.Competitive,
                 modes = GameModePresets.beta,
                 canStart = false,
@@ -59,7 +62,10 @@ class LobbyPhotosTest {
                 photoPreparation = photoPreparation,
                 renewalOffer = renewalOffer,
                 onRenewalAccepted = { taps += "renew" },
-                onRenewalDeclined = { taps += "not now" }
+                onRenewalDeclined = { taps += "not now" },
+                canOfferRenewal = canOfferRenewal,
+                renewalOfferedToEveryone = renewalOfferedToEveryone,
+                onRenewalOfferedToEveryone = { taps += "everyone" }
             )
         }
     }
@@ -109,6 +115,38 @@ class LobbyPhotosTest {
         compose.onNodeWithText("ADD 17 PHOTOS").performClick()
 
         assertEquals(listOf("not now", "renew"), taps)
+    }
+
+    @Test
+    fun theHostInvitesEveryoneToAddPhotosOnce() {
+        lobby(isHost = true, canOfferRenewal = true)
+
+        compose.onNodeWithText("Invite everyone to add photos").performClick()
+
+        assertEquals(listOf("everyone"), taps)
+    }
+
+    @Test
+    fun onceEveryoneIsInvitedTheHostSeesItWasSent() {
+        lobby(isHost = true, renewalOfferedToEveryone = true)
+
+        compose.onNodeWithText("Everyone is invited to add photos").assertIsNotEnabled()
+        compose.onNodeWithText("Invite everyone to add photos").assertDoesNotExist()
+    }
+
+    @Test
+    fun theHostAnswersTheirOwnRenewalBeforeInvitingEveryone() {
+        lobby(isHost = true, canOfferRenewal = true, renewalOffer = RenewalOffer(shownPhotos = 17, newPhotos = 17))
+
+        compose.onNodeWithTag(TestTags.RENEWAL_OFFER).assertExists()
+        compose.onNodeWithTag(TestTags.INVITE_EVERYONE).assertDoesNotExist()
+    }
+
+    @Test
+    fun beforeTheFirstGameThereIsNobodyToInvite() {
+        lobby(isHost = true)
+
+        compose.onNodeWithTag(TestTags.INVITE_EVERYONE).assertDoesNotExist()
     }
 
     @Test

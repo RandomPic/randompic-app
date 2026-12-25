@@ -44,6 +44,7 @@ class FakeHostSession(val player: LocalPlayer) : HostSession {
     override fun submitVote(guessedOwnerId: String) { calls += "vote $guessedOwnerId" }
     override fun nextRound() { calls += "nextRound" }
     override fun returnToLobby() { calls += "returnToLobby" }
+    override fun offerRenewal() { calls += "offerRenewal" }
     override fun dismissError() { calls += "dismissError" }
 }
 

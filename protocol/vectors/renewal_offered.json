@@ -1,0 +1,8 @@
+{
+  "description": "Host to every guest, in the lobby: add new photos if you want to. It carries nothing else.",
+  "expected": {
+    "t": "renewal_offered"
+  },
+  "wire": "{\"protocolVersion\":6,\"message\":{\"t\":\"renewal_offered\"}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjYsIm1lc3NhZ2UiOnsidCI6InJlbmV3YWxfb2ZmZXJlZCJ9fQ=="
+}

@@ -100,6 +100,8 @@ class GameViewModel(
 
     fun declineRenewal() = controller.declineRenewal()
 
+    fun offerRenewalToEveryone() = controller.offerRenewalToEveryone()
+
     fun changeMode(mode: GameMode) = controller.changeMode(mode)
 
     fun changeMinimumPhotos(minCount: Int) = controller.changeMinimumPhotos(minCount)
