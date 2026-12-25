@@ -182,6 +182,12 @@ final class RandomPicUITests: XCTestCase {
 
         app.buttons["RETURN TO LOBBY"].tap()
         XCTAssertTrue(app.buttons["start_game"].waitForExistence(timeout: 30), "back in the lobby")
+
+        // Between two games, the host can invite everyone to add photos, once (issue #208).
+        let invite = app.buttons["invite_everyone"]
+        XCTAssertTrue(invite.waitForExistence(timeout: 10), "a game was played: the host can invite everyone")
+        invite.tap()
+        XCTAssertTrue(wait(until: NSPredicate(format: "isEnabled == false"), on: invite, timeout: 10), "invited once")
         XCTAssertTrue(issues.isEmpty, "accessibility issues:\n" + issues.joined(separator: "\n"))
     }
 

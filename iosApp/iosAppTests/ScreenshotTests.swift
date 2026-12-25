@@ -77,6 +77,16 @@ final class ScreenshotTests: XCTestCase {
         try verify("lobby_renewal", lobby(isHost: false, canChoosePhotos: false, renewal: RenewalLine(shownPhotos: 17, newPhotos: 17)))
     }
 
+    /// The host after a game: they can invite everyone to add photos, once (issue #208).
+    func testLobbyOfTheHostAfterAGame() throws {
+        var view = lobby(isHost: true, canChoosePhotos: false)
+        view.canInviteEveryone = true
+        try verify("lobby_invite", view)
+        view.canInviteEveryone = false
+        view.everyoneInvited = true
+        try verify("lobby_invited", view)
+    }
+
     func testConnectionCode() throws {
         try verify("connection_code", ZStack {
             lobby(isHost: true)

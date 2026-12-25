@@ -645,6 +645,16 @@
         }
       }
     },
+    "Everyone is invited to add photos" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajout de photos proposé à tous"
+          }
+        }
+      }
+    },
     "Final Scores" : {
       "localizations" : {
         "fr" : {
@@ -724,6 +734,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Depuis un an"
+          }
+        }
+      }
+    },
+    "Invite everyone to add photos" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proposer à tous d’ajouter des photos"
           }
         }
       }
