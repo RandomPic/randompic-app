@@ -174,7 +174,10 @@ struct GameRootView: View {
                             ?? model.copying,
                         renewal: state.renewalOffer.map { RenewalLine(shownPhotos: Int($0.shownPhotos), newPhotos: Int($0.newPhotos)) },
                         onRenewalAccepted: { bringPhotos(for: .renewal) },
-                        onRenewalDeclined: { controller.declineRenewal() }
+                        onRenewalDeclined: { controller.declineRenewal() },
+                        canInviteEveryone: state.canOfferRenewal,
+                        everyoneInvited: state.renewalOfferedToEveryone,
+                        onInviteEveryone: { controller.offerRenewalToEveryone() }
                     )
                 }
             case .inRound:

@@ -756,6 +756,92 @@ class HostSessionControllerTest {
         assertEquals(listOf(alice.id), room.host.state.value.session.players.map { it.id })
     }
 
+    // --- Offering a renewal to everyone (spec §4, issue #208) -------------------------------------
+
+    private fun ScriptedGuest.renewalsOffered() =
+        events.count { it is TransportEvent.MessageReceived && it.message == NetMessage.RenewalOffered }
+
+    /** Lets the round's time run out, then comes back to the lobby from its result. */
+    private fun TestScope.backToTheLobby(room: Room) {
+        advanceTimeBy(photoTimeoutMs + 1)
+        room.host.returnToLobby()
+        advanceUntilIdle()
+        assertEquals(SessionState.LOBBY, room.host.state.value.session.state)
+    }
+
+    @Test
+    fun theHostOffersARenewalToEveryGuestBetweenTwoGames() = runTest {
+        lateinit var carol: ScriptedGuest
+        lateinit var stranger: ScriptedGuest
+        val (room, bob) = twoPlayerGame(revealHoldMs = null) { room ->
+            carol = join(room, "p-carol", "Carol")
+            stranger = ScriptedGuest(this, room.network.newDevice(), "p-dave", "Dave", sayHello = false)
+            stranger.requestToJoin(room.hostTransport)
+            room.host.acceptConnection(stranger.transport.endpointId)
+            advanceUntilIdle()
+        }
+        backToTheLobby(room)
+        assertTrue(room.host.state.value.canOfferRenewal)
+        assertFalse(room.host.state.value.renewalOffered)
+
+        room.host.offerRenewal()
+        room.host.offerRenewal()
+        advanceUntilIdle()
+
+        assertEquals(1, bob.renewalsOffered(), "once between two games")
+        assertEquals(1, carol.renewalsOffered())
+        assertEquals(0, stranger.renewalsOffered(), "a connection that has not said Hello is nobody")
+        assertFalse(room.host.state.value.canOfferRenewal)
+        assertTrue(room.host.state.value.renewalOffered)
+    }
+
+    @Test
+    fun noRenewalIsOfferedBeforeAGameNorDuringOne() = runTest {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        assertFalse(room.host.state.value.canOfferRenewal, "no photo has come up yet")
+        room.host.offerRenewal()
+
+        room.hostTransport.addLocalMedia("content://alice/a1", photo(1))
+        room.host.addLocalMedia(mapOf("a1" to "content://alice/a1"))
+        room.host.startGame()
+        advanceUntilIdle()
+        assertFalse(room.host.state.value.canOfferRenewal)
+        room.host.offerRenewal()
+        advanceUntilIdle()
+
+        assertEquals(0, bob.renewalsOffered())
+        assertFalse(room.host.state.value.renewalOffered)
+    }
+
+    @Test
+    fun aNewGameLetsTheHostOfferARenewalAgain() = runTest {
+        val (room, bob) = twoPlayerGame(revealHoldMs = null)
+        backToTheLobby(room)
+        room.host.offerRenewal()
+        room.host.startGame()
+        advanceUntilIdle()
+        assertFalse(room.host.state.value.renewalOffered, "the offer lapses with the lobby")
+
+        backToTheLobby(room)
+        assertTrue(room.host.state.value.canOfferRenewal)
+        room.host.offerRenewal()
+        advanceUntilIdle()
+
+        assertEquals(2, bob.renewalsOffered())
+    }
+
+    @Test
+    fun aGuestCannotOfferARenewal() = runTest {
+        val (room, bob) = twoPlayerGame(revealHoldMs = null)
+        backToTheLobby(room)
+
+        bob.toHost(NetMessage.RenewalOffered)
+        advanceUntilIdle()
+
+        assertFalse(room.host.state.value.renewalOffered)
+    }
+
     @Test
     fun guestCanRequestTheRoundPhotoAgain() = runTest {
         val room = room()

@@ -24,6 +24,9 @@ interface HostSession {
     fun submitVote(guessedOwnerId: String)
     fun nextRound()
     fun returnToLobby()
+
+    /** Offers every player, the host included, to add new photos; once between two games (spec §4). */
+    fun offerRenewal()
     fun dismissError()
 }
 
