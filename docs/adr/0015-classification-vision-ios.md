@@ -40,10 +40,15 @@ modèle embarqué ».
 
 ## Conséquences
 
-- Le seuil de 0,5 est un point de départ : aucune réponse de Vision sur de vraies photos n'est
-  enregistrée à ce jour. La classification de Vision n'est pas fiable sur le simulateur des Mac
-  Apple Silicon (#86) : les tests vérifient les étiquettes (Vision les connaît toutes), la révision,
-  la miniature, le cache et l'import avec des réponses écrites à la main. Le seuil se vérifie au
-  checkpoint sur iPhone, avec des photos de documents, d'écrans et de soirées.
+- Le seuil de 0,5 est un point de départ, mesuré depuis sur un Mac (#228) : sur le corpus dessiné,
+  26 documents et écrans sur 31 sont écartés, et aucune autre photo. Ces réponses de Vision sont
+  enregistrées dans `testdata/vision/` et rejouées par `VisionCorpusTest`. Les chiffres et l'essai
+  sur de vraies photos sont dans [le rapport](../tests/rapport-du-classifieur.md). Le seuil reste à
+  vérifier au checkpoint sur iPhone, avec des photos de documents, d'écrans et de soirées.
+- **Vision ne trie rien sur le simulateur** (#86, #228) : il répond sans erreur, mais ses notes
+  n'ont aucun rapport avec la photo. Des documents apparaissent donc dans la revue sur le
+  simulateur, sans message, alors que le filtre est actif. Les tests du simulateur vérifient les
+  étiquettes (Vision les connaît toutes), la révision, la miniature, le cache et l'import avec des
+  réponses écrites à la main.
 - Android et iOS peuvent écarter des photos différentes d'une même scène : deux modèles différents.
   Le joueur ne voit que les siennes, et les catégories proposées sont les mêmes.

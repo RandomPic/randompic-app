@@ -108,3 +108,38 @@ charge le modèle). Reste à mesurer sur ARM64 (Mac ou Firebase Test Lab) et sur
 
 Le seuil n'est pas changé dans cette PR. Changer un seuil change la `version` du classifieur, donc
 la galerie sera réanalysée une fois.
+
+## Sur iOS : Vision (26 déc. 2026)
+
+Issue #228. Sur une capture de la CI, des documents du corpus apparaissaient dans la revue des photos
+alors que le filtre « documents » était actif. Mesuré sur une machine macOS 26.7 de la CI, avec la
+même requête que l'app (révision 1, miniature de 360 px, seuil de 0,5) sur les 83 images du corpus :
+
+| Où tourne Vision | Documents et écrans écartés (sur 31) | Autres photos écartées à tort (sur 52) |
+|---|---|---|
+| Mac | 26 | 0 |
+| Simulateur d'iPhone, sur le même Mac | 0 | 0 |
+
+**La cause est le simulateur, pas l'app.** Vision y répond sans erreur, mais une lettre et un chat y
+reçoivent les mêmes notes faibles. Forcer le calcul sur le processeur, agrandir la miniature ou
+prendre la révision 2 n'y change rien. Le tri d'iOS se vérifie donc sur un Mac ou sur un iPhone,
+jamais sur le simulateur.
+
+Le seuil, sur le corpus et sur 40 vraies photos de Wikimedia Commons (10 de documents, 30 autres :
+portraits, foules, gâteaux, chiens, plages, enseignes, t-shirts) :
+
+| Seuil | Corpus : écartés (sur 31) | Corpus : à tort (sur 52) | Vraies photos : documents écartés (sur 10) | Vraies photos : à tort (sur 30) |
+|---|---|---|---|---|
+| 0,5 (actuel) | 26 | 0 | 7 | 0 |
+| 0,3 | 30 | 1 (un selfie dessiné) | 8 | 2 (un verre décoré de texte, un t-shirt imprimé) |
+
+**Seuil gardé à 0,5** : l'échantillon est petit, et baisser le seuil échange quelques documents de
+moins contre des photos de soirée écartées à tort. Le joueur peut de toute façon retirer un document
+pendant la revue. À reprendre avec les erreurs notées sur un vrai iPhone (#46, étape 10).
+
+Les réponses de Vision sur le corpus sont enregistrées dans `testdata/vision/mac-answers.json` et
+rejouées par `VisionCorpusTest`. Pour les refaire, sur un Mac :
+
+```
+swift scripts/vision-report.swift testdata/photos > testdata/vision/mac-answers.json
+```
