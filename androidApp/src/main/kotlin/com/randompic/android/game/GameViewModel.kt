@@ -7,6 +7,7 @@ import com.randompic.app.GameUiState
 import com.randompic.app.LocalPlayerStore
 import com.randompic.app.SessionFactory
 import com.randompic.app.SimulatedGames
+import com.randompic.diagnostics.DiagnosticLog
 import com.randompic.media.AnalysisStore
 import com.randompic.media.ImportFilters
 import com.randompic.media.MediaPreparer
@@ -27,7 +28,8 @@ class GameViewModel(
     simulatedGames: SimulatedGames? = null,
     clock: () -> Long = System::currentTimeMillis,
     classifier: PhotoClassifier = NoClassifier,
-    analysisStore: AnalysisStore? = null
+    analysisStore: AnalysisStore? = null,
+    diagnostics: DiagnosticLog = DiagnosticLog.NoOp
 ) : ViewModel() {
 
     private val controller = GameController(
@@ -38,7 +40,8 @@ class GameViewModel(
         simulatedGames = simulatedGames,
         clock = clock,
         classifier = classifier,
-        analysisStore = analysisStore
+        analysisStore = analysisStore,
+        diagnostics = diagnostics
     )
 
     val uiState: StateFlow<GameUiState> get() = controller.uiState

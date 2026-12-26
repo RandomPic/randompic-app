@@ -57,9 +57,9 @@ tranche sur des faits.
 - **Android** : `AndroidLanPlatform` (NSD, `ServerSocket`/`Socket`), branché par
   `lanSessionTransport`. Le code JDK commun à la JVM et à Android (`JdkSessionCrypto`,
   `SocketByteLink`) vit dans le source set intermédiaire `jvmAndAndroidMain` de `shared/`. Les
-  sockets demandent la permission `INTERNET`, même vers le réseau local : elle n'est déclarée que
-  dans le manifeste debug tant que D2 n'a pas retenu l'option c, et la release garde ses
-  permissions. Le test instrumenté `AndroidLanTransportTest` fait jouer deux transports du même
+  sockets demandent la permission `INTERNET`, même vers le réseau local : elle n'était déclarée que
+  dans le manifeste debug ; l'issue #53 la déclare aussi en release, pour le bug report (ADR 0016).
+  Le test instrumenté `AndroidLanTransportTest` fait jouer deux transports du même
   émulateur (sockets, cryptographie d'Android, découverte NSD).
 - Une photo reçue est gardée en mémoire jusqu'à sa fin (15 Mo au plus, `MAX_MEDIA_BYTES`) : assez
   pour l'essai, à revoir si l'option c est retenue.

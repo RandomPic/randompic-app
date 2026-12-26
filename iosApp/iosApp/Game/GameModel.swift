@@ -14,12 +14,15 @@ final class GameModel: ObservableObject {
     /// The photos picked in the system picker, while iOS hands them over one by one (issue #179).
     @Published private(set) var copying: PhotoProgress?
     let controller: GameController
+    /// The bug report (issue #53); nil in an app that cannot send one.
+    let reports: BugReportModel?
     /// Where the picker's photos wait to be prepared; none in tests that pick nothing.
     private let pickedDirectory: URL?
     private var watcher: Stoppable?
 
-    init(controller: GameController, pickedDirectory: URL? = nil) {
+    init(controller: GameController, pickedDirectory: URL? = nil, reports: BugReportModel? = nil) {
         self.controller = controller
+        self.reports = reports
         self.pickedDirectory = pickedDirectory
         state = controller.currentUiState
         watcher = controller.watchUiState { [weak self] state in
@@ -144,14 +147,15 @@ final class GameModel: ObservableObject {
         let received = caches.appendingPathComponent("received-photos", isDirectory: true)
         // Photos received by a session that the system killed go now (audit S6, PRIVACY.md).
         try? FileManager.default.removeItem(at: received)
+        let diagnostics = IosReportSinkKt.iosDiagnosticLog()
         let sessions = IosSessionFactory(newTransport: {
             IosNearbyTransportKt.iosNearbySessionTransport(
                 newClient: { listener in NearbyConnectionsClient(listener: listener) },
                 receivedMediaDirectory: received.path,
-                diagnostics: DiagnosticLogNoOp.shared,
+                diagnostics: diagnostics,
                 log: { _ in }
             )
-        })
+        }, diagnostics: diagnostics)
         #if DEBUG
         let simulated: SimulatedGames? = IosGameKt.iosSimulatedGames(
             files: SimulatedGameFiles(directory: caches.appendingPathComponent("simulated-game", isDirectory: true)),
@@ -165,15 +169,21 @@ final class GameModel: ObservableObject {
         let preparer = PhotoPreparer(directory: PhotoPreparer.appDirectory)
         // Copies left by a session that the system killed go too.
         preparer.clear()
+        let players = UserDefaultsPlayerStore()
         let controller = IosGameKt.iosGameController(
-            players: UserDefaultsPlayerStore(),
+            players: players,
             sessions: sessions,
             preparer: preparer,
             simulatedGames: simulated,
             classifier: IosClassifierKt.iosVisionClassifier(swift: VisionPhotoClassifier()),
-            analysisStore: FileAnalysisStore.forApp()
+            analysisStore: FileAnalysisStore.forApp(),
+            diagnostics: diagnostics
         )
-        return GameModel(controller: controller, pickedDirectory: preparer.pickedDirectory)
+        return GameModel(
+            controller: controller,
+            pickedDirectory: preparer.pickedDirectory,
+            reports: BugReportModel.forApp(game: controller, localPlayerId: players.playerId, log: diagnostics)
+        )
     }
 }
 

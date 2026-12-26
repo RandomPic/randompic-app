@@ -72,6 +72,18 @@
 		AE4539D3284F9A331897CDB6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7C358B74A4CA806BA3E2DE4C /* Assets.xcassets */; };
 		17BF3D4D6443CA860CF92810 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 731B5B75B75AFDB0AFB2AD97 /* Localizable.xcstrings */; };
 		2D4E455C75B185A9C5198616 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 11E3A7DD812EBE05717517AB /* InfoPlist.xcstrings */; };
+		06D00647949ABC50B33186D6 /* BugReportModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0C01E9D28DF780C8D269AD /* BugReportModel.swift */; };
+		033A5FCB08AFD89C9B3AC80D /* BugReportModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0C01E9D28DF780C8D269AD /* BugReportModel.swift */; };
+		5626C7C6C0740FD2FF78EF23 /* FilePendingReportStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21548D63AFD2C7A3E0DC7002 /* FilePendingReportStore.swift */; };
+		97D31D61E24396A4C335B5CA /* FilePendingReportStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21548D63AFD2C7A3E0DC7002 /* FilePendingReportStore.swift */; };
+		AEF704B982E6BBEF8E9EF37D /* IosDeviceContextProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65A33799499F05A1A051E7E0 /* IosDeviceContextProvider.swift */; };
+		C40EB7F36744859C450F10D2 /* IosDeviceContextProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65A33799499F05A1A051E7E0 /* IosDeviceContextProvider.swift */; };
+		94D9AA4A1A4C2238EC61E82D /* RelayReportSink.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7124C4A8F6ABBD7F055E8BC /* RelayReportSink.swift */; };
+		FB1A30110736E67192F374B8 /* RelayReportSink.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7124C4A8F6ABBD7F055E8BC /* RelayReportSink.swift */; };
+		044517AEB46AF08073CF6D61 /* BugReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ABA715E26EB51C9B6D09F30 /* BugReportView.swift */; };
+		FFFA38CF1273572AD71366F1 /* BugReportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ABA715E26EB51C9B6D09F30 /* BugReportView.swift */; };
+		0B3B382744BE7D2C7A77E005 /* BugReportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDC441519A40D884D4531DEE /* BugReportTests.swift */; };
+		338E8BA6429AA8711FFA6156 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EFD991989AA80E6F4CB1E79D /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -137,6 +149,13 @@
 		1E3A9833A1AC0EB7FE3CEEB9 /* Screenshots */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Screenshots; sourceTree = "<group>"; };
 		731B5B75B75AFDB0AFB2AD97 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		11E3A7DD812EBE05717517AB /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		FA0C01E9D28DF780C8D269AD /* BugReportModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BugReportModel.swift; sourceTree = "<group>"; };
+		21548D63AFD2C7A3E0DC7002 /* FilePendingReportStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilePendingReportStore.swift; sourceTree = "<group>"; };
+		65A33799499F05A1A051E7E0 /* IosDeviceContextProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IosDeviceContextProvider.swift; sourceTree = "<group>"; };
+		E7124C4A8F6ABBD7F055E8BC /* RelayReportSink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayReportSink.swift; sourceTree = "<group>"; };
+		9ABA715E26EB51C9B6D09F30 /* BugReportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BugReportView.swift; sourceTree = "<group>"; };
+		EDC441519A40D884D4531DEE /* BugReportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BugReportTests.swift; sourceTree = "<group>"; };
+		EFD991989AA80E6F4CB1E79D /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -211,7 +230,9 @@
 		52496ECDBBA5E00F2DF30E69 /* iosApp */ = {
 			isa = PBXGroup;
 			children = (
+				EFD991989AA80E6F4CB1E79D /* PrivacyInfo.xcprivacy */,
 				8CA49FC5CA5233B7A2DF8C12 /* Media */,
+				5AEAF4C926C652BDFBC06696 /* Report */,
 				8A8FFE4F75ECE502244E6F97 /* Screens */,
 				1837A012F72771F62586D03B /* Game */,
 				675C1A0D3E6876EF5BA064E2 /* RandomPicApp.swift */,
@@ -230,6 +251,7 @@
 		E952F02BB3F4665308C25D7C /* iosAppTests */ = {
 			isa = PBXGroup;
 			children = (
+				EDC441519A40D884D4531DEE /* BugReportTests.swift */,
 				5A8AAC9BB805C38D6B836A79 /* PhotoSortingTests.swift */,
 				CA1F3924ECC8955BDEED7643 /* LicensesTests.swift */,
 				550BE6977F0A431BCACF040D /* PhotoImportTests.swift */,
@@ -276,6 +298,7 @@
 		8A8FFE4F75ECE502244E6F97 /* Screens */ = {
 			isa = PBXGroup;
 			children = (
+				9ABA715E26EB51C9B6D09F30 /* BugReportView.swift */,
 				BFD38E87691ED2A52896DC93 /* PhotoReviewView.swift */,
 				2903F89206412B5962D28A62 /* ImportFiltersView.swift */,
 				620BB40E397713116AD8E1B5 /* GameRootView.swift */,
@@ -287,6 +310,17 @@
 				084EF8A9DB916E07E0980607 /* Theme.swift */,
 			);
 			path = Screens;
+			sourceTree = "<group>";
+		};
+		5AEAF4C926C652BDFBC06696 /* Report */ = {
+			isa = PBXGroup;
+			children = (
+				E7124C4A8F6ABBD7F055E8BC /* RelayReportSink.swift */,
+				65A33799499F05A1A051E7E0 /* IosDeviceContextProvider.swift */,
+				21548D63AFD2C7A3E0DC7002 /* FilePendingReportStore.swift */,
+				FA0C01E9D28DF780C8D269AD /* BugReportModel.swift */,
+			);
+			path = Report;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -398,6 +432,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				338E8BA6429AA8711FFA6156 /* PrivacyInfo.xcprivacy in Resources */,
 				AE4539D3284F9A331897CDB6 /* Assets.xcassets in Resources */,
 				17BF3D4D6443CA860CF92810 /* Localizable.xcstrings in Resources */,
 				2D4E455C75B185A9C5198616 /* InfoPlist.xcstrings in Resources */,
@@ -451,6 +486,11 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				044517AEB46AF08073CF6D61 /* BugReportView.swift in Sources */,
+				94D9AA4A1A4C2238EC61E82D /* RelayReportSink.swift in Sources */,
+				AEF704B982E6BBEF8E9EF37D /* IosDeviceContextProvider.swift in Sources */,
+				5626C7C6C0740FD2FF78EF23 /* FilePendingReportStore.swift in Sources */,
+				06D00647949ABC50B33186D6 /* BugReportModel.swift in Sources */,
 				F82DC991DA4F7F8E663547EC /* PhotoThumbnails.swift in Sources */,
 				C3A97E704D5A8DFD7ADDC5C7 /* PhotoReviewView.swift in Sources */,
 				1CCB90C20F0D9E5F5899461D /* RandomPicApp.swift in Sources */,
@@ -483,6 +523,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0B3B382744BE7D2C7A77E005 /* BugReportTests.swift in Sources */,
+				FFFA38CF1273572AD71366F1 /* BugReportView.swift in Sources */,
+				FB1A30110736E67192F374B8 /* RelayReportSink.swift in Sources */,
+				C40EB7F36744859C450F10D2 /* IosDeviceContextProvider.swift in Sources */,
+				97D31D61E24396A4C335B5CA /* FilePendingReportStore.swift in Sources */,
+				033A5FCB08AFD89C9B3AC80D /* BugReportModel.swift in Sources */,
 				4243E6FEA9218B46604F7D08 /* PhotoThumbnails.swift in Sources */,
 				172DC05DE8B5B8E2F991B2F4 /* PhotoReviewView.swift in Sources */,
 				8657FB2319ED1BC4122C13BC /* ProtocolVectorsTests.swift in Sources */,
@@ -611,6 +657,7 @@
 					Shared,
 				);
 				GENERATE_INFOPLIST_FILE = YES;
+				GIT_SHA = unknown;
 				INFOPLIST_FILE = iosApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = RandomPic;
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "RandomPic uses Bluetooth to find the phones of the other players in the room.";
@@ -627,6 +674,8 @@
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.randompic;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				REPORT_RELAY_HOST = "";
+				REPORT_RELAY_KEY = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 			};
 			name = Debug;
@@ -645,6 +694,7 @@
 					Shared,
 				);
 				GENERATE_INFOPLIST_FILE = YES;
+				GIT_SHA = unknown;
 				INFOPLIST_FILE = iosApp/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = RandomPic;
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "RandomPic uses Bluetooth to find the phones of the other players in the room.";
@@ -661,6 +711,8 @@
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.randompic;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				REPORT_RELAY_HOST = "";
+				REPORT_RELAY_KEY = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 			};
 			name = Release;

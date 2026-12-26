@@ -78,7 +78,7 @@ private fun LicensesList(notices: OpenSourceNotices, onOpen: (Int) -> Unit, onBa
     ScreenBackground(modifier = modifier) {
         LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item { BackButton(onBack) }
-            item { Title(stringResource(R.string.licenses_title)) }
+            item { ScreenTitle(stringResource(R.string.licenses_title)) }
             item {
                 Text(stringResource(R.string.licenses_intro), style = MaterialTheme.typography.bodyLarge, color = colors.onBackground)
             }
@@ -133,7 +133,7 @@ private fun LicenseText(title: String, texts: List<Pair<String, String>>, onBack
     ScreenBackground(modifier = modifier) {
         LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { BackButton(onBack) }
-            item { Title(title) }
+            item { ScreenTitle(title) }
             for ((heading, lines) in sections) {
                 item { SectionTitle(heading) }
                 items(lines) { paragraph ->
@@ -152,14 +152,14 @@ internal fun paragraphs(text: String): List<String> =
     text.split(Regex("\n\\s*\n")).map { it.trim().replace(Regex("\\s*\n\\s*"), " ") }.filter(String::isNotEmpty)
 
 @Composable
-private fun BackButton(onBack: () -> Unit) {
+internal fun BackButton(onBack: () -> Unit) {
     TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
         Text(stringResource(R.string.back), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
     }
 }
 
 @Composable
-private fun Title(text: String) {
+internal fun ScreenTitle(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
@@ -169,7 +169,7 @@ private fun Title(text: String) {
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),

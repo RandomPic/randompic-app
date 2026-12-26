@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -62,13 +64,17 @@ fun StartScreen(
     /** Shown under the host and join buttons: the debug build's simulated game (issue #19). */
     extraActions: @Composable () -> Unit = {},
     /** Opens the open source licenses (issue #142). */
-    onLicensesClicked: () -> Unit = {}
+    onLicensesClicked: () -> Unit = {},
+    /** Opens the bug report (issue #53); null in an app that cannot send one. */
+    onReportClicked: (() -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
 
     ScreenBackground(modifier = modifier) {
         Column(
-            modifier = Modifier.fillMaxSize(),
+            // With large text the buttons and the links are taller than the screen. The list of the
+            // games found scrolls by itself.
+            modifier = Modifier.fillMaxSize().then(if (discovering) Modifier else Modifier.verticalScroll(rememberScrollState())),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -180,6 +186,11 @@ fun StartScreen(
                     Spacer(Modifier.height(16.dp))
                     TextButton(onClick = onLicensesClicked, modifier = Modifier.heightIn(min = 48.dp)) {
                         Text(stringResource(R.string.licenses_title), color = colors.onSurfaceVariant)
+                    }
+                    if (onReportClicked != null) {
+                        TextButton(onClick = onReportClicked, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.report_title), color = colors.onSurfaceVariant)
+                        }
                     }
                 }
             }

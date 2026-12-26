@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -28,6 +29,7 @@ import com.randompic.android.R
 import com.randompic.android.game.GameViewModel
 import com.randompic.android.licenses.ShippedNotices
 import com.randompic.android.media.GalleryPermissions
+import com.randompic.app.BugReportController
 import com.randompic.game.voteOptions
 import com.randompic.licenses.OpenSourceNotices
 import com.randompic.model.NoScoring
@@ -36,9 +38,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** Routes the [viewModel]'s state to the screen it calls for, and each tap back to it. */
+/**
+ * Routes the [viewModel]'s state to the screen it calls for, and each tap back to it. [reports] is
+ * null in an app that cannot send a bug report (decision D4).
+ */
 @Composable
-fun GameApp(viewModel: GameViewModel) {
+fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
     val state by viewModel.uiState.collectAsState()
     val resources = LocalResources.current
     val snackbar = remember { SnackbarHostState() }
@@ -69,6 +74,16 @@ fun GameApp(viewModel: GameViewModel) {
         if (showLicenses && value == null) value = withContext(Dispatchers.IO) { ShippedNotices.read(context) }
     }
 
+    // The bug report (issue #53), over the first screen too.
+    var showReport by rememberSaveable { mutableStateOf(false) }
+    val report = reports?.uiState?.collectAsState()?.value
+
+    LaunchedEffect(report?.keptReportRefused) {
+        if (report?.keptReportRefused == true) {
+            snackbar.showSnackbar(resources.getString(R.string.report_kept_refused))
+            reports.dismissKeptReportRefused()
+        }
+    }
     LaunchedEffect(state.error) {
         state.error?.let {
             snackbar.showSnackbar(errorText(it) { id, args -> resources.getString(id, *args) })
@@ -129,7 +144,9 @@ fun GameApp(viewModel: GameViewModel) {
         val modifier = Modifier.padding(padding)
         val session = state.session
         when (session?.state) {
-            null -> if (showLicenses) {
+            null -> if (showReport && report != null) {
+                BugReportScreen(report, reports, onBack = { showReport = false }, modifier = modifier)
+            } else if (showLicenses) {
                 notices?.let { read ->
                     LicensesScreen(
                         notices = read,
@@ -153,7 +170,13 @@ fun GameApp(viewModel: GameViewModel) {
                 extraActions = {
                     SimulatedGameEntry(enabled = state.displayName.isNotEmpty(), onStart = viewModel::hostSimulatedGame)
                 },
-                onLicensesClicked = { showLicenses = true }
+                onLicensesClicked = { showLicenses = true },
+                onReportClicked = reports?.let {
+                    {
+                        it.open()
+                        showReport = true
+                    }
+                }
             )
 
             SessionState.LOBBY -> {

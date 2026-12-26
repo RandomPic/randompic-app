@@ -83,7 +83,7 @@ final class PhotoSortingTests: XCTestCase {
         let vision = HandWrittenVision(answers: ["library-1.jpg": ["receipt": 0.92, "document": 0.88]])
         let controller = IosGameKt.iosGameController(
             players: players,
-            sessions: IosSessionFactory(newTransport: { fatalError("no radio in these tests") }),
+            sessions: IosSessionFactory(newTransport: { fatalError("no radio in these tests") }, diagnostics: DiagnosticLogNoOp.shared),
             preparer: PhotoPreparer(directory: directory.appendingPathComponent("prepared")),
             simulatedGames: IosGameKt.iosSimulatedGames(
                 files: SimulatedGameFiles(directory: directory.appendingPathComponent("received")),
@@ -91,7 +91,8 @@ final class PhotoSortingTests: XCTestCase {
                 resultsWaitForTheHost: false
             ),
             classifier: IosClassifierKt.iosVisionClassifier(swift: vision),
-            analysisStore: store
+            analysisStore: store,
+            diagnostics: DiagnosticLogNoOp.shared
         )
         let game = GameModel(controller: controller)
         defer { game.release() }

@@ -263,6 +263,66 @@ final class RandomPicUITests: XCTestCase {
         XCTAssertTrue(issues.isEmpty, "accessibility issues:\n" + issues.joined(separator: "\n"))
     }
 
+    // MARK: - Bug report (issue #53)
+
+    /// A bug report from the start screen: written, read whole, then sent, to a relay that answers
+    /// as the real one does and sends nothing (`--simulated-report-relay`). Each page passes the
+    /// accessibility audit.
+    func testABugReportIsReadBeforeItIsSent() throws {
+        guard #available(iOS 17.0, *) else {
+            return XCTFail("the audit needs an iOS 17 simulator or newer")
+        }
+        app.launchArguments.append("--simulated-report-relay")
+        app.launch()
+        let report = app.buttons["report_bug"]
+        XCTAssertTrue(report.waitForExistence(timeout: 60))
+        var issues: [String] = []
+        try audit("start_report", into: &issues)
+
+        report.tap()
+        let check = app.buttons["check_report"]
+        XCTAssertTrue(check.waitForExistence(timeout: 10))
+        XCTAssertFalse(check.isEnabled, "nothing to send without a description")
+        let voting = app.buttons["report_voting"]
+        voting.tap()
+        XCTAssertTrue(wait(until: NSPredicate(format: "isSelected == true"), on: voting, timeout: 10))
+        try audit("report_writing", into: &issues)
+
+        let field = app.descendants(matching: .any)["report_description"].firstMatch
+        field.tap()
+        field.typeText("The photo never came")
+        XCTAssertTrue(wait(until: NSPredicate(format: "isEnabled == true"), on: check, timeout: 10))
+        // The keyboard can cover the button: the page scrolls it into reach.
+        for _ in 0..<3 where !check.isHittable { app.scrollViews.firstMatch.swipeUp(velocity: .slow) }
+        check.tap()
+
+        let send = app.buttons["send_report"]
+        XCTAssertTrue(send.waitForExistence(timeout: 10))
+        for text in ["\"category\": \"VOTING\"", "The photo never came", "\"platform\": \"IOS\""] {
+            let line = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+            XCTAssertTrue(line.exists, "\(text) is not in the text to read")
+        }
+        try audit("report_checking", into: &issues)
+
+        send.tap()
+        let done = app.buttons["report_done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts["report_outcome"].label, "Thank you! Your report was sent.")
+        try audit("report_sent", into: &issues)
+
+        done.tap()
+        XCTAssertTrue(app.buttons["host_game"].waitForExistence(timeout: 10), "back on the start screen")
+        XCTAssertTrue(issues.isEmpty, "accessibility issues:\n" + issues.joined(separator: "\n"))
+    }
+
+    /// The app of this repository has no relay: it offers no way to report a bug (decision D4).
+    func testWithoutARelayThereIsNoBugReport() {
+        app.launch()
+        XCTAssertTrue(app.buttons["host_game"].waitForExistence(timeout: 60))
+        XCTAssertTrue(app.buttons["licenses"].exists)
+        XCTAssertFalse(app.buttons["report_bug"].exists)
+    }
+
     // MARK: - Languages (issue #52)
 
     /// On a phone in French, the app speaks French: its own texts, and the lobby passes the audit

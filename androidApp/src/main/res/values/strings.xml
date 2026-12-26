@@ -137,4 +137,25 @@
     <string name="licenses_read">read the license</string>
     <string name="licenses_link_only">%1$s, to read at %2$s</string>
     <string name="back">Back</string>
+
+    <!-- Bug report (issue #53) -->
+    <string name="report_title">Report a bug</string>
+    <string name="report_doing">What were you doing?</string>
+    <string name="report_hosting">Hosting a game</string>
+    <string name="report_joining">Joining a game</string>
+    <string name="report_importing">Bringing my photos</string>
+    <string name="report_voting">Voting</string>
+    <string name="report_reveal">Seeing whose photo it was</string>
+    <string name="report_other">Something else</string>
+    <string name="report_description">What happened?</string>
+    <string name="report_description_note">The developer will read this text. Leave out names and personal details.</string>
+    <string name="report_check">SEE WHAT WILL BE SENT</string>
+    <string name="report_check_title">What will be sent</string>
+    <string name="report_check_note">This is the whole message, word for word. The app never adds a photo, a file name or a player’s name.</string>
+    <string name="report_send">SEND</string>
+    <string name="report_sending">Sending your report…</string>
+    <string name="report_sent">Thank you! Your report was sent.</string>
+    <string name="report_kept">Your report could not be sent for now. RandomPic will send it the next time you open the app with internet.</string>
+    <string name="report_refused">Your report could not be sent.</string>
+    <string name="report_kept_refused">The report you wrote earlier could not be sent.</string>
 </resources>

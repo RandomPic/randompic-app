@@ -134,7 +134,7 @@ private struct LicenseRow: View {
     }
 }
 
-private struct SectionTitle: View {
+struct SectionTitle: View {
     let text: Text
 
     var body: some View {
@@ -142,7 +142,8 @@ private struct SectionTitle: View {
     }
 }
 
-private struct BackButton: View {
+struct BackButton: View {
+    var identifier = "licenses_back"
     let action: () -> Void
 
     var body: some View {
@@ -151,7 +152,7 @@ private struct BackButton: View {
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .accessibilityIdentifier("licenses_back")
+        .accessibilityIdentifier(identifier)
     }
 }
 

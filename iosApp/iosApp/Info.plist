@@ -4,6 +4,14 @@
 <dict>
 	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
 	<true/>
+	<!-- The bug report (issue #53, decision D4): given at build time, empty otherwise. An app
+	     without them offers no way to report a bug. Never in the repository. -->
+	<key>ReportRelayHost</key>
+	<string>$(REPORT_RELAY_HOST)</string>
+	<key>ReportRelayKey</key>
+	<string>$(REPORT_RELAY_KEY)</string>
+	<key>GitSha</key>
+	<string>$(GIT_SHA)</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_7DD5D6E00316._tcp</string>

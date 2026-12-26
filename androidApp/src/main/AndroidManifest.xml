@@ -47,6 +47,12 @@
         android:maxSdkVersion="32" />
 
     <!--
+      The bug report that the player sends themselves (issue #53, decision D4): the only thing the
+      app sends on internet, from a file named *ReportSink*. Install-time, never prompted for.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!--
       LiteRT declares these to download models through Google Play (AI packs). The app embeds its
       model and never downloads one (issue #36): they are removed from the merged manifest.
     -->

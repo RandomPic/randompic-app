@@ -210,9 +210,8 @@ private fun Heading(@StringRes text: Int) {
     )
 }
 
-/** A whole row that toggles: the control in front only shows the state. */
-/** The control in front of a row of the filters, with its state. */
-private sealed interface Control {
+/** The control in front of a [Choice], with its state. */
+internal sealed interface Control {
     val on: Boolean
 
     data class Toggle(override val on: Boolean) : Control
@@ -220,8 +219,9 @@ private sealed interface Control {
     data class Radio(override val on: Boolean) : Control
 }
 
+/** A whole row that toggles: the control in front only shows the state. */
 @Composable
-private fun Choice(label: String, control: Control, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun Choice(label: String, control: Control, modifier: Modifier = Modifier, onClick: () -> Unit) {
     // The whole row is the control, so that TalkBack says its state with its label (issue #52).
     val asControl = when (control) {
         is Control.Toggle -> Modifier.toggleable(control.on, role = Role.Switch) { onClick() }
