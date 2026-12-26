@@ -168,7 +168,7 @@ class GameControllerTest {
             assertNotNull(game.uiState.value.pendingConnection, "player ${it + 1} waits for the code check")
             game.acceptConnection()
         }
-        game.importPhotos(listOf("content://gallery/1"))
+        game.bringPicked(listOf("content://gallery/1"))
         settle()
         val lobby = game.uiState.value
         assertNull(lobby.pendingConnection)
@@ -208,7 +208,7 @@ class GameControllerTest {
         files.stored["content://gallery/1"] = byteArrayOf(9)
         val game = lobby()
         game.changeMode(game.availableModes.first { it.name == "Casual" })
-        game.importPhotos(listOf("content://gallery/1"))
+        game.bringPicked(listOf("content://gallery/1"))
         settle()
         assertEquals(emptyList(), log.snapshot(), "the lobby is not a game yet")
 
@@ -254,6 +254,12 @@ class GameControllerTest {
         }
         settle()
         return game
+    }
+
+    /** Photos picked, then confirmed as they are: the shortest way to bring some. */
+    private fun GameController.bringPicked(uris: List<String>) {
+        reviewPickedPhotos(uris)
+        confirmPhotos()
     }
 
     private fun GameController.reviewed(): List<ReviewPhoto> = assertNotNull(uiState.value.photoReview).photos
@@ -408,7 +414,7 @@ class GameControllerTest {
     fun thePoolDoesNotChangeDuringAGame() = runTest {
         val game = lobby()
         val gallery = FakeGallery(80, files)
-        game.importPhotos(listOf(gallery.photos[1].uri))
+        game.bringPicked(listOf(gallery.photos[1].uri))
         settle()
         game.reviewGalleryPhotos(gallery)
         settle()

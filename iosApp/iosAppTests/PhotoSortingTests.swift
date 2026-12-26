@@ -110,7 +110,12 @@ final class PhotoSortingTests: XCTestCase {
                 album: nil, isScreenshot: false, isSelfie: false
             ))
         }
-        controller.importFromGallery(source: IosMediaKt.iosMediaSource(swift: SortingLibrary(photos: library)))
+        controller.reviewGalleryPhotos(source: IosMediaKt.iosMediaSource(swift: SortingLibrary(photos: library)))
+        let review = try await until("the photos to review") {
+            game.state.photoReview.flatMap { $0.drawing || $0.photos.isEmpty ? nil : $0 }
+        }
+        XCTAssertFalse(review.photos.contains { $0.uri.hasSuffix("library-1.jpg") }, "the receipt is not even shown")
+        controller.confirmPhotos()
 
         let imported = try await until("the photos in the lobby") {
             game.state.session?.manifestSizes[players.playerId].flatMap { $0.intValue == 2 ? $0 : nil }

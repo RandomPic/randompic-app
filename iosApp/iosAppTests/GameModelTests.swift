@@ -102,7 +102,8 @@ final class GameModelTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let gallery = directory.appendingPathComponent("gallery.jpg")
         try DrawnSampleImages().image(playerName: "Tester", playerIndex: 0, photoIndex: 0).data().write(to: gallery)
-        game.controller.importPhotos(uris: [gallery.absoluteString])
+        game.controller.reviewPickedPhotos(uris: [gallery.absoluteString])
+        game.controller.confirmPhotos()
         let lobby = try await until("everyone's photos in the lobby") {
             game.state.session.flatMap { session in
                 session.players.count == 3 && session.pickPool.count == 7 && game.state.pendingConnection == nil ? session : nil
