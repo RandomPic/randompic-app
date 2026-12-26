@@ -164,8 +164,8 @@ class GameViewModelTest {
     @Test
     fun pickedPhotosAreOfferedOnceEach() {
         viewModel.hostGame()
-        viewModel.importPhotos(listOf("content://a", "content://b", "content://a"))
-        viewModel.importPhotos(listOf("content://a"))
+        viewModel.bringPicked(listOf("content://a", "content://b", "content://a"))
+        viewModel.bringPicked(listOf("content://a"))
 
         val offered = host().calls.filter { it.startsWith("media") }
         assertEquals(1, offered.size)
@@ -175,7 +175,7 @@ class GameViewModelTest {
     @Test
     fun onlyThePreparedCopiesAreOffered() {
         viewModel.hostGame()
-        viewModel.importPhotos(listOf("content://a", "content://broken", "content://c"))
+        viewModel.bringPicked(listOf("content://a", "content://broken", "content://c"))
 
         assertEquals(listOf("content://a", "content://c"), preparer.prepared)
         val offered = host().calls.single { it.startsWith("media") }
@@ -186,7 +186,7 @@ class GameViewModelTest {
     @Test
     fun photosThatCannotBePreparedAreNotOffered() {
         viewModel.hostGame()
-        viewModel.importPhotos(listOf("content://broken"))
+        viewModel.bringPicked(listOf("content://broken"))
 
         assertTrue(host().calls.none { it.startsWith("media") })
         assertEquals(GameError.PhotosUnreadable(1), ui.error, "and the player is told")
@@ -241,7 +241,9 @@ class GameViewModelTest {
         }
         assertTrue(ui.connecting)
         viewModel.acceptConnection()
-        viewModel.importPhotos(listOf("content://a"))
+        val lobby = Session("s", "alice", GameModePresets.Competitive, emptyList(), state = SessionState.LOBBY)
+        guest().state.update { it.copy(phase = ClientPhase.JOINED, pendingConnection = null, session = lobby) }
+        viewModel.bringPicked(listOf("content://a"))
         viewModel.submitVote("alice")
         viewModel.cancelDiscovery()
 

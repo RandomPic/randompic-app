@@ -101,7 +101,7 @@ class GameViewModelGalleryTest {
     fun theGalleryBringsWhatTheMinimumStillNeeds() {
         hostLobby(minimum = 20, imported = 5)
 
-        viewModel.importFromGallery(FakeGallery(100))
+        viewModel.bringFromGallery(FakeGallery(100))
 
         assertEquals(15, offeredUris().size)
         assertEquals(15, offeredUris().toSet().size, "no photo twice")
@@ -129,7 +129,7 @@ class GameViewModelGalleryTest {
     fun withoutAMinimumTheGalleryBringsFifty() {
         hostLobby(minimum = null)
 
-        viewModel.importFromGallery(FakeGallery(100))
+        viewModel.bringFromGallery(FakeGallery(100))
 
         assertEquals(50, offeredUris().size)
     }
@@ -138,9 +138,9 @@ class GameViewModelGalleryTest {
     fun aPhotoAlreadyBroughtIsNotDrawnAgain() {
         hostLobby(minimum = 20)
         val gallery = FakeGallery(25)
-        viewModel.importPhotos(gallery.photos.take(10).map { it.uri })
+        viewModel.bringPicked(gallery.photos.take(10).map { it.uri })
 
-        viewModel.importFromGallery(gallery)
+        viewModel.bringFromGallery(gallery)
 
         val offered = offeredUris()
         assertEquals(25, offered.size, "10 picked, then the 15 others")
@@ -151,7 +151,7 @@ class GameViewModelGalleryTest {
     fun aGalleryTooSmallIsReportedAndWhatItHasIsStillBrought() {
         hostLobby(minimum = 20)
 
-        viewModel.importFromGallery(FakeGallery(4, MediaAccess.LIMITED))
+        viewModel.bringFromGallery(FakeGallery(4, MediaAccess.LIMITED))
 
         assertEquals(GameError.GalleryShort(found = 4, wanted = 20), viewModel.uiState.value.error)
         assertEquals(4, offeredUris().size)
@@ -165,7 +165,7 @@ class GameViewModelGalleryTest {
     fun nothingIsDrawnOnceTheMinimumIsReached() {
         hostLobby(minimum = 20, imported = 20)
 
-        viewModel.importFromGallery(FakeGallery(100))
+        viewModel.bringFromGallery(FakeGallery(100))
 
         assertTrue(host().calls.none { it.startsWith("media") })
     }
@@ -183,7 +183,7 @@ class GameViewModelGalleryTest {
         )
         guest.state.update { it.copy(phase = ClientPhase.JOINED, session = lobby) }
 
-        viewModel.importFromGallery(FakeGallery(30))
+        viewModel.bringFromGallery(FakeGallery(30))
 
         val offered = guest.calls.single { it.startsWith("media") }
         assertEquals(20, Regex("prepared://g\\d+").findAll(offered).count())
@@ -193,7 +193,7 @@ class GameViewModelGalleryTest {
     fun screenshotsAreLeftOutByDefault() {
         hostLobby(minimum = 20)
 
-        viewModel.importFromGallery(mixedGallery(40))
+        viewModel.bringFromGallery(mixedGallery(40))
 
         assertEquals(20, offeredIndexes().size)
         assertTrue(offeredIndexes().none { it % 10 == 0 }, "no screenshot: ${offeredIndexes()}")
@@ -206,7 +206,7 @@ class GameViewModelGalleryTest {
             ImportFilters(period = ImportPeriod.LAST_YEAR, albumChoice = AlbumChoice.EXCEPT, chosenAlbums = setOf("Private stuff"))
         )
 
-        viewModel.importFromGallery(mixedGallery(1_000))
+        viewModel.bringFromGallery(mixedGallery(1_000))
 
         val drawn = offeredIndexes()
         assertEquals(20, drawn.size)
@@ -239,7 +239,7 @@ class GameViewModelGalleryTest {
         viewModel.changeImportFilters(ImportFilters(albumChoice = AlbumChoice.EXCEPT, chosenAlbums = setOf("Private stuff")))
         viewModel.loadGalleryAlbums(mixedGallery(40))
 
-        viewModel.importFromGallery(mixedGallery(40))
+        viewModel.bringFromGallery(mixedGallery(40))
 
         assertTrue(host().calls.isNotEmpty())
         assertTrue(host().calls.none { "Private stuff" in it || "Camera" in it }, host().calls.toString())

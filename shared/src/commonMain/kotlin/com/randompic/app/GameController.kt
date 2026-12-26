@@ -12,15 +12,12 @@ import com.randompic.media.AnalysisProgress
 import com.randompic.media.AnalysisStore
 import com.randompic.media.GalleryAnalyzer
 import com.randompic.media.InMemoryAnalysisCache
-import com.randompic.media.MediaFilter
 import com.randompic.media.MediaPreparer
 import com.randompic.media.MediaSource
 import com.randompic.media.NoClassifier
-import com.randompic.media.PhotoAnalysis
 import com.randompic.media.PhotoCategory
 import com.randompic.media.PhotoClassifier
 import com.randompic.media.PhotoInfo
-import com.randompic.media.PhotoSelection
 import com.randompic.media.StoredAnalysisCache
 import com.randompic.media.albumsOf
 import com.randompic.model.DEFAULT_MIN_PHOTOS
@@ -310,35 +307,6 @@ class GameController(
     }
 
     /**
-     * Brings photos from the gallery at random (decision D1), as many as the player still needs to
-     * reach the session's minimum, or [DEFAULT_MIN_PHOTOS] when the mode has none. Photos already
-     * brought are not drawn again. Coming short is reported, not hidden: the player then shares more
-     * or picks the rest.
-     */
-    fun importFromGallery(source: MediaSource) {
-        val session = _uiState.value.session ?: return
-        val wanted = photosStillWanted(session, players.playerId)
-        if (wanted <= 0) return
-        val picked = pickedPhotos
-        scope.launch {
-            val notYetPicked = object : MediaFilter {
-                override fun accepts(photo: PhotoInfo, analysis: PhotoAnalysis?) = photo.uri !in picked
-            }
-            val chain = listOf(notYetPicked) + players.importFilters.chain(clock())
-            val selection = PhotoSelection(source, chain, sorting, analysisCache)
-            val found = selection.select(wanted).photos
-            if (picked !== pickedPhotos) return@launch
-            if (found.size < wanted) {
-                localError = GameError.GalleryShort(found.size, wanted)
-                _uiState.update { it.copy(error = localError) }
-            }
-            importPhotos(found.map { it.uri })
-            // The rest of the gallery is analyzed while the player waits, for the next import.
-            startGalleryAnalysis(source)
-        }
-    }
-
-    /**
      * Analyzes the gallery in the background while the player waits in the lobby (decision D1,
      * issue #37): only the photos without a current analysis, those the player's filters keep
      * first. Stops when the game starts or the player leaves. Nothing to do without a classifier,
@@ -395,12 +363,12 @@ class GameController(
     }
 
     /**
-     * Offers the photos picked in the system picker, given as readable URIs. Each is first
-     * prepared (audit S5), while the lobby shows how far it is: only the prepared copy is offered.
-     * A photo that cannot be prepared is left out, the player is told, and it can be drawn or picked
-     * again. Nothing more is prepared once the player left the session.
+     * Offers the photos of a confirmed review, given as readable URIs: [confirmPhotos] is the only
+     * way here. Each is first prepared (audit S5), while the lobby shows how far it is: only the
+     * prepared copy is offered. A photo that cannot be prepared is left out, the player is told, and
+     * it can be drawn or picked again. Nothing more is prepared once the player left the session.
      */
-    fun importPhotos(uris: List<String>) {
+    private fun offerConfirmed(uris: List<String>) {
         val picked = pickedPhotos.add(uris)
         if (picked.isEmpty()) return
         val hostSession = host
@@ -450,9 +418,10 @@ class GameController(
 
     /**
      * Draws from the gallery, at random, the photos the player still needs to reach the session's
-     * minimum, for them to review: nothing is prepared or sent before [confirmPhotos]. Coming short
-     * is reported, as for [importFromGallery]. Does nothing outside the lobby, while a review is open,
-     * or while the photos already confirmed are being prepared.
+     * minimum, or [DEFAULT_MIN_PHOTOS] when the mode has none, for them to review: nothing is prepared
+     * or sent before [confirmPhotos]. Coming short is reported, not hidden: the player then shares
+     * more or picks the rest. Does nothing outside the lobby, while a review is open, or while the
+     * photos already confirmed are being prepared.
      */
     fun reviewGalleryPhotos(source: MediaSource) {
         val session = _uiState.value.session ?: return
@@ -543,7 +512,7 @@ class GameController(
                 hostOfferOpen = false
             }
             confirmedFromGallery += pool.galleryPhotos
-            importPhotos(pool.uris)
+            offerConfirmed(pool.uris)
             showRenewalOffer()
         }
     }

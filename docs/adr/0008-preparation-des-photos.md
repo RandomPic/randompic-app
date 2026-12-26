@@ -20,8 +20,9 @@ photo de téléphone pèse aussi 3 à 8 Mo, lents à faire passer par la radio.
   sous-échantillonnage en puissance de deux, une seule `Matrix` réduit à la taille cible et
   applique l'orientation EXIF (lue par `android.media.ExifInterface`, API 24+), puis
   `Bitmap.compress` écrit un JPEG neuf, qui ne contient aucun bloc EXIF.
-- **Seule la copie préparée entre dans le jeu** : `GameViewModel.importPhotos` prépare chaque photo
-  choisie et ne propose à la session que les copies. Une photo qui ne se prépare pas est écartée.
+- **Seule la copie préparée entre dans le jeu** : la validation de la revue
+  (`GameController.confirmPhotos`) prépare chaque photo gardée et ne propose à la session que les
+  copies. Une photo qui ne se prépare pas est écartée.
 - **Stockage** : `cacheDir/prepared_media`, privé à l'appli. Les copies sont effacées à la fin de
   la session (`GameViewModel.endSession`) ; l'effacement au démarrage suivant (processus tué)
   relève de #24.

@@ -163,7 +163,7 @@ class GameViewModelAnalysisTest {
         viewModel.inLobby(sessions).startGalleryAnalysis(gallery)
         classifier.classified.clear()
 
-        viewModel.importFromGallery(gallery)
+        viewModel.bringFromGallery(gallery)
 
         assertEquals(emptyList(), classifier.classified)
         val drawn = sessions.hosts.single().calls.filter { it.startsWith("media") }

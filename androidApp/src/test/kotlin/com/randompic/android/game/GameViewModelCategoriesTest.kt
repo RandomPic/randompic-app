@@ -73,7 +73,7 @@ class GameViewModelCategoriesTest {
 
     @Test
     fun documentsAndScreensAreLeftOutByDefault() {
-        viewModel.importFromGallery(gallery)
+        viewModel.bringFromGallery(gallery)
 
         assertEquals(20, drawn().size)
         assertTrue(drawn().none { it % 3 == 0 || it % 5 == 0 }, "no document or screen: ${drawn()}")
@@ -83,7 +83,7 @@ class GameViewModelCategoriesTest {
     fun aCategoryThePlayerKeepsIsDrawnAgain() {
         viewModel.changeImportFilters(ImportFilters(excludedCategories = setOf(PhotoCategory.SCREEN)))
 
-        viewModel.importFromGallery(gallery)
+        viewModel.bringFromGallery(gallery)
 
         assertTrue(drawn().none { it % 5 == 0 }, "no screen: ${drawn()}")
         assertEquals(20, drawn().size)
@@ -93,7 +93,7 @@ class GameViewModelCategoriesTest {
     fun withNothingLeftOutTheClassifierIsNotAsked() {
         viewModel.changeImportFilters(ImportFilters(excludedCategories = emptySet()))
 
-        viewModel.importFromGallery(gallery)
+        viewModel.bringFromGallery(gallery)
 
         assertEquals(20, drawn().size)
         assertEquals(emptyList(), classifier.classified)
@@ -123,14 +123,14 @@ class GameViewModelCategoriesTest {
             state.copy(session = state.session.copy(mode = state.session.mode.copy(importConstraint = MinimumPhotosConstraint(20))))
         }
 
-        failing.importFromGallery(gallery)
+        failing.bringFromGallery(gallery)
 
         val drawn = sessions.hosts.single().calls.filter { it.startsWith("media") }.flatMap { Regex("prepared://g\\d+").findAll(it).toList() }
         assertEquals(20, drawn.size, "every photo kept")
         assertEquals(20, broken.calls, "each photo tried once")
         assertEquals(GameError.SortingUnavailable, failing.uiState.value.error)
         failing.dismissError()
-        failing.importFromGallery(gallery)
+        failing.bringFromGallery(gallery)
         assertEquals(null, failing.uiState.value.error, "said once")
         store.clear()
     }

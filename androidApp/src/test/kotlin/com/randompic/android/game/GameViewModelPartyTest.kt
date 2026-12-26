@@ -103,8 +103,8 @@ class GameViewModelPartyTest {
         assertEquals(listOf("Alice", "Bob"), bob.uiState.value.session?.players?.map { it.displayName })
 
         assertEquals(false, alice.uiState.value.canStart)
-        alice.importPhotos(listOf("content://alice/1"))
-        bob.importPhotos(listOf("content://bob/1"))
+        alice.bringPicked(listOf("content://alice/1"))
+        bob.bringPicked(listOf("content://bob/1"))
         settle()
         assertTrue(alice.uiState.value.canStart)
 

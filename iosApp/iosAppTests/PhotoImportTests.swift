@@ -255,38 +255,16 @@ final class PhotoImportTests: XCTestCase {
     // MARK: - The whole import
 
     func testTheLibraryImportDrawsThroughTheFiltersAndSendsOnlyPreparedCopies() async throws {
-        let players = UserDefaultsPlayerStore(defaults: UserDefaults(suiteName: "PhotoImportTests-\(UUID().uuidString)")!)
-        let preparer = PhotoPreparer(directory: directory.appendingPathComponent("prepared"))
-        let controller = IosGameKt.iosGameController(
-            players: players,
-            sessions: IosSessionFactory(newTransport: { fatalError("no radio in these tests") }, diagnostics: DiagnosticLogNoOp.shared),
-            preparer: preparer,
-            simulatedGames: IosGameKt.iosSimulatedGames(
-                files: SimulatedGameFiles(directory: directory.appendingPathComponent("received")),
-                sampleImages: DrawnSampleImages(),
-                resultsWaitForTheHost: false
-            ),
-            classifier: nil,
-            analysisStore: nil,
-            diagnostics: DiagnosticLogNoOp.shared
-        )
-        let game = GameModel(controller: controller)
+        let (game, controller, players) = simulatedLobby()
         defer { game.release() }
-        controller.setDisplayName(name: "Tester")
-        controller.hostSimulatedGame(simulatedPlayers: 2)
         _ = try await until("the lobby") { controller.currentUiState.session }
 
         // Three photos in the library, one of them a screenshot, which the default filters leave out.
-        var library: [PhotoInfo] = []
-        for index in 0..<3 {
-            let url = directory.appendingPathComponent("library-\(index).jpg")
-            try writeJPEG(to: url, width: 1000, height: 750)
-            library.append(PhotoInfo(
-                id: "photo-\(index)", uri: url.absoluteString, takenAtMs: nil, modifiedAtMs: 0,
-                album: nil, isScreenshot: index == 2, isSelfie: false
-            ))
+        controller.reviewGalleryPhotos(source: IosMediaKt.iosMediaSource(swift: FixedLibrary(photos: try library(of: 3))))
+        _ = try await until("the photos to review") {
+            game.state.photoReview.flatMap { $0.drawing || $0.photos.isEmpty ? nil : $0 }
         }
-        controller.importFromGallery(source: IosMediaKt.iosMediaSource(swift: FixedLibrary(photos: library)))
+        controller.confirmPhotos()
 
         let imported = try await until("the photos in the lobby") {
             game.state.session?.manifestSizes[players.playerId].flatMap { $0.intValue == 2 ? $0 : nil }

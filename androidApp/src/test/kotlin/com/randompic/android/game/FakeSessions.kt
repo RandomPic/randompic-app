@@ -3,6 +3,7 @@ package com.randompic.android.game
 import com.randompic.app.LocalPlayerStore
 import com.randompic.app.SessionFactory
 import com.randompic.game.GameModePresets
+import com.randompic.media.MediaSource
 import com.randompic.model.GameMode
 import com.randompic.model.Player
 import com.randompic.model.Session
@@ -100,4 +101,16 @@ class FakeMediaPreparer(private val passThrough: Boolean = false) : com.randompi
     override fun clear() {
         clears++
     }
+}
+
+/** Draws from [source] and confirms the review as it is, as a player who turns nothing down. */
+fun GameViewModel.bringFromGallery(source: MediaSource) {
+    reviewGalleryPhotos(source)
+    confirmPhotos()
+}
+
+/** Picks [uris] in the system picker and confirms them as they are. */
+fun GameViewModel.bringPicked(uris: List<String>) {
+    reviewPickedPhotos(uris)
+    confirmPhotos()
 }

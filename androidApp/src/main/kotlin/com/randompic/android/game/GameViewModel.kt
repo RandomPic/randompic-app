@@ -68,8 +68,6 @@ class GameViewModel(
 
     fun rejectConnection() = controller.rejectConnection()
 
-    fun importFromGallery(source: MediaSource) = controller.importFromGallery(source)
-
     fun startGalleryAnalysis(source: MediaSource) = controller.startGalleryAnalysis(source)
 
     fun clearGalleryAnalysis() = controller.clearGalleryAnalysis()
@@ -79,8 +77,6 @@ class GameViewModel(
     fun changeImportFilters(filters: ImportFilters) = controller.changeImportFilters(filters)
 
     fun loadGalleryAlbums(source: MediaSource) = controller.loadGalleryAlbums(source)
-
-    fun importPhotos(uris: List<String>) = controller.importPhotos(uris)
 
     fun reviewGalleryPhotos(source: MediaSource) = controller.reviewGalleryPhotos(source)
 
