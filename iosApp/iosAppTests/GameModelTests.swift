@@ -149,6 +149,7 @@ final class GameModelTests: XCTestCase {
         let host = localWifiGame("host")
         let guest = localWifiGame("guest")
         defer { guest.release(); host.release() }
+        game = guest // A step that times out tells the guest's state, with its error.
         let hostName = "Host \(UUID().uuidString.prefix(6))"
         host.controller.setDisplayName(name: hostName)
         guest.controller.setDisplayName(name: "Guest")

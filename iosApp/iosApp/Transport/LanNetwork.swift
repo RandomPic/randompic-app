@@ -18,6 +18,7 @@ final class LanNetwork: NSObject, SwiftLanNetwork {
     private var listener: NWListener?
     private var browser: NWBrowser?
     private var ownServiceName: String?
+    /// What the last browse found. Kept once it stops: a guest stops looking, then joins the host.
     private var found: [String: NWEndpoint] = [:]
 
     init(queue: DispatchQueue = DispatchQueue(label: "com.randompic.lan")) {
@@ -107,6 +108,7 @@ final class LanNetwork: NSObject, SwiftLanNetwork {
                     }
                 }
             }
+            self.found.removeAll()
             self.browser = browser
             browser.start(queue: self.queue)
         }
@@ -116,7 +118,6 @@ final class LanNetwork: NSObject, SwiftLanNetwork {
         queue.async {
             self.browser?.cancel()
             self.browser = nil
-            self.found.removeAll()
         }
     }
 

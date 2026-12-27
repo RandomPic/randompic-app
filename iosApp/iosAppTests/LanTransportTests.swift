@@ -65,8 +65,12 @@ final class LanTransportTests: XCTestCase {
         host.transport.startAdvertising(displayName: hostName)
         guest.transport.startDiscovery()
         let found = try guest.next(TransportEventEndpointFound.self) { $0.endpoint.endpointName == hostName }
+        // As in a real game: the guest stops looking before it asks to join (issue #231).
+        guest.transport.stopDiscovery()
         guest.transport.requestConnection(endpointId: found.endpoint.endpointId, displayName: "Guest")
         try shakeHands(host: host, guest: guest)
+        // And the host closes the lobby when the game starts: the players in it stay connected.
+        host.transport.stopAdvertising()
 
         let photo = try pngPhoto(named: "from-guest.png")
         guest.transport.sendMedia(endpointIds: [guest.peer!], mediaId: "m1", uri: photo.absoluteString)
