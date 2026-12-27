@@ -8,10 +8,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.randompic.android.game.GameViewModel
-import com.randompic.android.game.NearbySessionFactory
 import com.randompic.android.game.ProcessViewModels
 import com.randompic.app.Role
 import com.randompic.android.game.SharedPrefsLocalPlayerStore
+import com.randompic.android.game.gameSessions
 import com.randompic.android.media.AndroidMediaPreparer
 import com.randompic.android.media.FileAnalysisStore
 import com.randompic.android.media.LiteRtPhotoClassifier
@@ -31,7 +31,7 @@ class MainActivity : ComponentActivity() {
             initializer {
                 GameViewModel(
                     players,
-                    NearbySessionFactory(applicationContext, diagnostics),
+                    gameSessions(applicationContext, diagnostics),
                     AndroidMediaPreparer(applicationContext),
                     // Null in release builds (issue #19).
                     simulatedGames(applicationContext),

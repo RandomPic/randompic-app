@@ -20,7 +20,7 @@ final class GameModelTests: XCTestCase {
 
     override func tearDown() {
         try? FileManager.default.removeItem(at: directory)
-        defaults.removePersistentDomain(forName: suite)
+        for name in [suite!, "\(suite!)-host", "\(suite!)-guest"] { defaults.removePersistentDomain(forName: name) }
     }
 
     private func model() -> GameModel {
@@ -141,6 +141,59 @@ final class GameModelTests: XCTestCase {
             let left = (try? FileManager.default.contentsOfDirectory(atPath: directory.appendingPathComponent(folder).path)) ?? []
             XCTAssertTrue(left.isEmpty, "the \(folder) photos go with the session: \(left)")
         }
+    }
+
+    /// Two phones on this simulator, as the debug builds' choice of the local Wi-Fi makes them play
+    /// (issue #231): they find each other over Bonjour, show the same code, and share a lobby.
+    func testTwoPhonesMeetInTheLobbyOfARealGameOverTheLocalWifi() async throws {
+        let host = localWifiGame("host")
+        let guest = localWifiGame("guest")
+        defer { guest.release(); host.release() }
+        let hostName = "Host \(UUID().uuidString.prefix(6))"
+        host.controller.setDisplayName(name: hostName)
+        guest.controller.setDisplayName(name: "Guest")
+
+        host.controller.hostGame()
+        guest.controller.findGames()
+        // A loaded macOS runner took 100 s over Bonjour once (LanTransportTests).
+        let found = try await until("the host over Bonjour", timeout: 120) {
+            guest.state.discoveredEndpoints.first { $0.endpointName == hostName }
+        }
+        guest.controller.joinGame(endpointId: found.endpointId)
+        let atHost = try await until("the code on the host's phone", timeout: 120) { host.state.pendingConnection }
+        let atGuest = try await until("the code on the guest's phone", timeout: 120) { guest.state.pendingConnection }
+        XCTAssertEqual(atHost.authenticationDigits, atGuest.authenticationDigits)
+        XCTAssertEqual(atHost.endpointName, "Guest")
+        host.controller.acceptConnection()
+        guest.controller.acceptConnection()
+
+        let lobby = try await until("both players in the guest's lobby", timeout: 120) {
+            guest.state.session.flatMap { $0.players.count == 2 ? $0 : nil }
+        }
+        XCTAssertEqual(lobby.players.map(\.displayName), [hostName, "Guest"])
+    }
+
+    private func localWifiGame(_ name: String) -> GameModel {
+        let folder = directory.appendingPathComponent(name)
+        let controller = IosGameKt.iosGameController(
+            // Each phone has its own player.
+            players: UserDefaultsPlayerStore(defaults: UserDefaults(suiteName: "\(suite!)-\(name)")!),
+            sessions: SwitchingSessionFactory(
+                nearby: IosSessionFactory(newTransport: { fatalError("no radio in these tests") }, diagnostics: DiagnosticLogNoOp.shared),
+                localNetwork: LocalWifiGames.sessions(
+                    receivedMediaDirectory: folder.appendingPathComponent("received").path,
+                    diagnostics: DiagnosticLogNoOp.shared,
+                    handshakeTimeoutMs: 120_000
+                ),
+                overLocalNetwork: { KotlinBoolean(value: true) }
+            ),
+            preparer: CopyingPreparer(directory: folder.appendingPathComponent("prepared")),
+            simulatedGames: nil,
+            classifier: nil,
+            analysisStore: nil,
+            diagnostics: DiagnosticLogNoOp.shared
+        )
+        return GameModel(controller: controller)
     }
 
     func testErrorsAreWordedAsOnAndroid() {

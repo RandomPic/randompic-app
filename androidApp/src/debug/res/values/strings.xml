@@ -8,4 +8,6 @@
     </plurals>
     <!-- Issue #156. -->
     <string name="network_test">Network test</string>
+    <!-- Issue #231. -->
+    <string name="local_wifi_games">Real games over local Wi-Fi</string>
 </resources>

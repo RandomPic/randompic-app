@@ -141,14 +141,14 @@ final class GameModel: ObservableObject {
     }
 
     /// The app's model: Nearby for real games (as on Android until decision D2 is shipped, #51),
-    /// simulated players in debug builds.
+    /// simulated players and the choice of the local Wi-Fi (issue #231) in debug builds.
     static func forApp() -> GameModel {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         let received = caches.appendingPathComponent("received-photos", isDirectory: true)
         // Photos received by a session that the system killed go now (audit S6, PRIVACY.md).
         try? FileManager.default.removeItem(at: received)
         let diagnostics = IosReportSinkKt.iosDiagnosticLog()
-        let sessions = IosSessionFactory(newTransport: {
+        let nearby = IosSessionFactory(newTransport: {
             IosNearbyTransportKt.iosNearbySessionTransport(
                 newClient: { listener in NearbyConnectionsClient(listener: listener) },
                 receivedMediaDirectory: received.path,
@@ -157,6 +157,12 @@ final class GameModel: ObservableObject {
             )
         }, diagnostics: diagnostics)
         #if DEBUG
+        // The tester can play real games over the local Wi-Fi instead (issue #231).
+        let sessions: SessionFactory = SwitchingSessionFactory(
+            nearby: nearby,
+            localNetwork: LocalWifiGames.sessions(receivedMediaDirectory: received.path, diagnostics: diagnostics),
+            overLocalNetwork: { KotlinBoolean(value: LocalWifiGames.chosen) }
+        )
         let simulated: SimulatedGames? = IosGameKt.iosSimulatedGames(
             files: SimulatedGameFiles(directory: caches.appendingPathComponent("simulated-game", isDirectory: true)),
             sampleImages: DrawnSampleImages(),
@@ -164,6 +170,7 @@ final class GameModel: ObservableObject {
             resultsWaitForTheHost: ProcessInfo.processInfo.arguments.contains("--results-wait-for-the-host")
         )
         #else
+        let sessions: SessionFactory = nearby
         let simulated: SimulatedGames? = nil
         #endif
         let preparer = PhotoPreparer(directory: PhotoPreparer.appDirectory)

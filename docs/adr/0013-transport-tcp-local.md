@@ -61,6 +61,9 @@ tranche sur des faits.
   dans le manifeste debug ; l'issue #53 la déclare aussi en release, pour le bug report (ADR 0016).
   Le test instrumenté `AndroidLanTransportTest` fait jouer deux transports du même
   émulateur (sockets, cryptographie d'Android, découverte NSD).
+- **Essais** (#231) : dans les builds debug, un interrupteur de l'écran d'accueil fait passer les
+  vraies parties par ce transport (`SwitchingSessionFactory`, choix lu au début de chaque partie). Les
+  builds release restent sur Nearby jusqu'à #51.
 - Une photo reçue est gardée en mémoire jusqu'à sa fin (15 Mo au plus, `MAX_MEDIA_BYTES`) : assez
   pour l'essai, à revoir si l'option c est retenue.
 - Une photo en cours retarde les messages suivants vers le même pair (une seule connexion par pair).
