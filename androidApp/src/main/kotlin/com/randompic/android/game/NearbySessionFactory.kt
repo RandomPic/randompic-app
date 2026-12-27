@@ -18,12 +18,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 
 /**
- * The app's sessions, over Nearby Connections. Every session reuses one transport: a controller
- * serves one session and stops reading the transport when it ends, so the next one can.
+ * The app's sessions, over Nearby Connections, or over the transport that [newTransport] makes (the
+ * debug builds' local Wi-Fi, issue #231). Every session reuses one transport: a controller serves
+ * one session and stops reading the transport when it ends, so the next one can.
  */
 class NearbySessionFactory(
     context: Context,
-    private val diagnostics: DiagnosticLog = DiagnosticLog.NoOp
+    private val diagnostics: DiagnosticLog = DiagnosticLog.NoOp,
+    private val newTransport: (Context, CoroutineScope, DiagnosticLog) -> NearbySessionTransport = ::nearbySessionTransport
 ) : SessionFactory {
 
     private val appContext = context.applicationContext
@@ -32,7 +34,7 @@ class NearbySessionFactory(
     private val transportScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val transport: NearbySessionTransport by lazy {
-        nearbySessionTransport(appContext, transportScope, diagnostics)
+        newTransport(appContext, transportScope, diagnostics)
     }
 
     init {

@@ -1225,6 +1225,16 @@
         }
       }
     },
+    "Real games over local Wi-Fi" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vraies parties en Wi-Fi local"
+          }
+        }
+      }
+    },
     "Report a bug" : {
       "localizations" : {
         "fr" : {

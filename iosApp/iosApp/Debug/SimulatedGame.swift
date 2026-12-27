@@ -65,10 +65,44 @@ final class SimulatedReportRelay: NSObject, SwiftReportSink {
     }
 }
 
-/// The start screen's way into a simulated game with 2 to 5 players, and into the network test (#156).
+/// Real games over the local Wi-Fi transport, which decision D2 chose and #51 will ship, instead of
+/// Nearby (issue #231). Every phone of the room must make the same choice.
+enum LocalWifiGames {
+    /// The tester's choice, kept between launches. Nearby until they change it.
+    static let key = "debug_games_over_local_wifi"
+
+    static var chosen: Bool { UserDefaults.standard.bool(forKey: key) }
+
+    /// The app's sessions over the local Wi-Fi, as `IosSessionFactory` makes them over Nearby.
+    static func sessions(
+        receivedMediaDirectory: String, diagnostics: DiagnosticLog, handshakeTimeoutMs: Int64? = nil
+    ) -> SessionFactory {
+        IosSessionFactory(newTransport: {
+            if let handshakeTimeoutMs {
+                return IosLanTransportKt.iosTcpSessionTransport(
+                    network: LanNetwork(), crypto: CryptoKitSessionCrypto(), receivedMediaDirectory: receivedMediaDirectory,
+                    diagnostics: diagnostics, log: { _ in }, handshakeTimeoutMs: handshakeTimeoutMs
+                )
+            }
+            return IosLanTransportKt.iosTcpSessionTransport(
+                network: LanNetwork(), crypto: CryptoKitSessionCrypto(), receivedMediaDirectory: receivedMediaDirectory,
+                diagnostics: diagnostics, log: { _ in }
+            )
+        }, diagnostics: diagnostics)
+    }
+}
+
+/// The start screen's way into a simulated game with 2 to 5 players and into the network test
+/// (#156), and the choice of transport of the real games (#231).
 struct SimulatedGameEntry: View {
     let enabled: Bool
     let onStart: (Int32) -> Void
+    @AppStorage(LocalWifiGames.key) private var overLocalWifi = false
+
+    init(enabled: Bool, onStart: @escaping (Int32) -> Void) {
+        self.enabled = enabled
+        self.onStart = onStart
+    }
 
     var body: some View {
         VStack(spacing: 8) {
@@ -86,6 +120,10 @@ struct SimulatedGameEntry: View {
             NavigationLink("Network test") { NetworkTestView() }
                 .foregroundStyle(Palette.secondary)
                 .accessibilityIdentifier("network_test")
+            ChoiceRow(label: String(localized: "Real games over local Wi-Fi"), control: .toggle(overLocalWifi)) {
+                overLocalWifi.toggle()
+            }
+            .accessibilityIdentifier("local_wifi_games")
         }
         .padding(.top, 32)
     }

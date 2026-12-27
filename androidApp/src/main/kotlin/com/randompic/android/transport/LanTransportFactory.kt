@@ -15,7 +15,8 @@ private const val LAN_STAGING_DIR = "lan_incoming"
 /**
  * The local TCP transport of the app (issue #44, option c of decision D2): the same
  * [NearbySessionTransport] as [nearbySessionTransport], over [TcpNearbyClient] instead of Nearby.
- * [scope] should run on an IO dispatcher. Not used by the app until D2 is decided.
+ * [scope] should run on an IO dispatcher. Debug builds can play real games over it (issue #231); the
+ * release build stays on Nearby until #51.
  */
 fun lanSessionTransport(
     context: Context,

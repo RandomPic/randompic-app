@@ -42,7 +42,7 @@ interface SwiftLanNetwork {
     fun browse(listener: LanServiceListener, onFailure: (String) -> Unit)
     fun stopBrowsing()
 
-    /** Connects to a service that [browse] found, or to `tcp:<host>:<port>`. */
+    /** Connects to a service that [browse] found, even after [stopBrowsing], or to `tcp:<host>:<port>`. */
     fun connect(serviceId: String, onReady: (SwiftConnection?, String?) -> Unit)
 }
 

@@ -18,7 +18,7 @@ interface LanPlatform {
     fun browse(listener: LanServiceListener, onFailure: (String) -> Unit)
     fun stopBrowsing()
 
-    /** Opens a connection to a service that [browse] found. */
+    /** Opens a connection to a service that [browse] found, even after [stopBrowsing]. */
     suspend fun connect(serviceId: String): ByteLink
 
     /** The bytes of the local photo at [uri], or null when it cannot be read. */

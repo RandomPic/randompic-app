@@ -8,4 +8,6 @@
         <item quantity="other">%1$d bots</item>
     </plurals>
     <string name="network_test">Test réseau</string>
+    <!-- Issue #231. -->
+    <string name="local_wifi_games">Vraies parties en Wi-Fi local</string>
 </resources>
