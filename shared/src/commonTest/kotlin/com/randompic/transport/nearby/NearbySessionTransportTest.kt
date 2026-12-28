@@ -315,6 +315,53 @@ class NearbySessionTransportTest {
     }
 
     @Test
+    fun aPeerLeavingWithSeveralPhotosOnTheirWayFailsThemAll() {
+        val (host, _) = connectedPair()
+        repeat(3) { n ->
+            host.client.photos["content://photos/$n"] = ByteArray(42)
+            radio.holdNextFile("host", "guest")
+            host.transport.sendMedia(listOf("guest"), "m$n", "content://photos/$n")
+        }
+
+        radio.loseLink("host", "guest")
+
+        val failed = host.events.filterIsInstance<Failure>().filter { it.operation == TransportOperation.SEND_MEDIA }
+        assertEquals(setOf<String?>("m0", "m1", "m2"), failed.map { it.mediaId }.toSet())
+        assertEquals(TransportEvent.Disconnected("guest"), host.events.last())
+    }
+
+    @Test
+    fun whatALeftSessionStillReportsNeverReachesTheNextOne() {
+        val phone = Phone("guest")
+        phone.client.answersLate = true
+        phone.transport.requestConnection("nobody", "Guest")
+        phone.client.listener.onEndpointFound("old", "Old host")
+
+        phone.transport.disconnect()
+        phone.client.answerNow() // the refusal comes once the player has given up
+        phone.collect() // the next session
+
+        assertEquals(emptyList(), phone.events)
+    }
+
+    @Test
+    fun aPhotoStillBeingCopiedWhenThisPlayerLeavesIsDeleted() {
+        val (host, guest) = connectedPair()
+        host.client.photos["content://photos/1"] = ByteArray(42)
+        // The player leaves while the photo is written: the last moment before it is delivered.
+        guest.files.imageCheck = {
+            guest.transport.disconnect()
+            true
+        }
+        val before = guest.events.size
+
+        host.transport.sendMedia(listOf("guest"), "m1", "content://photos/1")
+
+        assertEquals(emptyList(), guest.files.names())
+        assertEquals(before, guest.events.size)
+    }
+
+    @Test
     fun transferDiagnosticsUseTheLogClock() {
         val log = SteppingLog()
         val host = Phone("host").apply { collect() }

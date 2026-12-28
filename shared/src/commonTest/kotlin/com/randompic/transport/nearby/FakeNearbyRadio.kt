@@ -176,6 +176,14 @@ class FakeNearbyClient internal constructor(
     /** Readable photos of this phone: uri -> bytes. */
     val photos = mutableMapOf<String, ByteArray>()
 
+    /** When true, the outcome of a connection request waits for [answerNow], as Play services' tasks do. */
+    var answersLate = false
+    private val lateAnswers = mutableListOf<() -> Unit>()
+
+    fun answerNow() {
+        lateAnswers.toList().also { lateAnswers.clear() }.forEach { it() }
+    }
+
     /** Reads a photo this phone received, so that it can send it on (the host relays photos). */
     var readReceived: (String) -> ByteArray? = { null }
 
@@ -204,7 +212,8 @@ class FakeNearbyClient internal constructor(
     }
 
     override fun requestConnection(name: String, endpointId: String, onFailure: (String) -> Unit) {
-        radio.requestConnection(this, name, endpointId)?.let(onFailure)
+        val answer = { radio.requestConnection(this, name, endpointId)?.let(onFailure) ?: Unit }
+        if (answersLate) lateAnswers += answer else answer()
     }
 
     override fun acceptConnection(endpointId: String, onFailure: (String) -> Unit) {
