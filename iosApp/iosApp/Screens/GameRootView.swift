@@ -289,6 +289,22 @@ struct GameRootView: View {
     }
 }
 
+/// The system's timer that locks an idle phone.
+@MainActor
+protocol IdleTimer: AnyObject {
+    var isIdleTimerDisabled: Bool { get set }
+}
+
+extension UIApplication: IdleTimer {}
+
+/// Keeps the phone awake while the app is on screen (issue #233): a player looks at the others more
+/// than at the phone, and a locked iPhone suspends the app and may lose the game. The system gets
+/// its timer back as soon as the app leaves the screen.
+@MainActor
+func keepScreenOn(in phase: ScenePhase, timer: IdleTimer) {
+    timer.isIdleTimerDisabled = phase == .active
+}
+
 /// What the photos the player brings are for (decision D1): the review of their pool, or the new
 /// photos of a renewal (spec §4).
 enum PhotosPurpose {
