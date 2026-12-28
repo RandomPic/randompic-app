@@ -65,7 +65,13 @@ struct StoreScreenView: View {
         case .reveal:
             RevealView(
                 photoURI: photo, ownerName: "Chloé", isHost: true, onNext: {},
-                progress: RoundProgress(number: 3, total: 10)
+                progress: RoundProgress(number: 3, total: 10),
+                result: ResultLines(answer: .right, earned: 1, ranking: [
+                    RankingLine(id: "hugo", name: "Hugo", rank: 1, points: 3, earned: 1),
+                    RankingLine(id: "lea", name: "Léa", rank: 2, points: 2, earned: 1, isLocal: true),
+                    RankingLine(id: "chloe", name: "Chloé", rank: 2, points: 2, earned: 2),
+                    RankingLine(id: "sam", name: "Sam", rank: 4, points: 1, earned: 0),
+                ])
             )
         case .lobby:
             let modes = GameModePresets.shared.beta

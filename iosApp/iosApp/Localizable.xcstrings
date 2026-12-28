@@ -234,6 +234,52 @@
     "+" : {
       "shouldTranslate" : false
     },
+    "+%lld pts" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "+%lld pt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "+%lld pts"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "+%lld pts"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "+%lld pt"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "+%lld pts"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "A message could not be sent." : {
       "localizations" : {
         "fr" : {
@@ -1127,6 +1173,16 @@
         }
       }
     },
+    "No vote" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de vote"
+          }
+        }
+      }
+    },
     "None yet" : {
       "shouldTranslate" : false
     },
@@ -1787,12 +1843,32 @@
         }
       }
     },
+    "Wrong guess" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raté !"
+          }
+        }
+      }
+    },
     "You are the host: it closes for everyone." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu es l’hôte : elle se ferme pour tout le monde."
+          }
+        }
+      }
+    },
+    "You got it!" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bien vu !"
           }
         }
       }

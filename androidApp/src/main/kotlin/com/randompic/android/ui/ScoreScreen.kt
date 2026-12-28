@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.randompic.android.R
 import com.randompic.android.ui.theme.ScreenBackground
+import com.randompic.game.ranking
 import com.randompic.model.Player
 
 /** The end of the game: players ranked by score, or just listed when the mode keeps no score. */
@@ -52,7 +53,7 @@ fun ScoreScreen(
     onLeaveClicked: () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
-    val ranked = remember(players, scores) { players.sortedByDescending { scores[it.id] ?: 0 } }
+    val ranked = remember(players, scores) { ranking(players, scores) }
 
     ScreenBackground(modifier = modifier) {
         Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -70,21 +71,22 @@ fun ScoreScreen(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                itemsIndexed(ranked, key = { _, player -> player.id }) { index, player ->
-                    var isVisible by remember(player.id) { mutableStateOf(false) }
-                    LaunchedEffect(player.id) { isVisible = true }
+                itemsIndexed(ranked, key = { _, player -> player.playerId }) { index, player ->
+                    var isVisible by remember(player.playerId) { mutableStateOf(false) }
+                    LaunchedEffect(player.playerId) { isVisible = true }
                     AnimatedVisibility(
                         visible = isVisible,
                         enter = fadeIn(tween(500, delayMillis = index * 150)) +
                             slideInVertically(tween(500, delayMillis = index * 150)) { it / 2 }
                     ) {
                         ScoreRow(
-                            position = index + 1,
-                            name = player.displayName,
-                            score = scores[player.id] ?: 0,
+                            // Without points, the numbers only count the players.
+                            position = if (showScores) player.rank else index + 1,
+                            name = player.name,
+                            score = player.points,
                             // Casual keeps no score: a "0 pts" leaderboard would mislead.
                             showScore = showScores,
-                            highlighted = showScores && index == 0
+                            highlighted = showScores && player.rank == 1
                         )
                     }
                 }
