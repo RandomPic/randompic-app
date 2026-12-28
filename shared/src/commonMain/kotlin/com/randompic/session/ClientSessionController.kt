@@ -138,15 +138,27 @@ class ClientSessionController(
     override fun start() {
         check(eventsJob == null && !ended) { "start() is called once, before leave()" }
         eventsJob = scope.launch { transport.events.collect(::handleTransportEvent) }
-        transport.setMediaFilter(IncomingMediaFilter(::acceptsMedia))
+        transport.setMediaFilter(HostsRoundPhoto())
     }
 
     /**
      * Audit S4: a guest takes only the current round's photo, and only from its host, who relays
-     * every photo. Reads only volatile state, so any thread may call it.
+     * every photo. The round is read from the host's messages as they come, on the transport's
+     * thread: the photo often follows its round before [state] shows it.
      */
-    private fun acceptsMedia(endpointId: String, mediaId: String): Boolean =
-        endpointId == hostEndpointId && _state.value.session?.currentRound?.mediaItemId == mediaId
+    private inner class HostsRoundPhoto : IncomingMediaFilter {
+        @Volatile
+        private var expectedMediaId: String? = null
+
+        override fun accepts(endpointId: String, mediaId: String): Boolean =
+            endpointId == hostEndpointId && mediaId == expectedMediaId
+
+        override fun onMessage(endpointId: String, message: NetMessage) {
+            if (endpointId == hostEndpointId && message is NetMessage.StateSnapshot) {
+                expectedMediaId = message.session.currentRound?.mediaItemId
+            }
+        }
+    }
 
     /** Leaves the session: the host sees this player go, and every received photo is deleted. */
     override fun leave() = end(error = null)

@@ -33,9 +33,29 @@ fun sanitizeDisplayName(raw: String): String? {
         }
         i += width
     }
-    var name = cleaned.take(MAX_DISPLAY_NAME_LENGTH).toString()
-    if (name.lastOrNull()?.isHighSurrogate() == true) name = name.dropLast(1)
-    return name.trimEnd().takeIf { it.isNotEmpty() }
+    return cleaned.toString().cutTo(MAX_DISPLAY_NAME_LENGTH).takeIf { it.isNotEmpty() }
+}
+
+/**
+ * [name], already cleaned by [sanitizeDisplayName], told apart from the names in [taken] (issue
+ * #239): followed by the first number that makes it unique, as in "Léa 2", and cut first when the
+ * number would not fit in [MAX_DISPLAY_NAME_LENGTH]. Two names that only differ by their case or
+ * their spaces are the same: players would read or hear one name.
+ */
+fun distinctDisplayName(name: String, taken: Collection<String>): String {
+    val used = taken.mapTo(mutableSetOf()) { it.comparable() }
+    if (name.comparable() !in used) return name
+    return generateSequence(2) { it + 1 }
+        .map { number -> " $number".let { name.cutTo(MAX_DISPLAY_NAME_LENGTH - it.length) + it } }
+        .first { it.comparable() !in used }
+}
+
+private fun String.comparable(): String = filterNot { it.isWhitespace() }.lowercase()
+
+/** The first [length] characters at most, without half an emoji nor a space at the end. */
+private fun String.cutTo(length: Int): String {
+    val cut = take(length)
+    return (if (cut.lastOrNull()?.isHighSurrogate() == true) cut.dropLast(1) else cut).trimEnd()
 }
 
 /** Characters with nothing to show: controls, invisible formatting, private use, lone surrogates. */

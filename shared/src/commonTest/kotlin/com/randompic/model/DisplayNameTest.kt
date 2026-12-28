@@ -50,4 +50,39 @@ class DisplayNameTest {
         assertNull(sanitizeDisplayName(" \n\t "))
         assertNull(sanitizeDisplayName("\u0000​‮"))
     }
+
+    // --- One name per player (issue #239) ----------------------------------------------------
+
+    @Test
+    fun aNameNobodyHasIsKept() {
+        assertEquals("Léa", distinctDisplayName("Léa", emptyList()))
+        assertEquals("Léa", distinctDisplayName("Léa", listOf("Léo", "Lea")))
+    }
+
+    @Test
+    fun aNameAlreadyTakenGetsTheFirstFreeNumber() {
+        assertEquals("Léa 2", distinctDisplayName("Léa", listOf("Léa")))
+        assertEquals("Léa 3", distinctDisplayName("Léa", listOf("Léa", "Léa 2")))
+        assertEquals("Léa 2", distinctDisplayName("Léa", listOf("Léa", "Léa 3")))
+    }
+
+    @Test
+    fun caseAndSpacesDoNotTellTwoNamesApart() {
+        assertEquals("LÉA 2", distinctDisplayName("LÉA", listOf("Léa")))
+        assertEquals("Anne Marie 2", distinctDisplayName("Anne Marie", listOf("annemarie")))
+        assertEquals("Léa 3", distinctDisplayName("Léa", listOf("léa", "LÉA2")))
+    }
+
+    @Test
+    fun aNumberedNameStaysWithinTheLimit() {
+        val long = "x".repeat(MAX_DISPLAY_NAME_LENGTH)
+        val second = distinctDisplayName(long, listOf(long))
+        assertEquals("x".repeat(MAX_DISPLAY_NAME_LENGTH - 2) + " 2", second)
+
+        val taken = listOf(long) + (2..9).map { "x".repeat(MAX_DISPLAY_NAME_LENGTH - 2) + " $it" }
+        assertEquals("x".repeat(MAX_DISPLAY_NAME_LENGTH - 3) + " 10", distinctDisplayName(long, taken))
+
+        val emojis = "🎉".repeat(MAX_DISPLAY_NAME_LENGTH / 2)
+        assertEquals("🎉".repeat(MAX_DISPLAY_NAME_LENGTH / 2 - 1) + " 2", distinctDisplayName(emojis, listOf(emojis)))
+    }
 }

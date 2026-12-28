@@ -191,6 +191,39 @@ class HostSessionControllerTest {
         assertEquals(FALLBACK_DISPLAY_NAME, room.host.state.value.session.players.single { it.id == "p-bob" }.displayName)
     }
 
+    // --- One name per player (issue #239) -------------------------------------------------------
+
+    private fun Room.names() = host.state.value.session.players.associate { it.id to it.displayName }
+
+    @Test
+    fun playersWithTheSameNameAreToldApartOnEveryPhone() = runTest {
+        val room = room()
+        val second = join(room, "p-alice-2", "ALICE")
+        join(room, "p-alice-3", "  alice ")
+
+        val expected = mapOf(alice.id to "Alice", "p-alice-2" to "ALICE 2", "p-alice-3" to "alice 3")
+        assertEquals(expected, room.names())
+        assertEquals(expected, second.session.players.associate { it.id to it.displayName })
+    }
+
+    @Test
+    fun aPlayerWhoComesBackKeepsTheirName() = runTest {
+        val room = room()
+        val first = join(room, "p-1", "Léa")
+        val second = join(room, "p-2", "Léa")
+        assertEquals("Léa 2", room.names()["p-2"])
+
+        // Both are cut; the second one is back first.
+        room.network.cut(room.hostTransport, first.transport)
+        room.network.cut(room.hostTransport, second.transport)
+        advanceUntilIdle()
+        assertEquals(setOf(alice.id), room.names().keys)
+        join(room, "p-2", "Léa")
+        assertEquals("Léa 2", room.names()["p-2"], "though the first Léa is gone")
+        join(room, "p-1", "Léa")
+        assertEquals("Léa", room.names()["p-1"])
+    }
+
     // --- Identity (audit S1) ---------------------------------------------------------------------
 
     /** Alice and Bob in a round on Alice's photo, with Carol connected as [carolSaysHello] decides. */

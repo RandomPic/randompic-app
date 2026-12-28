@@ -3,6 +3,7 @@
 package com.randompic.transport.contract
 
 import com.randompic.protocol.NetMessage
+import com.randompic.transport.IncomingMediaFilter
 import com.randompic.transport.MAX_MEDIA_BYTES
 import com.randompic.transport.SessionTransport
 import com.randompic.transport.TransportEvent
@@ -220,6 +221,24 @@ abstract class TransportContractTest {
         assertEquals(listOf("wanted"), host.ofType<MediaReceived>().map { it.mediaId })
         assertFailed(host, TransportOperation.RECEIVE_MEDIA, host.peerId(), "unwanted")
         assertFailed(guest, TransportOperation.SEND_MEDIA, guest.peerId(), "unwanted")
+    }
+
+    @Test
+    fun theFilterHearsAMessageBeforeItJudgesTheFileSentAfterIt() = contract {
+        val (host, guest) = connectedPair()
+        host.transport.setMediaFilter(object : IncomingMediaFilter {
+            private var announced: String? = null
+            override fun accepts(endpointId: String, mediaId: String) = mediaId == announced
+            override fun onMessage(endpointId: String, message: NetMessage) {
+                assertEquals(host.peerId(), endpointId)
+                if (message is NetMessage.RequestMedia) announced = message.mediaId
+            }
+        })
+        guest.transport.send(guest.peerId(), NetMessage.RequestMedia("m1"))
+        guest.transport.sendMedia(listOf(guest.peerId()), "m1", guest.harness.addPhoto(photo(1)))
+        settle()
+
+        assertEquals(listOf("m1"), host.ofType<MediaReceived>().map { it.mediaId })
     }
 
     @Test
