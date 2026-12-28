@@ -137,6 +137,11 @@ class FakeTransport internal constructor(
         if (notify) emit(TransportEvent.Disconnected(peer.endpointId))
     }
 
+    internal fun received(fromEndpointId: String, message: NetMessage) {
+        mediaFilter.onMessage(fromEndpointId, message)
+        emit(TransportEvent.MessageReceived(fromEndpointId, message))
+    }
+
     /**
      * Whether this device takes a file announced by [fromEndpointId], asked when its transfer
      * starts. A refusal fails it here; the sender learns of the cancellation from [FakeNetwork].
