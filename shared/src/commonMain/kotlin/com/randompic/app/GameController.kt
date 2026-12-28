@@ -17,7 +17,6 @@ import com.randompic.media.MediaSource
 import com.randompic.media.NoClassifier
 import com.randompic.media.PhotoCategory
 import com.randompic.media.PhotoClassifier
-import com.randompic.media.PhotoInfo
 import com.randompic.media.StoredAnalysisCache
 import com.randompic.media.albumsOf
 import com.randompic.model.DEFAULT_MIN_PHOTOS
@@ -30,6 +29,7 @@ import com.randompic.session.ClientError
 import com.randompic.session.ClientPhase
 import com.randompic.session.ClientSession
 import com.randompic.session.ClientSessionState
+import com.randompic.session.DEFAULT_COME_BACK_MS
 import com.randompic.session.HostError
 import com.randompic.session.HostSession
 import com.randompic.session.HostSessionState
@@ -38,6 +38,7 @@ import com.randompic.transport.DiscoveredEndpoint
 import com.randompic.transport.PendingConnection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -186,20 +187,11 @@ class GameController(
     /** The review's changes wait for each other: a replacement must see the one drawn before it. */
     private val reviewChanges = Mutex()
 
-    /** The photos the player turned down in the session: no later draw brings them back. */
-    private val turnedDown = mutableSetOf<String>()
+    /** What this phone remembers of the player's photos in the session. */
+    private var photos = PlayerPhotos()
 
-    /** The gallery photos the player confirmed in the session: no later draw takes one of their moments. */
-    private val confirmedFromGallery = mutableListOf<PhotoInfo>()
-
-    /** The player's own photos shown in the session, by media id (renewal threshold, spec §4). */
-    private val shownPhotos = mutableSetOf<String>()
-
-    /** Shown photos the renewals answered: the next threshold counts the photos shown after them. */
-    private var renewedFor = 0
-
-    /** The count of shown photos at which the player last declined: asked again once more come up. */
-    private var renewalDeclinedAt: Int? = null
+    /** The photos of a game whose host was lost, for the player who comes back to it (issue #236). */
+    private var kept: KeptPhotos? = null
 
     /** The host offered everyone new photos in this lobby, and this player has not answered yet. */
     private var hostOfferOpen = false
@@ -217,7 +209,6 @@ class GameController(
     private var guest: ClientSession? = null
     private var watchJob: Job? = null
     private val gameLog = GameDiagnostics(diagnostics, players.playerId)
-    private var pickedPhotos = PickedPhotos()
 
     /** A failure of this phone's own, not of the session: shown before the session's until dismissed. */
     private var localError: GameError? = null
@@ -244,6 +235,7 @@ class GameController(
 
     fun hostGame() {
         if (!hasName()) return
+        forgetKeptPhotos()
         endSession()
         val session = sessions.host(localPlayer(), scope)
         host = session
@@ -255,6 +247,7 @@ class GameController(
     fun hostSimulatedGame(simulatedPlayers: Int) {
         val games = simulatedGames ?: return
         if (!hasName()) return
+        forgetKeptPhotos()
         endSession()
         val session = games.host(localPlayer(), scope, simulatedPlayers)
         host = session
@@ -279,6 +272,7 @@ class GameController(
 
     /** Leaves the current session, as host or guest, and goes back to the start screen. */
     fun leaveSession() {
+        forgetKeptPhotos()
         endSession()
         _uiState.value = idleState()
     }
@@ -369,7 +363,7 @@ class GameController(
      * it can be drawn or picked again. Nothing more is prepared once the player left the session.
      */
     private fun offerConfirmed(uris: List<String>) {
-        val picked = pickedPhotos.add(uris)
+        val picked = photos.picked.add(uris)
         if (picked.isEmpty()) return
         val hostSession = host
         val guestSession = guest
@@ -383,6 +377,7 @@ class GameController(
                 if (copy != null) prepared[mediaId] = copy
                 showPreparation(done = 1)
             }
+            photos.offered += prepared
             if (prepared.isNotEmpty()) hostSession?.addLocalMedia(prepared) ?: guestSession?.addLocalMedia(prepared)
             showPreparation(done = -picked.size, total = -picked.size)
             if (prepared.size < picked.size) leaveOut(picked.filterKeys { it !in prepared }.values)
@@ -398,8 +393,7 @@ class GameController(
 
     /** The photos at [uris] could not be read: they go back to the draw, and the player is told. */
     private fun leaveOut(uris: Collection<String>) {
-        uris.forEach(pickedPhotos::forget)
-        confirmedFromGallery.removeAll { it.uri in uris }
+        photos.leaveOut(uris)
         reportUnreadablePhotos(uris.size)
     }
 
@@ -463,7 +457,7 @@ class GameController(
      */
     fun declineRenewal() {
         hostOfferOpen = false
-        renewalDeclinedAt = shownPhotos.size - renewedFor
+        photos.renewalDeclinedAt = photos.shown.size - photos.renewedFor
         showRenewalOffer()
     }
 
@@ -507,11 +501,11 @@ class GameController(
             review = null
             // A renewal answers the photos shown so far, however many of the new ones the player kept.
             if (pool.renewal) {
-                renewedFor += pool.wanted
-                renewalDeclinedAt = null
+                photos.renewedFor += pool.wanted
+                photos.renewalDeclinedAt = null
                 hostOfferOpen = false
             }
-            confirmedFromGallery += pool.galleryPhotos
+            photos.confirmedFromGallery += pool.galleryPhotos
             offerConfirmed(pool.uris)
             showRenewalOffer()
         }
@@ -602,9 +596,9 @@ class GameController(
         classifier = sorting,
         cache = analysisCache,
         wanted = wanted,
-        alreadySent = pickedPhotos::contains,
-        sentFromGallery = confirmedFromGallery,
-        turnedDown = turnedDown,
+        alreadySent = photos.picked::contains,
+        sentFromGallery = photos.confirmedFromGallery,
+        turnedDown = photos.turnedDown,
         renewal = renewal
     )
 
@@ -621,7 +615,7 @@ class GameController(
     /** Counts the player's own photo when a round shows it: the guests know only their own owners. */
     private fun noteShownPhoto(session: Session?) {
         val mediaId = session?.currentRound?.mediaItemId ?: return
-        if (session.mediaOwners[mediaId] == players.playerId) shownPhotos += mediaId
+        if (session.mediaOwners[mediaId] == players.playerId) photos.shown += mediaId
     }
 
     /** Opens the host's offer to everyone when it comes; it ends with the lobby it was made in. */
@@ -638,10 +632,11 @@ class GameController(
     private fun renewalOffer(session: Session?): RenewalOffer? {
         if (session?.state != SessionState.LOBBY || review != null) return null
         val pool = session.manifestSizes[players.playerId] ?: 0
-        val shown = shownPhotos.size - renewedFor
+        val shown = photos.shown.size - photos.renewedFor
         val room = MAX_PHOTOS_PER_PLAYER - pool
         if (pool <= 0 || shown <= 0 || room <= 0) return null
-        val thresholdReached = shown * RENEWAL_DENOMINATOR >= pool && renewalDeclinedAt.let { it == null || shown > it }
+        val thresholdReached = shown * RENEWAL_DENOMINATOR >= pool &&
+            photos.renewalDeclinedAt.let { it == null || shown > it }
         if (!thresholdReached && !hostOfferOpen) return null
         return RenewalOffer(shownPhotos = shown, newPhotos = minOf(shown, room))
     }
@@ -707,11 +702,18 @@ class GameController(
     }
 
     private fun renderGuest(state: ClientSessionState) {
+        bringPhotosBack(state.session)
         stopGalleryAnalysisOutsideTheLobby(state.session)
         noteShownPhoto(state.session)
         noteHostOffer(state.renewalOffered)
         gameLog.note(state.session)
         if (state.phase == ClientPhase.ENDED) {
+            when (state.error) {
+                ClientError.HostLost -> keepPhotosForAReturn()
+                // The host no longer keeps the player's place, or the session is over.
+                ClientError.GameInProgress, ClientError.HostEndedSession -> forgetKeptPhotos()
+                else -> Unit
+            }
             // A controller serves one session: drop it, and keep why it ended for the player.
             endSession()
             _uiState.value = idleState().copy(error = state.error?.let(GameError::Guest))
@@ -744,17 +746,49 @@ class GameController(
         review?.stop()
         review = null
         preparation = null
-        turnedDown.clear()
-        confirmedFromGallery.clear()
-        shownPhotos.clear()
-        renewedFor = 0
-        renewalDeclinedAt = null
+        photos = PlayerPhotos()
         hostOfferOpen = false
         hostOffered = false
-        pickedPhotos = PickedPhotos()
         localError = null
-        // The copies sent during the session go with it (PRIVACY.md).
+        // The copies sent during the session go with it (PRIVACY.md), once nobody can come back to it.
+        if (kept == null) preparer.clear()
+    }
+
+    /**
+     * The connection to the host was lost: the player's photos stay on this phone for as long as the
+     * host keeps their place, in case they come back.
+     */
+    private fun keepPhotosForAReturn() {
+        val sessionId = _uiState.value.session?.id ?: return
+        photos.leaveOutNotOffered()
+        kept?.expiry?.cancel()
+        kept = KeptPhotos(
+            sessionId = sessionId,
+            photos = photos,
+            expiry = scope.launch {
+                delay(DEFAULT_COME_BACK_MS)
+                forgetKeptPhotos()
+            }
+        )
+    }
+
+    /** Nobody comes back to the lost game any more: its photos' copies go too (PRIVACY.md). */
+    private fun forgetKeptPhotos() {
+        val forgotten = kept ?: return
+        kept = null
         preparer.clear()
+        forgotten.expiry.cancel()
+    }
+
+    /** The host's first state tells whether this is the lost game: its photos are then offered again. */
+    private fun bringPhotosBack(session: Session?) {
+        val back = kept ?: return
+        if (session == null) return
+        if (session.id != back.sessionId) return forgetKeptPhotos()
+        kept = null
+        back.expiry.cancel()
+        photos = back.photos
+        guest?.addLocalMedia(photos.offered.toMap())
     }
 
     /** No game, hosted or joined, before the player has chosen a name. */
@@ -772,6 +806,9 @@ class GameController(
         photoReview = review?.state(),
         photoPreparation = preparation
     )
+
+    /** The [photos] of the lost session [sessionId], until [expiry] forgets them. */
+    private class KeptPhotos(val sessionId: String, val photos: PlayerPhotos, val expiry: Job)
 
     private companion object {
         /** A renewal is offered once the photos shown make 1 / this of the pool: a third (spec §4). */

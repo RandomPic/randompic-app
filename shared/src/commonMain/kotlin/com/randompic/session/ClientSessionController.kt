@@ -32,6 +32,9 @@ sealed interface ClientError {
     /** The host refused this player's id: it is the host's own or already connected from another phone. */
     data object PlayerIdRejected : ClientError
 
+    /** A game is being played without this player: they can join once it is back in the lobby. */
+    data object GameInProgress : ClientError
+
     data class Transport(val operation: TransportOperation) : ClientError
 }
 
@@ -137,8 +140,15 @@ class ClientSessionController(
         }
     }
 
-    /** Leaves the session: the host sees this player go, and every received photo is deleted. */
-    override fun leave() = end(error = null)
+    /**
+     * Leaves the session: the host is told, so that it does not wait for this player to come back,
+     * and every received photo is deleted. If the goodbye is lost with the connection, the host ends
+     * its wait on its own.
+     */
+    override fun leave() {
+        hostEndpointId?.let { transport.send(it, NetMessage.Bye(LEAVING)) }
+        end(error = null)
+    }
 
     // --- Finding a host ------------------------------------------------------------------------
 
@@ -295,8 +305,11 @@ class ClientSessionController(
             }
 
             is NetMessage.Bye -> end(
-                if (message.reason == HostSessionController.INVALID_PLAYER_ID) ClientError.PlayerIdRejected
-                else ClientError.HostEndedSession
+                when (message.reason) {
+                    HostSessionController.INVALID_PLAYER_ID -> ClientError.PlayerIdRejected
+                    HostSessionController.GAME_IN_PROGRESS -> ClientError.GameInProgress
+                    else -> ClientError.HostEndedSession
+                }
             )
 
             // Only guests send these; headers stay inside the transport.
@@ -342,6 +355,9 @@ class ClientSessionController(
     }
 
     private companion object {
+        /** Tells the host that this player leaves for good. */
+        const val LEAVING = "Leaving"
+
         val HANDSHAKE_OPERATIONS = setOf(
             TransportOperation.REQUEST_CONNECTION,
             TransportOperation.ACCEPT_CONNECTION,

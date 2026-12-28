@@ -19,6 +19,7 @@ fun errorMessage(error: GameError): Int = when (error) {
         ClientError.ConnectionDeclined -> R.string.error_connection_declined
         ClientError.HostLost -> R.string.error_host_lost
         ClientError.HostEndedSession -> R.string.error_host_ended
+        ClientError.GameInProgress -> R.string.error_game_in_progress
         ClientError.PlayerIdRejected -> R.string.error_player_rejected
         is ClientError.Transport -> transportMessage(e.operation)
     }
