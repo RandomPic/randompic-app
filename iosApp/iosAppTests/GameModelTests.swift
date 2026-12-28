@@ -1,5 +1,6 @@
 #if DEBUG
 import Shared
+import SwiftUI
 import XCTest
 
 /// The iOS app's game model (issue #47): the shared controller driven as the screens drive it,
@@ -41,6 +42,18 @@ final class GameModelTests: XCTestCase {
         let made = GameModel(controller: controller)
         game = made
         return made
+    }
+
+    func testThePhoneStaysAwakeOnlyWhileTheAppIsOnScreen() {
+        final class FakeTimer: IdleTimer { var isIdleTimerDisabled = false }
+        let timer = FakeTimer()
+        keepScreenOn(in: .active, timer: timer)
+        XCTAssertTrue(timer.isIdleTimerDisabled, "no sleep in the middle of a game")
+        for phase in [ScenePhase.inactive, .background] {
+            timer.isIdleTimerDisabled = true
+            keepScreenOn(in: phase, timer: timer)
+            XCTAssertFalse(timer.isIdleTimerDisabled, "the system locks the phone again")
+        }
     }
 
     func testThePlayerKeepsTheirIdAndTheirCleanedName() {

@@ -39,6 +39,13 @@ const val MAX_MEDIA_BYTES: Long = 15L * 1024 * 1024
 fun interface IncomingMediaFilter {
     fun accepts(endpointId: String, mediaId: String): Boolean
 
+    /**
+     * Sees each [message] as it comes, before any file sent after it is judged by [accepts]. The
+     * event of the same message reaches the controller later, on its own thread: a filter that
+     * waited for it would refuse a photo that comes right behind the round it belongs to.
+     */
+    fun onMessage(endpointId: String, message: NetMessage) = Unit
+
     companion object {
         /** The default until a controller installs its own. */
         val AcceptAll = IncomingMediaFilter { _, _ -> true }

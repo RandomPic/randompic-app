@@ -1,6 +1,7 @@
 package com.randompic.android
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -66,6 +67,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // A player looks at the others more than at the phone: no sleep in the middle of a game, nor
+        // while waiting for one (issue #233). Android lifts it when the app is not on screen.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Restored with a session on record but none alive: the process died in the background.
         if (savedInstanceState?.getBoolean(KEY_IN_SESSION) == true) viewModel.reportSessionLost()
         setContent {
