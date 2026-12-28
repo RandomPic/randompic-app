@@ -91,6 +91,13 @@ class NearbySessionTransport(
 
     private val peerIndices = HashMap<String, Int>()
 
+    /**
+     * Counts the calls to [disconnect]. The next session reuses this transport: what a call made
+     * for an earlier one still has to say is dropped (contract of ADR 0003).
+     */
+    @Volatile
+    private var session = 0
+
     @Volatile
     private var mediaFilter: IncomingMediaFilter = IncomingMediaFilter.AcceptAll
 
@@ -140,14 +147,15 @@ class NearbySessionTransport(
         val file = runCatching { client.openFile(uri) }.getOrNull()
             ?: return@withLock fail(TransportOperation.SEND_MEDIA, "cannot read the photo", mediaId = mediaId)
         outgoingFiles[file.payloadId] = OutgoingSend(mediaId, file, endpointIds.toMutableSet())
+        val current = session
         // The header goes first so the receiver can bind the file to the photo.
         val header = ProtocolCodec.encode(NetMessage.MediaHeader(mediaId, file.payloadId))
         client.sendBytes(endpointIds, header) { detail ->
-            fail(TransportOperation.SEND_MEDIA, detail, mediaId = mediaId)
+            if (current == session) fail(TransportOperation.SEND_MEDIA, detail, mediaId = mediaId)
         }
         client.sendFile(endpointIds, file) { detail ->
             lock.withLock { outgoingFiles.remove(file.payloadId) }?.file?.close()
-            fail(TransportOperation.SEND_MEDIA, detail, mediaId = mediaId)
+            if (current == session) fail(TransportOperation.SEND_MEDIA, detail, mediaId = mediaId)
         }
     }
 
@@ -168,6 +176,9 @@ class NearbySessionTransport(
         refusedPayloads.clear()
         transfers.clear()
         peerIndices.clear()
+        // Nobody reads this session's events any more; left there, the next one would.
+        session++
+        while (channel.tryReceive().isSuccess) Unit
     }
 
     override fun setMediaFilter(filter: IncomingMediaFilter) {
@@ -284,7 +295,8 @@ class NearbySessionTransport(
             }
             val file = incomingFiles.remove(payloadId)?.file ?: return@withLock
             if (succeeded) {
-                scope.launch { completeIncomingFile(endpointId, payloadId, file) }
+                val current = session
+                scope.launch { completeIncomingFile(endpointId, payloadId, file, current) }
             } else {
                 val mediaId = assembler.pendingMediaId(payloadId)
                 file.close()
@@ -294,9 +306,13 @@ class NearbySessionTransport(
         }
     }
 
-    private fun completeIncomingFile(endpointId: String, payloadId: Long, file: IncomingFile) {
+    private fun completeIncomingFile(endpointId: String, payloadId: Long, file: IncomingFile, current: Int) {
         try {
-            when (val result = assembler.onFileComplete(payloadId, file)) {
+            val result = assembler.onFileComplete(payloadId, file)
+            // Copied while this device left: someone else's photo must not outlive the session.
+            val left = lock.withLock { (current != session).also { if (it) dropCompleted(payloadId, result) } }
+            if (left) return
+            when (result) {
                 is Assembled.Bound -> deliver(endpointId, result.mediaId, result.localUri)
                 is Assembled.Orphan -> Unit // claimed when its header arrives
                 is Assembled.Failed -> {
@@ -308,6 +324,11 @@ class NearbySessionTransport(
         } finally {
             file.close()
         }
+    }
+
+    private fun dropCompleted(payloadId: Long, result: Assembled) {
+        assembler.forget(payloadId)
+        if (result is Assembled.Bound) assembler.discard(result.localUri)
     }
 
     // --- Incoming photos (issue #22) ------------------------------------------------------------
@@ -360,7 +381,8 @@ class NearbySessionTransport(
             assembler.forget(payloadId)
             fail(TransportOperation.RECEIVE_MEDIA, "peer left during the transfer", endpointId, mediaId)
         }
-        outgoingFiles.forEach { (payloadId, outgoing) ->
+        // A copy: the photos that failed for everyone leave the map meanwhile.
+        outgoingFiles.toList().forEach { (payloadId, outgoing) ->
             if (!outgoing.remaining.remove(endpointId)) return@forEach
             if (outgoing.remaining.isEmpty()) outgoingFiles.remove(payloadId)?.file?.close()
             fail(TransportOperation.SEND_MEDIA, "peer left during the transfer", endpointId, outgoing.mediaId)
@@ -394,7 +416,7 @@ class NearbySessionTransport(
     }
 
     private fun onFailure(operation: TransportOperation, endpointId: String? = null): (String) -> Unit =
-        { detail -> fail(operation, detail, endpointId) }
+        session.let { current -> { detail -> if (current == session) fail(operation, detail, endpointId) } }
 
     private fun fail(operation: TransportOperation, detail: String, endpointId: String? = null, mediaId: String? = null) {
         log("$operation failed: $detail")
