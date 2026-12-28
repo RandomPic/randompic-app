@@ -21,6 +21,7 @@
     <string name="error_host_lost">Lost connection to the host.</string>
     <string name="error_host_ended">The host ended the session.</string>
     <string name="error_player_rejected">The host refused this phone. Try joining again.</string>
+    <string name="error_host_silent">The host does not answer. Check that both phones have the same version of RandomPic, then try again.</string>
     <string name="error_radio">Could not use the radio. Check that Bluetooth and Wi-Fi are on.</string>
     <string name="error_connection">The connection failed. Try again.</string>
     <string name="error_send">A message could not be sent.</string>
@@ -131,8 +132,13 @@
     <string name="end_game_button">End game</string>
     <string name="end_game">End the game</string>
     <string name="end_game_title">End the game now?</string>
-    <string name="end_game_body">The game stops for everyone, with the scores as they are now.</string>
+    <string name="end_game_body">The game stops for everyone, with the scores as they are now. If you leave, it closes for everyone.</string>
+    <string name="leave_and_close">Leave and close it</string>
     <string name="keep_playing">Keep playing</string>
+    <string name="leave_title">Leave the game?</string>
+    <string name="leave_body_host">You are the host: it closes for everyone.</string>
+    <string name="leave_body_guest">The others go on without you.</string>
+    <string name="stay">Stay</string>
     <string name="waiting_for_host">Waiting for host…</string>
     <string name="unknown_player">Unknown</string>
 

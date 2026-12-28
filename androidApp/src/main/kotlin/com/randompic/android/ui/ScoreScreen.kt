@@ -20,6 +20,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,19 +48,23 @@ fun ScoreScreen(
     isHost: Boolean,
     showScores: Boolean,
     onReturnToLobbyClicked: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLeaveClicked: () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
     val ranked = remember(players, scores) { players.sortedByDescending { scores[it.id] ?: 0 } }
 
     ScreenBackground(modifier = modifier) {
         Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            TextButton(onClick = onLeaveClicked, modifier = Modifier.align(Alignment.Start).testTag(TestTags.LEAVE)) {
+                Text(stringResource(R.string.leave), color = colors.onBackground)
+            }
             Text(
                 text = stringResource(R.string.final_scores),
                 style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Bold),
                 color = colors.onBackground,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 32.dp, bottom = 48.dp)
+                modifier = Modifier.padding(top = 8.dp, bottom = 32.dp)
             )
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().weight(1f),

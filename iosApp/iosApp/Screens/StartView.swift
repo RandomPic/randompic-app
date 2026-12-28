@@ -65,6 +65,7 @@ struct StartView<Extra: View>: View {
                     if connecting {
                         ProgressView().tint(Palette.secondary)
                         Text("Connecting to the host…").font(.headline).multilineTextAlignment(.center).wrapping().padding(.top, 16)
+                        cancel
                     } else if discovering {
                         searching
                     } else {
@@ -89,8 +90,14 @@ struct StartView<Extra: View>: View {
                     .buttonStyle(.plain)
                 }
             }
-            Button("Cancel", action: onCancelJoin).foregroundStyle(Palette.textSecondary).padding(.top, 16)
+            cancel
         }
+    }
+
+    /// Stops the search, or gives up the connection under way.
+    private var cancel: some View {
+        Button("Cancel", action: onCancelJoin).foregroundStyle(Palette.textSecondary).padding(.top, 16)
+            .accessibilityIdentifier("cancel_join")
     }
 
     @ViewBuilder

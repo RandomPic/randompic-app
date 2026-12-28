@@ -16,6 +16,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.randompic.android.ui.ConnectionConfirmDialog
 import com.randompic.android.ui.EndGameDialog
+import com.randompic.android.ui.LeaveDialog
 import com.randompic.android.ui.ImportFiltersDialog
 import com.randompic.android.ui.LicensesScreen
 import com.randompic.android.ui.LobbyScreen
@@ -94,13 +95,13 @@ class GameScreensScreenshotTest {
     private fun RoundWhileThePhotoArrives() =
         RoundScreen(
             null, "m1", listOf(alice, bob, chloe), hasVoted = false, secondsRemaining = 12, onVoteSubmitted = {},
-            roundNumber = 3, totalRounds = 10, onEndGameClicked = {}
+            roundNumber = 3, totalRounds = 10, isHost = true
         )
 
     @Composable
     private fun RevealForTheHost() = RevealScreen(
         null, "Bob", isHost = true, onNextRoundClicked = {},
-        roundNumber = 3, totalRounds = 10, onEndGameClicked = {}
+        roundNumber = 3, totalRounds = 10
     )
 
     @Composable
@@ -151,11 +152,26 @@ class GameScreensScreenshotTest {
         )
     }
 
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR)
+    fun connectingInFrench() = capture("start_connecting_fr") {
+        StartScreen("Bob", discovering = false, connecting = true, endpoints = emptyList(), {}, {}, {}, {}, {})
+    }
+
+    /** The guest's question before they leave (issue #235). */
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR)
+    fun leaveDialogInFrench() {
+        compose.setContent { RandomPicTheme { LeaveDialog(isHost = false, onConfirm = {}, onDismiss = {}) } }
+        compose.waitForIdle()
+        reportingScreenshotFailure("leave_dialog_fr") { captureScreenRoboImage(referencePath("leave_dialog_fr")) }
+    }
+
     /** The host's question before the game ends for everyone (issue #234). */
     @Test
     @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR)
     fun endGameDialogInFrench() {
-        compose.setContent { RandomPicTheme { EndGameDialog(onConfirm = {}, onDismiss = {}) } }
+        compose.setContent { RandomPicTheme { EndGameDialog(onConfirm = {}, onLeave = {}, onDismiss = {}) } }
         compose.waitForIdle()
         reportingScreenshotFailure("end_game_dialog_fr") { captureScreenRoboImage(referencePath("end_game_dialog_fr")) }
     }
@@ -287,7 +303,7 @@ class GameScreensScreenshotTest {
             RandomPicTheme {
                 RoundScreen(
                     uri, "m1", listOf(alice, bob, chloe), hasVoted = false, secondsRemaining = 12, onVoteSubmitted = {},
-                    roundNumber = 3, totalRounds = 10, onEndGameClicked = {}
+                    roundNumber = 3, totalRounds = 10, isHost = true
                 )
             }
         }

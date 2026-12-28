@@ -43,6 +43,7 @@ class MainActivityTest {
         compose.onNodeWithText("START GAME").assertIsNotEnabled()
 
         compose.onNodeWithText("Leave").performClick()
+        compose.onNodeWithTag(TestTags.CONFIRM).performClick()
         compose.onNodeWithText("JOIN GAME").assertIsDisplayed()
     }
 
@@ -59,6 +60,7 @@ class MainActivityTest {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Session Lobby")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Mode: Competitive").assertIsDisplayed()
         compose.onNodeWithText("Leave").performClick()
+        compose.onNodeWithTag(TestTags.CONFIRM).performClick()
         compose.onNodeWithText("JOIN GAME").assertIsDisplayed()
     }
 }

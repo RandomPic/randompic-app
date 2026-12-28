@@ -15,6 +15,7 @@ class GameAppTest {
         assertEquals(R.string.error_not_enough_players, errorMessage(GameError.Host(HostError.NotEnoughPlayers)))
         assertEquals(R.string.error_not_enough_photos, errorMessage(GameError.Host(HostError.NotEnoughPhotos(emptyList()))))
         assertEquals(R.string.error_host_lost, errorMessage(GameError.Guest(ClientError.HostLost)))
+        assertEquals(R.string.error_host_silent, errorMessage(GameError.Guest(ClientError.HostSilent)))
         assertEquals(R.string.error_connection_declined, errorMessage(GameError.Guest(ClientError.ConnectionDeclined)))
         assertEquals(R.string.error_radio, errorMessage(GameError.Host(HostError.Transport(TransportOperation.START_ADVERTISING))))
         assertEquals(

@@ -10,6 +10,7 @@ object TestTags {
     const val FEWER_ROUNDS = "fewer_rounds"
     const val MORE_ROUNDS = "more_rounds"
     const val END_GAME = "end_game"
+    const val LEAVE = "leave"
     const val CONFIRM = "confirm"
     const val FILTERS_BUTTON = "filters_button"
     const val SCREENSHOTS_SWITCH = "screenshots_switch"

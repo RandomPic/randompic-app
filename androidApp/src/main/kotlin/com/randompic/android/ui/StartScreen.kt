@@ -58,6 +58,7 @@ fun StartScreen(
     onNameChanged: (String) -> Unit,
     onHostClicked: () -> Unit,
     onJoinClicked: () -> Unit,
+    /** Stops the search, or gives up the connection under way. */
     onCancelJoinClicked: () -> Unit,
     onEndpointSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -102,6 +103,7 @@ fun StartScreen(
                         color = colors.onBackground,
                         textAlign = TextAlign.Center
                     )
+                    CancelButton(onCancelJoinClicked)
                 }
 
                 discovering -> {
@@ -124,10 +126,7 @@ fun StartScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(32.dp))
-                    TextButton(onClick = onCancelJoinClicked) {
-                        Text(stringResource(R.string.cancel), color = colors.onSurfaceVariant)
-                    }
+                    CancelButton(onCancelJoinClicked)
                 }
 
                 else -> {
@@ -195,6 +194,14 @@ fun StartScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CancelButton(onClick: () -> Unit) {
+    Spacer(Modifier.height(32.dp))
+    TextButton(onClick = onClick) {
+        Text(stringResource(R.string.cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

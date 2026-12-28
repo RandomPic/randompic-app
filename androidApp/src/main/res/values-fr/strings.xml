@@ -20,6 +20,7 @@
     <string name="error_host_lost">La connexion à l’hôte est perdue.</string>
     <string name="error_host_ended">L’hôte a mis fin à la partie.</string>
     <string name="error_player_rejected">L’hôte a refusé ce téléphone. Essaie de rejoindre à nouveau.</string>
+    <string name="error_host_silent">L’hôte ne répond pas. Vérifie que les deux téléphones ont la même version de RandomPic, puis réessaie.</string>
     <string name="error_radio">Impossible d’utiliser la radio. Vérifie que le Bluetooth et le Wi-Fi sont activés.</string>
     <string name="error_connection">La connexion a échoué. Réessaie.</string>
     <string name="error_send">Un message n’a pas pu être envoyé.</string>
@@ -128,8 +129,13 @@
     <string name="end_game_button">Terminer</string>
     <string name="end_game">Terminer la partie</string>
     <string name="end_game_title">Terminer la partie maintenant ?</string>
-    <string name="end_game_body">La partie s’arrête pour tout le monde, avec les scores du moment.</string>
+    <string name="end_game_body">La partie s’arrête pour tout le monde, avec les scores du moment. Si tu quittes, elle se ferme pour tout le monde.</string>
+    <string name="leave_and_close">Quitter et la fermer</string>
     <string name="keep_playing">Continuer à jouer</string>
+    <string name="leave_title">Quitter la partie ?</string>
+    <string name="leave_body_host">Tu es l’hôte : elle se ferme pour tout le monde.</string>
+    <string name="leave_body_guest">Les autres continuent sans toi.</string>
+    <string name="stay">Rester</string>
     <string name="waiting_for_host">En attente de l’hôte…</string>
     <string name="unknown_player">Inconnu</string>
 

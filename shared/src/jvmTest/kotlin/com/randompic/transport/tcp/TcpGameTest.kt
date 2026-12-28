@@ -71,7 +71,7 @@ class TcpGameTest {
                 hostPhone.transport, screens, LocalPlayer("alice", "Alice"), clock,
                 mode = GameModePresets.Competitive.copy(importConstraint = NoConstraint)
             )
-            val guest = ClientSessionController(guestPhone.transport, screens, LocalPlayer("bob", "Bob"), clock)
+            val guest = ClientSessionController(guestPhone.transport, screens, LocalPlayer("bob", "Bob"), clock = clock)
             val photos = listOf("h1", "h2", "g1", "g2").withIndex().associate { (index, id) ->
                 id to File(directory, "$id.png").apply { writeBytes(ByteArray(200_000) { (it * 31 + index).toByte() }) }
             }

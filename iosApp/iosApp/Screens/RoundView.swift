@@ -17,8 +17,9 @@ struct RoundView: View {
     /// The time the countdown counts from; the screenshot tests fix it.
     var now: () -> Date = Date.init
     var progress = RoundProgress(number: 1)
-    /// The host's way to end the game early (issue #234); nil for the guests.
-    var onEndGame: (() -> Void)?
+    var isHost = false
+    /// The way out, once confirmed (issue #235).
+    var onLeave: () -> Void = {}
 
     @State var selected: String?
     @Environment(\.dynamicTypeSize) var typeSize
@@ -27,7 +28,7 @@ struct RoundView: View {
         ScreenBackground {
             Page {
                 VStack(spacing: 0) {
-                    RoundHeader(progress: progress, onEndGame: onEndGame).padding(.bottom, 8)
+                    RoundHeader(progress: progress, isHost: isHost, onLeave: onLeave).padding(.bottom, 8)
                     // Fills what the vote leaves, and keeps a size of its own once the page scrolls.
                     RoundPhotoView(uri: photoURI, label: "Round photo").frame(minHeight: 240)
                     Spacer().frame(height: 16)
@@ -106,11 +107,12 @@ struct RoundProgress: Equatable {
     var total: Int?
 }
 
-/// Above a round and its result: how far the game is, and for the host the way to end it early
-/// (issue #234).
+/// Above a round and its result: how far the game is, and the way out (issue #235): the host ends the
+/// game for everyone, a guest leaves it. Both are asked to confirm.
 struct RoundHeader: View {
     let progress: RoundProgress
-    let onEndGame: (() -> Void)?
+    let isHost: Bool
+    let onLeave: () -> Void
     @Environment(\.dynamicTypeSize) var typeSize
 
     var body: some View {
@@ -128,10 +130,9 @@ struct RoundHeader: View {
             .foregroundStyle(Palette.textSecondary)
             .wrapping()
             Spacer(minLength: 0)
-            if let onEndGame {
-                Button("End game", action: onEndGame).buttonStyle(TextButtonStyle())
-                    .accessibilityIdentifier("end_game")
-            }
+            let label: LocalizedStringKey = isHost ? "End game" : "Leave"
+            Button(label, action: onLeave).buttonStyle(TextButtonStyle())
+                .accessibilityIdentifier(isHost ? "end_game" : "leave")
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }

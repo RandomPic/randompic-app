@@ -206,7 +206,7 @@ private fun LobbyHeader(
     val rounds = currentMode.totalRounds
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onBackClicked) {
+            TextButton(onClick = onBackClicked, modifier = Modifier.testTag(TestTags.LEAVE)) {
                 Text(stringResource(R.string.leave), color = colors.onBackground)
             }
             if (isHost) {

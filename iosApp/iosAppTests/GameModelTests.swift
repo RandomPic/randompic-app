@@ -205,6 +205,10 @@ final class GameModelTests: XCTestCase {
         XCTAssertEqual(errorText(GameErrorHost(error: HostErrorNotEnoughPlayers.shared)), "Need at least 2 players to start a game.")
         XCTAssertEqual(errorText(GameErrorGuest(error: ClientErrorHostLost.shared)), "Lost connection to the host.")
         XCTAssertEqual(
+            errorText(GameErrorGuest(error: ClientErrorHostSilent.shared)),
+            "The host does not answer. Check that both phones have the same version of RandomPic, then try again."
+        )
+        XCTAssertEqual(
             errorText(GameErrorGuest(error: ClientErrorTransport(operation: .sendMedia))),
             "A photo could not be transferred."
         )

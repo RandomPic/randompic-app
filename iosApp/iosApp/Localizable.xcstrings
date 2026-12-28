@@ -901,6 +901,16 @@
         }
       }
     },
+    "Leave and close it" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitter et la fermer"
+          }
+        }
+      }
+    },
     "Leave out documents and papers" : {
       "localizations" : {
         "fr" : {
@@ -967,6 +977,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Écarter les tableaux blancs"
+          }
+        }
+      }
+    },
+    "Leave the game?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitter la partie ?"
           }
         }
       }
@@ -1408,6 +1428,16 @@
         }
       }
     },
+    "Stay" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rester"
+          }
+        }
+      }
+    },
     "SUBMIT VOTE" : {
       "localizations" : {
         "fr" : {
@@ -1584,12 +1614,22 @@
         }
       }
     },
-    "The game stops for everyone, with the scores as they are now." : {
+    "The game stops for everyone, with the scores as they are now. If you leave, it closes for everyone." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La partie s’arrête pour tout le monde, avec les scores du moment."
+            "value" : "La partie s’arrête pour tout le monde, avec les scores du moment. Si tu quittes, elle se ferme pour tout le monde."
+          }
+        }
+      }
+    },
+    "The host does not answer. Check that both phones have the same version of RandomPic, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’hôte ne répond pas. Vérifie que les deux téléphones ont la même version de RandomPic, puis réessaie."
           }
         }
       }
@@ -1610,6 +1650,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’hôte a refusé ce téléphone. Essaie de rejoindre à nouveau."
+          }
+        }
+      }
+    },
+    "The others go on without you." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les autres continuent sans toi."
           }
         }
       }
@@ -1733,6 +1783,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "À qui est cette photo ?"
+          }
+        }
+      }
+    },
+    "You are the host: it closes for everyone." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu es l’hôte : elle se ferme pour tout le monde."
           }
         }
       }

@@ -98,10 +98,12 @@ fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
     LaunchedEffect(inLobby, state.importFilters.excludedCategories) {
         if (inLobby) gallerySource(context)?.let(viewModel::startGalleryAnalysis)
     }
-    // The host asked to end the game (issue #234), and is asked to confirm.
-    var endingGame by remember { mutableStateOf(false) }
+    // The player asked to leave (issue #235), or the host to end the game (issue #234), and is asked
+    // to confirm. The game goes on behind the question: the host's closes by itself when the last
+    // round ends meanwhile, and everyone's with the session.
     val inGame = state.session?.state == SessionState.IN_ROUND || state.session?.state == SessionState.REVEAL
-    LaunchedEffect(inGame) { if (!inGame) endingGame = false }
+    val endsGame = state.isHost && inGame
+    var leaving by remember(state.session?.id, endsGame) { mutableStateOf(false) }
     LaunchedEffect(permissionsDenied) {
         if (permissionsDenied) {
             snackbar.showSnackbar(resources.getString(R.string.permissions_denied))
@@ -109,9 +111,13 @@ fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
         }
     }
 
-    // System back leaves the search or the session instead of closing the app mid-game.
+    // System back leaves the search or, once confirmed, the session, instead of closing the app.
     BackHandler(enabled = state.discovering || state.connecting || state.session != null) {
-        if (state.discovering) viewModel.cancelDiscovery() else viewModel.leaveSession()
+        when {
+            state.session != null -> leaving = true
+            state.discovering -> viewModel.cancelDiscovery()
+            else -> viewModel.leaveSession()
+        }
     }
 
     Scaffold(
@@ -146,17 +152,21 @@ fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
             ConnectionConfirmDialog(pending, viewModel::acceptConnection, viewModel::rejectConnection)
         }
 
-        // The game goes on behind the question: it closes by itself if the last round ends meanwhile.
-        if (endingGame && inGame) {
-            EndGameDialog(
-                onConfirm = {
-                    endingGame = false
-                    viewModel.endGame()
-                },
-                onDismiss = { endingGame = false }
-            )
+        if (leaving) {
+            if (endsGame) {
+                EndGameDialog(
+                    onConfirm = {
+                        leaving = false
+                        viewModel.endGame()
+                    },
+                    onLeave = viewModel::leaveSession,
+                    onDismiss = { leaving = false }
+                )
+            } else if (state.session != null) {
+                LeaveDialog(isHost = state.isHost, onConfirm = viewModel::leaveSession, onDismiss = { leaving = false })
+            }
         }
-        val askToEndGame: (() -> Unit)? = if (state.isHost) ({ endingGame = true }) else null
+        val askToLeave = { leaving = true }
 
         val modifier = Modifier.padding(padding)
         val session = state.session
@@ -180,7 +190,7 @@ fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
                 onNameChanged = viewModel::setDisplayName,
                 onHostClicked = { withNearbyPermissions(viewModel::hostGame) },
                 onJoinClicked = { withNearbyPermissions(viewModel::findGames) },
-                onCancelJoinClicked = viewModel::cancelDiscovery,
+                onCancelJoinClicked = { if (state.connecting) viewModel.leaveSession() else viewModel.cancelDiscovery() },
                 onEndpointSelected = viewModel::joinGame,
                 modifier = modifier,
                 // Debug builds only; empty in release. Needs no radio, so no permission.
@@ -220,7 +230,7 @@ fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
                         onChoosePhotosClicked = choosePhotos,
                         onStartGameClicked = viewModel::startGame,
                         onModeChanged = viewModel::changeMode,
-                        onBackClicked = viewModel::leaveSession,
+                        onBackClicked = askToLeave,
                         modifier = modifier,
                         onMinimumPhotosChanged = viewModel::changeMinimumPhotos,
                         onRoundsChanged = viewModel::changeRounds,
@@ -247,7 +257,8 @@ fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
                 modifier = modifier,
                 roundNumber = session.roundNumber,
                 totalRounds = session.mode.totalRounds,
-                onEndGameClicked = askToEndGame
+                isHost = state.isHost,
+                onLeaveClicked = askToLeave
             )
 
             SessionState.REVEAL -> {
@@ -261,7 +272,7 @@ fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
                     modifier = modifier,
                     roundNumber = session.roundNumber,
                     totalRounds = session.mode.totalRounds,
-                    onEndGameClicked = askToEndGame
+                    onLeaveClicked = askToLeave
                 )
             }
 
@@ -271,7 +282,8 @@ fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
                 isHost = state.isHost,
                 showScores = session.mode.scoringStrategy !is NoScoring,
                 onReturnToLobbyClicked = viewModel::returnToLobby,
-                modifier = modifier
+                modifier = modifier,
+                onLeaveClicked = askToLeave
             )
         }
     }
