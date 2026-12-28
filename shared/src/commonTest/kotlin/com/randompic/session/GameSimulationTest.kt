@@ -134,9 +134,11 @@ class GameSimulationTest {
         val gone = (leavers + lost).map { it.id }.toSet()
         assertEquals(7 - 3, record.playerIds.size)
         assertTrue(record.playerIds.none { it in gone })
-        assertTrue(record.rounds.any { it.skipped }, "the leaver's round on screen is skipped")
-        val afterLeaving = record.rounds.dropWhile { !it.skipped }.drop(1)
-        assertTrue(afterLeaving.none { it.ownerId in leavers.take(1).map { l -> l.id } }, "a player's photos leave with them")
+        // The goodbye of a phone that hangs up at once may be lost: the host then waits for its
+        // player as for one who may come back, and the photo it already has is played to its result.
+        assertTrue(record.rounds.none { it.skipped }, "a photo everyone has is played")
+        val afterLeaving = record.rounds.filter { it.roundNumber > 2 }
+        assertTrue(afterLeaving.none { it.ownerId == leavers.first().id }, "a player's photos leave with them")
         assertTrue(
             record.rounds.filter { it.roundNumber > 4 }.none { it.ownerId in gone },
             "nobody's photos come up once they are gone"

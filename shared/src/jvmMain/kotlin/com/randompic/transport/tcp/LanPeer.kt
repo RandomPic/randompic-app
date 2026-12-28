@@ -52,7 +52,7 @@ private suspend fun hostOneGuest(port: Int, directory: File): Boolean {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val platform = JvmLanPlatform(InetAddress.getLoopbackAddress(), port, File(directory, "jvm-staging"))
     val transport = NearbySessionTransport(
-        newClient = { listener -> TcpNearbyClient(platform, JdkSessionCrypto(), listener, scope, HANDSHAKE_TIMEOUT_MS) },
+        newClient = { listener -> TcpNearbyClient(platform, JdkSessionCrypto(), listener, scope, HANDSHAKE_TIMEOUT_MS, pingEveryMs = null) },
         assembler = MediaPayloadAssembler(JvmDirectoryMediaFiles(File(directory, "jvm-received"))),
         scope = scope,
         log = { say(it) }

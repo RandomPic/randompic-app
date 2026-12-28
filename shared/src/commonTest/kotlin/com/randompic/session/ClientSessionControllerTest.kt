@@ -577,8 +577,10 @@ class ClientSessionControllerTest {
 
         assertEquals(ClientPhase.ENDED, carol.state.phase)
         assertNull(carol.state.error, "leaving is not an error")
-        assertEquals(listOf(alice.id, "p-bob"), party.host.state.value.session.players.map { it.id })
         assertEquals(SessionState.REVEAL, bob.state.session?.state, "Carol no longer holds up the round")
+        advanceTimeBy(DEFAULT_COME_BACK_MS + 1)
+        advanceUntilIdle()
+        assertEquals(listOf(alice.id, "p-bob"), bob.state.session?.players?.map { it.id })
     }
 
     @Test
@@ -601,8 +603,8 @@ class ClientSessionControllerTest {
     }
 
     /**
-     * Rejoining works in the lobby only: the engine takes new players there, as in the prototype.
-     * Resuming mid-game is the reconnection work of M4 (spec §4, audit plan).
+     * In the lobby, a player who drops leaves at once and joins again like anyone. During a game
+     * their place waits for them: see `aGuestCutDuringARoundComesBackWithTheirPhotos` (issue #236).
      */
     @Test
     fun guestWhoDropsInTheLobbyRejoinsWithANewControllerAndPlays() = runTest {
@@ -649,6 +651,58 @@ class ClientSessionControllerTest {
         assertEquals(SessionState.ENDED, bobAgain.state.session?.state)
         assertEquals(party.host.state.value.session.viewFor(bobAgain.id), bobAgain.state.session)
         assertEquals(party.host.state.value.session.viewFor(carol.id), carol.state.session)
+    }
+
+    @Test
+    fun aGuestCutDuringARoundComesBackWithTheirPhotos() = runTest {
+        val party = party()
+        val bob = party.joinedGuest("p-bob", "Bob")
+        val carol = party.joinedGuest("p-carol", "Carol")
+        party.importHostPhoto("a1", photo(1))
+        listOf("b1", "b2").forEach { party.importPhoto(bob, it, photo(2)) }
+        advanceUntilIdle()
+        party.host.startGame()
+        advanceUntilIdle()
+
+        party.network.cut(party.hostTransport, bob.transport)
+        advanceUntilIdle()
+        assertEquals(ClientError.HostLost, bob.state.error)
+        // Back under a new controller; this phone still has one of the two photos.
+        val bobAgain = party.rejoin(bob)
+        party.importPhoto(bobAgain, "b2", photo(2))
+        party.join(bobAgain)
+
+        assertEquals(ClientPhase.JOINED, bobAgain.state.phase)
+        val shown = mutableSetOf<String>()
+        while (party.host.state.value.session.state == SessionState.IN_ROUND) {
+            advanceUntilIdle()
+            val round = party.host.state.value.session
+            shown += round.currentRound!!.mediaItemId
+            for (guest in listOf(bobAgain, carol)) assertNotNull(guest.state.currentRoundUri, "${guest.id} shows the photo")
+            party.host.submitVote("p-bob")
+            listOf(bobAgain, carol).forEach { it.controller.submitVote("p-bob") }
+            advanceUntilIdle()
+            party.host.nextRound()
+        }
+        advanceUntilIdle()
+        // The lost photo may have been on screen before the cut; it is never drawn after it.
+        assertTrue(shown.containsAll(setOf("a1", "b2")), "$shown")
+        assertEquals(party.host.state.value.session.viewFor("p-bob"), bobAgain.state.session)
+    }
+
+    @Test
+    fun aStrangerLearnsThatAGameIsBeingPlayed() = runTest {
+        val party = party()
+        party.joinedGuest("p-bob")
+        party.importHostPhoto("a1", photo(1))
+        party.host.startGame()
+        advanceUntilIdle()
+
+        val dave = party.newGuest("p-dave")
+        party.join(dave)
+
+        assertEquals(ClientPhase.ENDED, dave.state.phase)
+        assertEquals(ClientError.GameInProgress, dave.state.error)
     }
 
     @Test

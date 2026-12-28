@@ -29,6 +29,12 @@ internal const val TCP_ATTEMPT_BUDGET = 8
 /** How often one attempt spent by an unanswered connection comes back. */
 internal const val TCP_BUDGET_REFILL_MS = 60_000L
 
+/** How often each side of a connection asks the other whether it is still there. */
+internal const val TCP_PING_EVERY_MS = 5_000L
+
+/** A peer that lets this many pings pass without sending anything at all is gone. */
+internal const val TCP_UNANSWERED_PINGS = 3
+
 /**
  * A [NearbyClient] over TCP and mDNS on the local Wi-Fi (issue #44, option c of decision D2), so
  * that the shared [com.randompic.transport.nearby.NearbySessionTransport] runs unchanged on it:
@@ -37,7 +43,7 @@ internal const val TCP_BUDGET_REFILL_MS = 60_000L
  *
  * Inside a link, each message starts with a type byte: accept, reject, bytes, then a file's
  * start (payload id, size), chunks, end, the receiver's confirmation, or a cancellation by
- * either side. A photo succeeds on the sender only once confirmed: bytes written to a socket
+ * either side; and a ping, with its answer. A photo succeeds on the sender only once confirmed: bytes written to a socket
  * may never be read. One writer per peer sends in call order, so a photo's header always
  * precedes the photo.
  *
@@ -57,15 +63,22 @@ internal const val TCP_BUDGET_REFILL_MS = 60_000L
  * - The cost: a device that keeps spending the budget keeps guests out (they see a failed
  *   connection), as anyone able to jam the Wi-Fi could. Hosting again starts a new budget.
  *
+ * A phone that goes out of range or loses the Wi-Fi closes nothing: TCP alone would leave the other
+ * side reading for ever, and a game waiting for a player who is gone. Once connected, each side pings
+ * the other every [pingEveryMs] and drops it after [TCP_UNANSWERED_PINGS] of them without a single
+ * message back. Anything received counts, so a long photo never looks like silence.
+ *
  * [handshakeTimeoutMs] is [TCP_HANDSHAKE_TIMEOUT_MS] in the apps. Only the cross-platform tests
- * give more: on the loaded CI runners, their handshake takes from 14 to 64 s.
+ * give more: on the loaded CI runners, their handshake takes from 14 to 64 s. They also turn the
+ * pings off, with a null [pingEveryMs], as the tests that run until nothing is left to do.
  */
 class TcpNearbyClient(
     private val platform: LanPlatform,
     private val crypto: SessionCrypto,
     private val listener: NearbyListener,
     private val scope: CoroutineScope,
-    private val handshakeTimeoutMs: Long = TCP_HANDSHAKE_TIMEOUT_MS
+    private val handshakeTimeoutMs: Long = TCP_HANDSHAKE_TIMEOUT_MS,
+    private val pingEveryMs: Long? = TCP_PING_EVERY_MS
 ) : NearbyClient {
 
     private enum class State { PENDING, CONNECTED, CLOSED }
@@ -84,6 +97,8 @@ class TcpNearbyClient(
         val incoming = HashMap<Long, Incoming>()
         /** Photos being sent to this peer, by payload id, until it confirms or either side cancels. */
         val sending = HashMap<Long, Long>()
+        /** Pings sent since the peer last sent anything. */
+        var unanswered = 0
     }
 
     private sealed interface Outbound {
@@ -265,7 +280,28 @@ class TcpNearbyClient(
         }
     }
 
+    /** Both sides accepted: the game can talk to [peer], which is watched from now on. */
+    private fun connected(peer: Peer) {
+        scope.launch { watch(peer) }
+        listener.onConnectionResult(peer.id, ConnectionOutcome.Accepted)
+    }
+
+    private suspend fun watch(peer: Peer) {
+        val every = pingEveryMs ?: return
+        while (true) {
+            delay(every)
+            val gone = lock.withLock {
+                if (peer.state != State.CONNECTED) return
+                peer.unanswered++ >= TCP_UNANSWERED_PINGS
+            }
+            // Closing ends the read in progress, which reports the peer gone.
+            if (gone) return peer.link.close()
+            peer.outbox.trySend(Outbound.Message(byteArrayOf(PING)))
+        }
+    }
+
     private fun handle(peer: Peer, message: ByteArray) {
+        lock.withLock { peer.unanswered = 0 }
         if (message.isEmpty()) return
         val body = message.copyOfRange(1, message.size)
         when (message[0]) {
@@ -274,7 +310,7 @@ class TcpNearbyClient(
                     peer.acceptedThere = true
                     peer.connectIfBothAccepted()
                 }
-                if (connected) listener.onConnectionResult(peer.id, ConnectionOutcome.Accepted)
+                if (connected) connected(peer)
             }
             REJECT -> {
                 val rejected = lock.withLock { (peer.state == State.PENDING).also { if (it) peer.state = State.CLOSED } }
@@ -293,6 +329,7 @@ class TcpNearbyClient(
 
     private fun handleData(peer: Peer, type: Byte, body: ByteArray) {
         if (type == BYTES) return listener.onBytesReceived(peer.id, body)
+        if (type == PING) return peer.outbox.trySend(Outbound.Message(byteArrayOf(PONG))).let {}
         if (body.size < 8) return
         val payloadId = longAt(body, 0)
         when (type) {
@@ -379,7 +416,7 @@ class TcpNearbyClient(
             peer to peer.connectIfBothAccepted()
         }
         peer.outbox.trySend(Outbound.Message(byteArrayOf(ACCEPT)))
-        if (connected) listener.onConnectionResult(endpointId, ConnectionOutcome.Accepted)
+        if (connected) connected(peer)
     }
 
     override fun rejectConnection(endpointId: String, onFailure: (String) -> Unit) {
@@ -466,6 +503,8 @@ class TcpNearbyClient(
         const val FILE_END: Byte = 6
         const val CANCEL: Byte = 7
         const val FILE_DONE: Byte = 8
+        const val PING: Byte = 9
+        const val PONG: Byte = 10
 
         const val LEAVE_GRACE_MS = 2_000L
 
