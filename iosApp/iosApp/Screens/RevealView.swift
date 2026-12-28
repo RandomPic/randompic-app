@@ -104,6 +104,8 @@ struct RevealView: View {
             }
         }
         .font(.title3.bold())
+        // One line to read: VoiceOver says it in one go.
+        .accessibilityElement(children: .combine)
     }
 
     /// Everyone's points so far, best first, with what the round added. Tighter lines for more than
