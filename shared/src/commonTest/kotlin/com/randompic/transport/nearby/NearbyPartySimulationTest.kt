@@ -118,7 +118,7 @@ class NearbyPartySimulationTest {
             mode = GameModePresets.Competitive.copy(importConstraint = NoConstraint)
         )
         val busyScreen = CoroutineScope(backgroundScope.coroutineContext + StandardTestDispatcher(testScheduler))
-        val guest = ClientSessionController(transport("guest", backgroundScope), busyScreen, LocalPlayer("bob", "Bob"), clock)
+        val guest = ClientSessionController(transport("guest", backgroundScope), busyScreen, LocalPlayer("bob", "Bob"), clock = clock)
         host.start()
         guest.start()
         guest.join("host")
