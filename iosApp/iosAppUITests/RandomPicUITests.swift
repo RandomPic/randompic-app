@@ -451,6 +451,8 @@ final class RandomPicUITests: XCTestCase {
         if !found.isEmpty {
             // What iOS draws over the app, to find what came over the screen.
             print("BEGIN-SYSTEM-ELEMENTS \(screen)\n\(springboard.debugDescription)\nEND-SYSTEM-ELEMENTS")
+            // The elements of the app, to find which text on the screenshot none of them holds.
+            print("BEGIN-APP-ELEMENTS \(screen)\n\(app.debugDescription)\nEND-APP-ELEMENTS")
             if !again, systemBanner.exists {
                 print("ACCESSIBILITY BANNER \(screen): a system banner came during the audit; its issues are dropped and the screen audited again")
                 printScreen(named: "audit_\(screen)_banner")

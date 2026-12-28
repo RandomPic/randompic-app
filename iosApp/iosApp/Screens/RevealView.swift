@@ -104,8 +104,6 @@ struct RevealView: View {
             }
         }
         .font(.title3.bold())
-        // One line to read: VoiceOver says it in one go.
-        .accessibilityElement(children: .combine)
     }
 
     /// Everyone's points so far, best first, with what the round added. Tighter lines for more than
@@ -135,7 +133,6 @@ struct RevealView: View {
                 .padding(.vertical, tight ? 2 : 4)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 8).fill(line.isLocal ? Palette.primary : Color.clear))
-                .accessibilityElement(children: .combine)
             }
         }
         .padding(8)
