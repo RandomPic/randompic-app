@@ -232,6 +232,7 @@ class NearbySessionTransport(
                 log("Dropped an undecodable or other-version message from $endpointId")
                 return@withLock
             }
+            mediaFilter.onMessage(endpointId, message)
             when (message) {
                 is NetMessage.MediaHeader -> onMediaHeader(endpointId, message)
                 is NetMessage.Manifest -> {

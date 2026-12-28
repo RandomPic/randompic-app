@@ -153,7 +153,7 @@ class FakeNetwork(
         wireTap?.invoke(from.endpointId, to.endpointId, bytes)
         deliverInOrder(from, to) {
             if (connection.open) {
-                ProtocolCodec.decode(bytes)?.let { to.emit(TransportEvent.MessageReceived(from.endpointId, it)) }
+                ProtocolCodec.decode(bytes)?.let { to.received(from.endpointId, it) }
             }
         }
     }
