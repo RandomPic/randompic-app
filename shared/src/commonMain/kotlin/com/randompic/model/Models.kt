@@ -2,6 +2,7 @@ package com.randompic.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 @Serializable
 data class Player(
@@ -183,7 +184,19 @@ data class Session(
     val currentRound: Round? = null,
     val roundNumber: Int = 0,
     val scores: Map<String, Int> = emptyMap(),
-    val state: SessionState
+    val state: SessionState,
+    /**
+     * Host only, never sent (issue #236): the players whose connection dropped during the game. They
+     * keep their place and their score, and nobody waits for their vote.
+     */
+    @Transient
+    val awayPlayerIds: Set<String> = emptySet(),
+    /**
+     * Host only, never sent (issue #236): the players whose photos stay out of the draw, as their
+     * phone dropped and has not said since that it still has them.
+     */
+    @Transient
+    val photosAwayPlayerIds: Set<String> = emptySet()
 )
 
 @Serializable

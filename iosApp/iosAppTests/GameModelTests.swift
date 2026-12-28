@@ -216,7 +216,14 @@ final class GameModelTests: XCTestCase {
             "Not enough photos to start: Ana, Ben must import more."
         )
         XCTAssertEqual(errorText(GameErrorHost(error: HostErrorNotEnoughPlayers.shared)), "Need at least 2 players to start a game.")
-        XCTAssertEqual(errorText(GameErrorGuest(error: ClientErrorHostLost.shared)), "Lost connection to the host.")
+        XCTAssertEqual(
+            errorText(GameErrorGuest(error: ClientErrorHostLost.shared)),
+            "Lost connection to the host. If the game is still on, join it again to take your place back."
+        )
+        XCTAssertEqual(
+            errorText(GameErrorGuest(error: ClientErrorGameInProgress.shared)),
+            "This game has already started. Join once it is back in the lobby."
+        )
         XCTAssertEqual(
             errorText(GameErrorGuest(error: ClientErrorHostSilent.shared)),
             "The host does not answer. Check that both phones have the same version of RandomPic, then try again."

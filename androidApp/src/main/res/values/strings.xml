@@ -18,8 +18,9 @@
     <string name="error_not_enough_photos">Not enough photos imported to start this mode.</string>
     <string name="error_players_short_of_photos">Not enough photos to start: %1$s must import more.</string>
     <string name="error_connection_declined">Connection was declined.</string>
-    <string name="error_host_lost">Lost connection to the host.</string>
+    <string name="error_host_lost">Lost connection to the host. If the game is still on, join it again to take your place back.</string>
     <string name="error_host_ended">The host ended the session.</string>
+    <string name="error_game_in_progress">This game has already started. Join once it is back in the lobby.</string>
     <string name="error_player_rejected">The host refused this phone. Try joining again.</string>
     <string name="error_host_silent">The host does not answer. Check that both phones have the same version of RandomPic, then try again.</string>
     <string name="error_radio">Could not use the radio. Check that Bluetooth and Wi-Fi are on.</string>

@@ -1070,12 +1070,12 @@
         }
       }
     },
-    "Lost connection to the host." : {
+    "Lost connection to the host. If the game is still on, join it again to take your place back." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La connexion à l’hôte est perdue."
+            "value" : "La connexion à l’hôte est perdue. Si la partie continue, rejoins-la pour reprendre ta place."
           }
         }
       }
@@ -1726,6 +1726,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le signalement que tu avais écrit n’a pas pu être envoyé."
+          }
+        }
+      }
+    },
+    "This game has already started. Join once it is back in the lobby." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette partie a déjà commencé. Rejoins-la quand elle sera revenue au salon."
           }
         }
       }

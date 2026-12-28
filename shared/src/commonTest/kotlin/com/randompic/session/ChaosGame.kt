@@ -28,7 +28,7 @@ data class ChaosOutcome(val started: Boolean, val roundsPlayed: Int, val endedWi
  * - no score is negative;
  * - no guest learns whose photo is on screen, or how the others voted, before the reveal;
  * - once the room is quiet, every guest still in the game shows the host's session, and every
- *   player the host keeps is still connected.
+ *   player the host keeps, those who may still come back aside, is still connected.
  */
 class ChaosGame(private val scope: TestScope, val scenario: ChaosScenario) {
 
@@ -162,7 +162,7 @@ class ChaosGame(private val scope: TestScope, val scenario: ChaosScenario) {
         check()
         val final = host.state.value.session
         for (guest in guests) {
-            val inGame = final.players.any { it.id == guest.id }
+            val inGame = final.players.any { it.id == guest.id } && guest.id !in final.awayPlayerIds
             if (inGame) {
                 assertEquals(ClientPhase.JOINED, guest.state.phase, "${guest.id} is kept by the host but left")
                 assertEquals(final.viewFor(guest.id), guest.state.session, "${guest.id} ends on the host's session")
@@ -171,6 +171,7 @@ class ChaosGame(private val scope: TestScope, val scenario: ChaosScenario) {
     }
 
     private fun remainingRounds(session: Session): Int {
+        // With the photos of those who dropped: they may come back with them.
         val left = (session.pickPool.toSet() - session.playedItemIds).size
         return when (val structure = session.mode.sessionStructure) {
             SingleSession -> left
@@ -191,6 +192,8 @@ class ChaosGame(private val scope: TestScope, val scenario: ChaosScenario) {
             assertNotNull(session.mediaOwners[round.mediaItemId], "the round's photo has an owner")
             if (round.mediaItemId != currentMedia) {
                 assertTrue(round.mediaItemId !in playedMedia, "${round.mediaItemId} is played a second time")
+                val ownerId = session.mediaOwners[round.mediaItemId]
+                assertTrue(ownerId !in session.photosAwayPlayerIds, "${round.mediaItemId} is drawn though $ownerId dropped")
                 playedMedia += round.mediaItemId
                 currentMedia = round.mediaItemId
             }
