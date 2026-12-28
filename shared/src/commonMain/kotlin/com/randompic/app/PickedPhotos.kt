@@ -21,6 +21,9 @@ class PickedPhotos(private val newId: () -> String = { Uuid.random().toString() 
         idsByUri -= uri
     }
 
+    /** The URIs of the photos whose media id is not one of [mediaIds]. */
+    fun urisWithout(mediaIds: Set<String>): List<String> = idsByUri.filterValues { it !in mediaIds }.keys.toList()
+
     /** Returns media id -> URI for the photos of [uris] not picked before. */
     fun add(uris: List<String>): Map<String, String> =
         uris.distinct()

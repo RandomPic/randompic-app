@@ -139,7 +139,7 @@ class GameSimulation(
             assertNull(guest.state.currentRoundUri, "$context: ${guest.id} shows no photo once ended")
         }
         assertEquals(expectedScores.toMap(), final.scores, "$context: final scores")
-        return GameRecord(final.id, final.players.map { it.id }, rounds.toList(), final.scores)
+        return GameRecord(final.id, final.players.map { it.id } - final.awayPlayerIds, rounds.toList(), final.scores)
     }
 
     /** Plays the round on screen; false if its owner left and the host skipped it. */
@@ -249,7 +249,8 @@ class GameSimulation(
 
     /** Spec §1: at most [GameMode.voteChoices] names, the owner's among them, none twice. */
     private fun checkTheVoteOffersTheOwner(choices: List<String>, ownerId: String, session: Session) {
-        val expected = minOf(session.players.size, mode.voteChoices)
+        // A player whose connection dropped keeps their place, but is not offered (issue #236).
+        val expected = minOf(session.players.size - session.awayPlayerIds.size, mode.voteChoices)
         assertEquals(expected, choices.size, "$context: the vote offers $expected names")
         assertEquals(choices.size, choices.toSet().size, "$context: no name is offered twice")
         if (session.players.any { it.id == ownerId }) assertTrue(ownerId in choices, "$context: the owner is offered")

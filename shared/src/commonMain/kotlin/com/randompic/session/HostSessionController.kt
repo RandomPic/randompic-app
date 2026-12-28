@@ -73,6 +73,12 @@ const val DEFAULT_REVEAL_HOLD_MS: Long = 5_000
 const val DEFAULT_PHOTO_ARRIVAL_TIMEOUT_MS: Long = 15_000
 
 /**
+ * How long a player whose connection dropped during a game keeps their place (spec §8, issue #236):
+ * enough to see the message, look for the host again and compare the code.
+ */
+const val DEFAULT_COME_BACK_MS: Long = 120_000
+
+/**
  * The host's side of a session: the only device that runs the [GameEngine]. It advertises, lets
  * the host accept guests, binds each connection to a player through [NetMessage.Hello], applies
  * guests' manifests and votes to the engine, broadcasts every new state, relays each round's photo
@@ -100,6 +106,10 @@ const val DEFAULT_PHOTO_ARRIVAL_TIMEOUT_MS: Long = 15_000
  * started. A photo still missing then, or whose transfer from its owner failed, has its round
  * skipped and logged (spec §8), instead of a round played on a blank screen.
  *
+ * A player whose connection drops during a game has [comeBackMs] to come back under the same id
+ * (spec §8, issue #236): the game goes on without waiting for them, and they find their place, their
+ * score and the round on screen again. Only the players of a running game are let in.
+ *
  * Not thread-safe: call it from the thread of [scope]'s dispatcher (the main thread in the apps).
  */
 class HostSessionController(
@@ -111,11 +121,13 @@ class HostSessionController(
     diagnostics: DiagnosticLog = DiagnosticLog.NoOp,
     mode: GameMode = GameModePresets.Competitive,
     private val revealHoldMs: Long? = null,
-    private val photoArrivalTimeoutMs: Long = DEFAULT_PHOTO_ARRIVAL_TIMEOUT_MS
+    private val photoArrivalTimeoutMs: Long = DEFAULT_PHOTO_ARRIVAL_TIMEOUT_MS,
+    private val comeBackMs: Long = DEFAULT_COME_BACK_MS
 ) : HostSession {
     init {
         require(revealHoldMs == null || revealHoldMs >= 0) { "revealHoldMs must not be negative: $revealHoldMs" }
         require(photoArrivalTimeoutMs > 0) { "photoArrivalTimeoutMs must be positive: $photoArrivalTimeoutMs" }
+        require(comeBackMs > 0) { "comeBackMs must be positive: $comeBackMs" }
     }
 
     private val engine = GameEngine(random, clock, diagnostics)
@@ -152,6 +164,9 @@ class HostSessionController(
     private var roundTimerJob: Job? = null
     private var revealTimerJob: Job? = null
     private var photoTimerJob: Job? = null
+
+    /** playerId -> the wait for a player who dropped, until they lose their place. */
+    private val comeBackJobs = mutableMapOf<String, Job>()
     private var closed = false
 
     /** Starts advertising under the host's name and handling the transport's events. Call once. */
@@ -169,6 +184,8 @@ class HostSessionController(
         roundTimerJob?.cancel()
         revealTimerJob?.cancel()
         photoTimerJob?.cancel()
+        comeBackJobs.values.forEach { it.cancel() }
+        comeBackJobs.clear()
         eventsJob?.cancel()
         transport.stopAdvertising()
         transport.disconnect()
@@ -290,10 +307,13 @@ class HostSessionController(
         }
     }
 
+    /** The connections of players: photos go to nobody else. */
+    private fun playerEndpoints() = transport.connectedEndpoints.value.filter { it in endpointToPlayer }
+
     /** Makes sure every device gets the round's photo: sent if the host has it, else pulled from its owner. */
     private fun distributeRoundMedia(session: Session, mediaId: String) {
         val ownerId = session.mediaOwners[mediaId] ?: return
-        val endpoints = transport.connectedEndpoints.value
+        val endpoints = playerEndpoints()
         val uri = mediaUris[mediaId]
         when {
             ownerId == localPlayer.id -> if (uri != null) transport.sendMedia(endpoints, mediaId, uri)
@@ -386,6 +406,26 @@ class HostSessionController(
         removePending(endpointId)
         val playerId = endpointToPlayer.remove(endpointId) ?: return
         playerToEndpoint.remove(playerId)
+        val session = _state.value.session
+        val roundPhoto = session.currentRound?.mediaItemId
+        applyEvent(GameEvent.PlayerAway(playerId, roundPhotoLost = roundPhoto != null && mediaUris[roundPhoto] == null))
+        if (session.state != SessionState.LOBBY) waitForComeBack(playerId)
+    }
+
+    /** A player who dropped loses their place after [comeBackMs], except on the final scores. */
+    private fun waitForComeBack(playerId: String) {
+        comeBackJobs.remove(playerId)?.cancel()
+        comeBackJobs[playerId] = scope.launch {
+            delay(comeBackMs)
+            comeBackJobs.remove(playerId)
+            if (_state.value.session.state != SessionState.ENDED) applyEvent(GameEvent.PlayerLeft(playerId))
+        }
+    }
+
+    /** The guest says goodbye: unlike one whose connection dropped, they are not waited for. */
+    private fun onLeft(endpointId: String, playerId: String) {
+        endpointToPlayer.remove(endpointId)
+        playerToEndpoint.remove(playerId)
         applyEvent(GameEvent.PlayerLeft(playerId))
     }
 
@@ -408,7 +448,7 @@ class HostSessionController(
                 }
             }
 
-            is NetMessage.Bye -> onDisconnected(endpointId)
+            is NetMessage.Bye -> onLeft(endpointId, playerId)
 
             // Only the host sends these; a guest's copy is ignored. Headers stay inside the transport.
             is NetMessage.Hello, is NetMessage.StateSnapshot, is NetMessage.ModeChanged,
@@ -424,6 +464,12 @@ class HostSessionController(
             transport.send(endpointId, NetMessage.Bye(INVALID_PLAYER_ID))
             return
         }
+        val session = _state.value.session
+        if (session.state != SessionState.LOBBY && session.players.none { it.id == hello.playerId }) {
+            transport.send(endpointId, NetMessage.Bye(GAME_IN_PROGRESS))
+            return
+        }
+        comeBackJobs.remove(hello.playerId)?.cancel()
         endpointToPlayer[endpointId] = hello.playerId
         playerToEndpoint[hello.playerId] = endpointId
         applyEvent(
@@ -436,6 +482,12 @@ class HostSessionController(
                 )
             )
         )
+        // Someone back in the middle of a round needs its photo, unless it is theirs.
+        val round = session.currentRound ?: return
+        val uri = mediaUris[round.mediaItemId] ?: return
+        if (session.mediaOwners[round.mediaItemId] != hello.playerId) {
+            transport.sendMedia(listOf(endpointId), round.mediaItemId, uri)
+        }
     }
 
     /**
@@ -452,7 +504,7 @@ class HostSessionController(
     private fun onMediaReceived(fromEndpointId: String, mediaId: String, localUri: String) {
         mediaUris[mediaId] = localUri
         // The host is the only device connected to everyone, so it passes a guest's photo on.
-        val others = transport.connectedEndpoints.value.filter { it != fromEndpointId }
+        val others = playerEndpoints().filter { it != fromEndpointId }
         if (others.isNotEmpty()) transport.sendMedia(others, mediaId, localUri)
         refreshCurrentRoundUri()
     }
@@ -512,6 +564,9 @@ class HostSessionController(
 
         /** Sent to a guest whose Hello claims the host's id or a player already connected elsewhere. */
         const val INVALID_PLAYER_ID = "Invalid player ID"
+
+        /** Sent to someone who is not a player of the game being played: they can join in the lobby. */
+        const val GAME_IN_PROGRESS = "Game in progress"
 
         @OptIn(ExperimentalStdlibApi::class)
         private fun newSessionId(random: Random): String = random.nextBytes(16).toHexString()

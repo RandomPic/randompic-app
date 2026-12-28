@@ -52,6 +52,13 @@ sealed class GameEvent {
     data object TimeExpired : GameEvent()
 
     /**
+     * The connection to a player dropped, and they may come back (issue #236): during a game they
+     * keep their place and their score, and a [PlayerJoined] brings them back. In the lobby they
+     * simply leave. [roundPhotoLost] when the current round shows their photo and the host lacks it.
+     */
+    data class PlayerAway(val playerId: String, val roundPhotoLost: Boolean = false) : GameEvent()
+
+    /**
      * The photo [mediaId] cannot reach the host in time (spec §8): its round, if it is the current
      * one, is skipped rather than shown without a photo or left waiting.
      */
@@ -104,6 +111,11 @@ class GameEngine(
         // Leaving is handled uniformly: a player can drop in any state, and dropping may be
         // what unblocks a round that was waiting on their vote.
         if (event is GameEvent.PlayerLeft) return handlePlayerLeft(state, event.playerId)
+        if (event is GameEvent.PlayerAway) return handlePlayerAway(state, event)
+        if (state.state != SessionState.LOBBY) {
+            if (event is GameEvent.PlayerJoined) return handlePlayerBack(state, event.player)
+            if (event is GameEvent.ManifestReceived) return handlePhotosBack(state, event)
+        }
 
         return when (state.state) {
             SessionState.LOBBY -> handleLobbyEvent(state, event)
@@ -139,7 +151,9 @@ class GameEngine(
                 )
             }
 
-        is GameEvent.ManifestReceived -> {
+        is GameEvent.ManifestReceived -> if (state.players.none { it.id == event.playerId }) {
+            state
+        } else {
             val newOwners = state.mediaOwners.toMutableMap()
             // Drop ids already claimed by someone else so a late duplicate cannot steal ownership,
             // and keep each player within the limits (audit S10): ids of a sane length, and no
@@ -201,8 +215,10 @@ class GameEngine(
                 // Everyone votes, the photo's owner included (spec §1). A player cannot change a
                 // submitted vote (which would let them re-time a time-weighted answer), nor name
                 // someone the prompt did not offer.
+                // Nobody but the players of the session votes.
                 val offered = round.choices.isEmpty() || event.guessedOwnerId in round.choices
-                if (round.votes.containsKey(event.playerId) || !offered) {
+                val plays = state.players.any { it.id == event.playerId }
+                if (!plays || round.votes.containsKey(event.playerId) || !offered) {
                     state
                 } else {
                     diagnostics.record { at -> DiagnosticEvent.VoteSubmitted(at, roundNumber = state.roundNumber) }
@@ -255,18 +271,66 @@ class GameEngine(
             pickPool = state.pickPool - unplayed,
             mediaOwners = state.mediaOwners - unplayed,
             manifestSizes = state.manifestSizes - playerId,
+            awayPlayerIds = state.awayPlayerIds - playerId,
+            photosAwayPlayerIds = state.photosAwayPlayerIds - playerId,
             // Their vote leaves with them so the remaining-vote count stays consistent.
             currentRound = state.currentRound?.let { it.copy(votes = it.votes - playerId) }
         )
         if (withoutPlayer.state != SessionState.IN_ROUND) return withoutPlayer
 
         // Their photo was on screen: it may never arrive, and the round would only end on its
-        // timer. The round is skipped instead, and the next photo takes its number.
+        // timer. The round is skipped instead, and the next photo takes its number. For a player
+        // already away, a round still on screen is one whose photo the host has.
         val roundOwner = withoutPlayer.currentRound?.let { withoutPlayer.mediaOwners[it.mediaItemId] }
-        if (roundOwner == playerId) return skipRound(withoutPlayer, SkipReason.OWNER_LEFT)
+        if (roundOwner == playerId && playerId !in state.awayPlayerIds) return skipRound(withoutPlayer, SkipReason.OWNER_LEFT)
 
         // Losing the last voter must not leave the round hanging forever.
         return if (allVotesIn(withoutPlayer)) transitionToReveal(withoutPlayer) else withoutPlayer
+    }
+
+    private fun handlePlayerAway(state: Session, event: GameEvent.PlayerAway): Session {
+        val playerId = event.playerId
+        if (state.state == SessionState.LOBBY) return handlePlayerLeft(state, playerId)
+        if (playerId in state.awayPlayerIds || state.players.none { it.id == playerId }) return state
+
+        val away = state.copy(
+            awayPlayerIds = state.awayPlayerIds + playerId,
+            photosAwayPlayerIds = state.photosAwayPlayerIds + playerId
+        )
+        if (away.state != SessionState.IN_ROUND) return away
+        val roundOwner = away.currentRound?.let { away.mediaOwners[it.mediaItemId] }
+        return when {
+            roundOwner == playerId && event.roundPhotoLost -> skipRound(away, SkipReason.OWNER_LEFT)
+            allVotesIn(away) -> transitionToReveal(away)
+            else -> away
+        }
+    }
+
+    /** During a game, only its players come in: whoever dropped takes their place again (issue #236). */
+    private fun handlePlayerBack(state: Session, player: Player): Session {
+        if (state.players.none { it.id == player.id }) return state
+        return state.copy(
+            players = state.players.map { if (it.id == player.id) player else it },
+            awayPlayerIds = state.awayPlayerIds - player.id
+        )
+    }
+
+    /**
+     * A player who came back says which photos their phone still has: those join the draw again, the
+     * others leave it. New photos wait for the lobby, as for everyone.
+     */
+    private fun handlePhotosBack(state: Session, event: GameEvent.ManifestReceived): Session {
+        val playerId = event.playerId
+        if (playerId !in state.photosAwayPlayerIds || playerId in state.awayPlayerIds) return state
+        val lost = state.mediaOwners
+            .filter { (mediaId, ownerId) -> ownerId == playerId && mediaId !in state.playedItemIds }
+            .keys - event.mediaIds.toSet()
+        return state.copy(
+            pickPool = state.pickPool - lost,
+            mediaOwners = state.mediaOwners - lost,
+            manifestSizes = state.manifestSizes + (playerId to (state.manifestSizes[playerId] ?: 0) - lost.size),
+            photosAwayPlayerIds = state.photosAwayPlayerIds - playerId
+        )
     }
 
     /**
@@ -278,11 +342,14 @@ class GameEngine(
         return startNewRound(state.copy(roundNumber = state.roundNumber - 1))
     }
 
-    /** Every player has voted, the photo's owner included. */
+    /** Every player still there has voted, the photo's owner included. */
     private fun allVotesIn(state: Session): Boolean {
         val round = state.currentRound ?: return false
-        return state.players.isNotEmpty() && state.players.all { it.id in round.votes }
+        val present = state.presentPlayerIds()
+        return present.isNotEmpty() && present.all { it in round.votes }
     }
+
+    private fun Session.presentPlayerIds(): List<String> = players.map { it.id }.filter { it !in awayPlayerIds }
 
     private fun resetToLobby(state: Session): Session {
         // The game's photos come up less often in the next games of the session (spec §1 and §4).
@@ -290,7 +357,27 @@ class GameEngine(
         return lobbyOf(state)
     }
 
-    private fun lobbyOf(state: Session): Session = state.copy(
+    /**
+     * The players still away leave with the game, and nobody could send the photos of those who left
+     * or whose phone no longer has them: the next game must not draw them.
+     */
+    private fun lobbyOf(state: Session): Session {
+        val players = state.players.filter { it.id !in state.awayPlayerIds }
+        val withPhotos = players.map { it.id }.toSet() - state.photosAwayPlayerIds
+        val owners = state.mediaOwners.filterValues { it in withPhotos }
+        return emptyLobbyOf(
+            state.copy(
+                players = players,
+                pickPool = state.pickPool.filter { it in owners },
+                mediaOwners = owners,
+                manifestSizes = state.manifestSizes.filterKeys { it in withPhotos },
+                awayPlayerIds = emptySet(),
+                photosAwayPlayerIds = emptySet()
+            )
+        )
+    }
+
+    private fun emptyLobbyOf(state: Session): Session = state.copy(
         state = SessionState.LOBBY,
         playedItemIds = emptySet(),
         currentRound = null,
@@ -331,10 +418,11 @@ class GameEngine(
     /**
      * Spec §1: the vote offers at most [GameMode.voteChoices] names, the owner plus other players
      * drawn at random, shuffled so that the owner's place gives nothing away. When every player
-     * fits, they are all offered in the lobby's order, and the draw takes no random number.
+     * fits, they are all offered in the lobby's order, and the draw takes no random number. Those who
+     * dropped are not offered: their photos do not come up.
      */
     private fun drawChoices(state: Session, ownerId: String?): List<String> {
-        val ids = state.players.map { it.id }
+        val ids = state.presentPlayerIds()
         val limit = state.mode.voteChoices.coerceAtLeast(MIN_VOTE_CHOICES)
         if (ids.size <= limit) return ids
         val owner = listOfNotNull(ownerId?.takeIf { it in ids })
@@ -349,7 +437,8 @@ class GameEngine(
         val structure = state.mode.sessionStructure
         if (structure is MultiRoundTournament && state.roundNumber >= structure.totalRounds) return ended(state)
 
-        val available = state.pickPool.filter { it !in state.playedItemIds }
+        val available = state.pickPool
+            .filter { it !in state.playedItemIds && state.mediaOwners[it] !in state.photosAwayPlayerIds }
         if (available.isEmpty()) return ended(state)
 
         val nextItem = drawEvenly(available, state.mediaOwners)
