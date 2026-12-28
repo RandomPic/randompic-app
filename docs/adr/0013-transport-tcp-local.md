@@ -37,6 +37,10 @@ tranche sur des faits.
   l'un ou l'autre). Un seul écrivain par pair garde l'ordre des envois : l'en-tête d'une photo
   précède toujours la photo. Une photo ne réussit chez l'expéditeur qu'une fois confirmée : des
   octets écrits dans une socket peuvent ne jamais être lus.
+- **Un pair muet est parti.** Un téléphone hors de portée ou qui perd le Wi-Fi ne ferme rien : sans
+  trafic, TCP laisse l'autre côté attendre indéfiniment. Une fois connecté, chaque côté envoie un
+  « ping » toutes les 5 s et coupe le pair après 3 pings sans rien recevoir, soit 20 s au plus. Tout
+  message reçu compte, y compris un morceau de photo.
 - **Quitter** : l'écrivain envoie ce qui est en file, annule les photos en cours plutôt que de les
   finir, puis ferme ; un pair qui ne lit plus est coupé après 2 s.
 - **Tests** : la suite de contrat de l'ADR 0003 tourne sur ce client, avec la vraie cryptographie du

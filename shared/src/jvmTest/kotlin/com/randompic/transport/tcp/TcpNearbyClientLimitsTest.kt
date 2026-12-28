@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
 /**
  * The limits of [TcpNearbyClient] against a device on the same network (security review, issue
  * #172): a deadline for each handshake, a cap on connections waiting at once, and a budget of
- * requests that may end before the host answers them. Real handshakes (JDK), links in memory.
+ * requests that may end before the host answers them; and on a player who goes silent. Real handshakes (JDK), links in memory.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TcpNearbyClientLimitsTest {
@@ -88,12 +88,15 @@ class TcpNearbyClientLimitsTest {
     private class Events : NearbyListener {
         val requests = mutableListOf<String>()
         val disconnected = mutableListOf<String>()
+        var connected = 0
         override fun onEndpointFound(endpointId: String, endpointName: String) = Unit
         override fun onEndpointLost(endpointId: String) = Unit
         override fun onConnectionInitiated(endpointId: String, endpointName: String, authenticationDigits: String) {
             requests += endpointId
         }
-        override fun onConnectionResult(endpointId: String, outcome: ConnectionOutcome) = Unit
+        override fun onConnectionResult(endpointId: String, outcome: ConnectionOutcome) {
+            if (outcome == ConnectionOutcome.Accepted) connected++
+        }
         override fun onDisconnected(endpointId: String) {
             disconnected += endpointId
         }
@@ -203,6 +206,58 @@ class TcpNearbyClientLimitsTest {
 
         assertTrue(guestEnd.closed)
         assertEquals(1, failures.size)
+    }
+
+    /** A guest in a game with the host of [platform], as the host's client sees it. */
+    private suspend fun TestScope.playerOf(client: TcpNearbyClient, platform: ScriptedPlatform, events: Events): SecureLink {
+        val (caller, _) = connectTo(platform)
+        val guest = backgroundScope.async { SecureLink.initiate(caller, crypto, "Zoé") }
+        runCurrent()
+        client.acceptConnection(events.requests.last()) {}
+        guest.await().send(byteArrayOf(1)) // The guest's "accept".
+        runCurrent()
+        assertEquals(1, events.connected)
+        return guest.await()
+    }
+
+    @Test
+    fun aPlayerWhoGoesSilentIsGoneAfterThreePings() = runTest {
+        val (client, platform, events) = host()
+        playerOf(client, platform, events) // Out of range from here on: nothing closes the link.
+
+        advanceTimeBy(TCP_PING_EVERY_MS * (TCP_UNANSWERED_PINGS + 1) - 1)
+        runCurrent()
+        assertEquals(emptyList(), events.disconnected)
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(events.requests, events.disconnected)
+    }
+
+    @Test
+    fun aPlayerWhoSaysAnythingStays() = runTest {
+        val (client, platform, events) = host()
+        val guest = playerOf(client, platform, events)
+
+        repeat(10) {
+            advanceTimeBy(TCP_PING_EVERY_MS * TCP_UNANSWERED_PINGS)
+            runCurrent()
+            guest.send(byteArrayOf(3, 42))
+            runCurrent()
+        }
+
+        assertEquals(emptyList(), events.disconnected)
+    }
+
+    @Test
+    fun aPingIsAnswered() = runTest {
+        val (client, platform, events) = host()
+        val guest = playerOf(client, platform, events)
+        assertEquals(listOf<Byte>(1), guest.receive()?.toList(), "the host's accept")
+
+        guest.send(byteArrayOf(9))
+
+        assertEquals(listOf<Byte>(10), guest.receive()?.toList())
     }
 
     @Test

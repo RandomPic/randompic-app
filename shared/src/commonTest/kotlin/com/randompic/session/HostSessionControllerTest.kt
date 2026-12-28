@@ -794,7 +794,7 @@ class HostSessionControllerTest {
     }
 
     @Test
-    fun guestWhoLeavesIsRemovedAndNoLongerHoldsUpTheRound() = runTest {
+    fun guestWhoDropsNoLongerHoldsUpTheRoundAndLosesTheirPlaceAfterAWhile() = runTest {
         val room = room()
         val bob = join(room, "p-bob", "Bob")
         val carol = join(room, "p-carol", "Carol")
@@ -810,10 +810,120 @@ class HostSessionControllerTest {
         room.network.cut(room.hostTransport, carol.transport)
         advanceUntilIdle()
 
+        val waiting = room.host.state.value.session
+        assertEquals(SessionState.REVEAL, waiting.state)
+        assertEquals(listOf(alice.id, "p-bob", "p-carol"), waiting.players.map { it.id }, "she may come back")
+
+        advanceTimeBy(DEFAULT_COME_BACK_MS + 1)
+        advanceUntilIdle()
         val session = room.host.state.value.session
         assertEquals(listOf(alice.id, "p-bob"), session.players.map { it.id })
-        assertEquals(SessionState.REVEAL, session.state)
         assertEquals(session.viewFor(bob.playerId), bob.session)
+    }
+
+    // --- Coming back during a game (issue #236) -------------------------------------------------
+
+    /** Carol, with two photos, drops while Bob and Alice are in the first round, on Alice's photo. */
+    private fun TestScope.gameCarolDropsFrom(carolVotes: Boolean = false): Triple<Room, ScriptedGuest, ScriptedGuest> {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        val carol = join(room, "p-carol", "Carol")
+        repeat(4) { room.hostTransport.addLocalMedia("content://alice/a$it", photo(it + 1)) }
+        room.host.addLocalMedia(List(4) { "a$it" to "content://alice/a$it" }.toMap())
+        room.host.startGame()
+        advanceUntilIdle()
+        if (carolVotes) carol.vote(alice.id)
+        advanceUntilIdle()
+        room.network.cut(room.hostTransport, carol.transport)
+        advanceUntilIdle()
+        return Triple(room, bob, carol)
+    }
+
+    /** Carol's phone comes back as the app makes it: a new guest under the same player id. */
+    private fun TestScope.comesBack(room: Room, carol: ScriptedGuest): ScriptedGuest {
+        val again = ScriptedGuest(this, room.network.newDevice(), carol.playerId, carol.displayName)
+        again.requestToJoin(room.hostTransport)
+        room.host.acceptConnection(again.transport.endpointId)
+        advanceUntilIdle()
+        return again
+    }
+
+    @Test
+    fun aPlayerWhoComesBackFindsTheRoundOnScreenAndVotes() = runTest {
+        val (room, bob, carol) = gameCarolDropsFrom()
+        val roundOnScreen = room.host.state.value.session.currentRound!!.mediaItemId
+
+        val again = comesBack(room, carol)
+
+        assertEquals(emptyList(), again.byes)
+        assertEquals(room.host.state.value.session.viewFor("p-carol"), again.session)
+        assertEquals(roundOnScreen, again.session.currentRound?.mediaItemId)
+        assertNotNull(again.receivedMedia[roundOnScreen], "the photo is sent again")
+        room.host.submitVote(alice.id)
+        bob.vote(alice.id)
+        advanceUntilIdle()
+        assertEquals(SessionState.IN_ROUND, room.host.state.value.session.state, "her vote counts again")
+        again.vote(alice.id)
+        advanceUntilIdle()
+        assertEquals(SessionState.REVEAL, room.host.state.value.session.state)
+        assertEquals(1, room.host.state.value.session.scores["p-carol"])
+
+        // And her place no longer depends on the wait.
+        advanceTimeBy(DEFAULT_COME_BACK_MS * 2)
+        runCurrent()
+        assertTrue(room.host.state.value.session.players.any { it.id == "p-carol" })
+    }
+
+    @Test
+    fun aVoteCastBeforeTheCutStillCounts() = runTest {
+        val (room, bob, carol) = gameCarolDropsFrom(carolVotes = true)
+        room.host.submitVote(alice.id)
+        bob.vote(alice.id)
+        advanceUntilIdle()
+        assertEquals(1, room.host.state.value.session.scores["p-carol"])
+        assertEquals(1, comesBack(room, carol).session.scores["p-carol"], "her score waited for her")
+    }
+
+    @Test
+    fun aStrangerIsToldThatAGameIsOnAndCountsForNothing() = runTest {
+        val (room, _, _) = gameCarolDropsFrom()
+        val before = room.host.state.value.session
+
+        val dave = join(room, "p-dave", "Dave")
+        dave.importPhoto("d1", photo(9))
+        dave.sendManifest()
+        dave.vote(alice.id)
+        room.host.nextRound()
+        advanceUntilIdle()
+
+        assertEquals(listOf(HostSessionController.GAME_IN_PROGRESS), dave.byes)
+        assertTrue(dave.snapshots.isEmpty())
+        assertTrue(dave.receivedMedia.isEmpty(), "nor any photo")
+        val session = room.host.state.value.session
+        assertEquals(before.players, session.players)
+        assertEquals(before.pickPool, session.pickPool)
+        assertTrue("p-dave" !in session.currentRound!!.votes)
+    }
+
+    @Test
+    fun aPlayerWhoTookTooLongIsAStranger() = runTest {
+        val (room, _, carol) = gameCarolDropsFrom()
+        advanceTimeBy(DEFAULT_COME_BACK_MS + 1)
+        advanceUntilIdle()
+        assertEquals(listOf(HostSessionController.GAME_IN_PROGRESS), comesBack(room, carol).byes)
+    }
+
+    @Test
+    fun aGuestWhoSaysByeDuringAGameIsNotWaitedFor() = runTest {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        join(room, "p-carol", "Carol")
+        room.hostTransport.addLocalMedia("content://alice/a1", photo(1))
+        room.host.addLocalMedia(mapOf("a1" to "content://alice/a1"))
+        room.host.startGame()
+        bob.toHost(NetMessage.Bye("leaving"))
+        advanceUntilIdle()
+        assertEquals(listOf(alice.id, "p-carol"), room.host.state.value.session.players.map { it.id })
     }
 
     @Test
@@ -1030,7 +1140,7 @@ class HostSessionControllerTest {
         // Audit B4: the photo can no longer arrive, so the round is skipped instead of waiting for
         // its timer. Bob's photo was the only one: the game is over.
         val session = room.host.state.value.session
-        assertEquals(listOf(alice.id, "p-carol"), session.players.map { it.id })
+        assertEquals(setOf("p-bob"), session.awayPlayerIds)
         assertEquals(SessionState.ENDED, session.state)
         assertNull(room.host.state.value.currentRoundUri)
         assertNull(carol.receivedMedia["b1"])
