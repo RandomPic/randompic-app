@@ -30,11 +30,17 @@ fun RevealScreen(
     ownerName: String,
     isHost: Boolean,
     onNextRoundClicked: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    roundNumber: Int = 1,
+    /** Null in a game that plays every photo. */
+    totalRounds: Int? = null,
+    /** The host's way to end the game early (issue #234); null for the guests. */
+    onEndGameClicked: (() -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     ScreenBackground(modifier = modifier) {
         Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            RoundHeader(roundNumber, totalRounds, onEndGameClicked)
             Text(
                 text = stringResource(R.string.it_was),
                 style = MaterialTheme.typography.titleLarge,

@@ -16,6 +16,8 @@ struct GameRootView: View {
     @State var showingFilters = false
     @State var showingLicenses = false
     @State var reporting = false
+    /// The host asked to end the game (issue #234), and is asked to confirm.
+    @State var endingGame = false
 
     var body: some View {
         let state = model.state
@@ -49,6 +51,16 @@ struct GameRootView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(libraryExplanation)
+        }
+        .alert("End the game now?", isPresented: $endingGame) {
+            Button("End the game", role: .destructive) { model.controller.endGame() }
+            Button("Keep playing", role: .cancel) {}
+        } message: {
+            Text("The game stops for everyone, with the scores as they are now.")
+        }
+        // The game goes on behind the question: it closes by itself if the last round ends meanwhile.
+        .onChange(of: isPlaying(state)) { playing in
+            if !playing { endingGame = false }
         }
         .photosPicker(isPresented: $picking, selection: $picked, matching: .images, photoLibrary: .shared())
         .onChange(of: picked) { items in
@@ -97,6 +109,15 @@ struct GameRootView: View {
             if model.state.session?.state == .lobby { model.startLibraryAnalysis() }
         }
         .preferredColorScheme(.dark)
+    }
+
+    /// During a round or its result.
+    private func isPlaying(_ state: GameUiState) -> Bool {
+        state.session?.state == .inRound || state.session?.state == .reveal
+    }
+
+    private func progress(of session: Session) -> RoundProgress {
+        RoundProgress(number: Int(session.roundNumber), total: session.mode.totalRounds?.intValue)
     }
 
     /// Changes when the lobby opens or closes, or when the left-out categories change.
@@ -191,7 +212,9 @@ struct GameRootView: View {
                         onRenewalDeclined: { controller.declineRenewal() },
                         canInviteEveryone: state.canOfferRenewal,
                         everyoneInvited: state.renewalOfferedToEveryone,
-                        onInviteEveryone: { controller.offerRenewalToEveryone() }
+                        onInviteEveryone: { controller.offerRenewalToEveryone() },
+                        rounds: session.mode.totalRounds?.intValue,
+                        onRoundsChanged: { controller.changeRounds(totalRounds: Int32($0)) }
                     )
                 }
             case .inRound:
@@ -201,7 +224,9 @@ struct GameRootView: View {
                     options: session.voteOptions().map { PlayerLine(id: $0.id, name: $0.displayName) },
                     hasVoted: state.hasVoted,
                     deadlineMs: session.currentRound?.deadlineAtMs?.int64Value,
-                    onVote: { controller.submitVote(guessedOwnerId: $0) }
+                    onVote: { controller.submitVote(guessedOwnerId: $0) },
+                    progress: progress(of: session),
+                    onEndGame: state.isHost ? { endingGame = true } : nil
                 )
             case .reveal:
                 let ownerId = session.currentRound?.revealedOwnerId
@@ -209,7 +234,9 @@ struct GameRootView: View {
                     photoURI: state.currentRoundUri,
                     ownerName: session.players.first { $0.id == ownerId }?.displayName ?? String(localized: "Unknown"),
                     isHost: state.isHost,
-                    onNext: { controller.nextRound() }
+                    onNext: { controller.nextRound() },
+                    progress: progress(of: session),
+                    onEndGame: state.isHost ? { endingGame = true } : nil
                 )
             default:
                 ScoreView(

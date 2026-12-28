@@ -15,6 +15,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.randompic.android.ui.ConnectionConfirmDialog
+import com.randompic.android.ui.EndGameDialog
 import com.randompic.android.ui.ImportFiltersDialog
 import com.randompic.android.ui.LicensesScreen
 import com.randompic.android.ui.LobbyScreen
@@ -91,10 +92,16 @@ class GameScreensScreenshotTest {
 
     @Composable
     private fun RoundWhileThePhotoArrives() =
-        RoundScreen(null, "m1", listOf(alice, bob, chloe), hasVoted = false, secondsRemaining = 12, onVoteSubmitted = {})
+        RoundScreen(
+            null, "m1", listOf(alice, bob, chloe), hasVoted = false, secondsRemaining = 12, onVoteSubmitted = {},
+            roundNumber = 3, totalRounds = 10, onEndGameClicked = {}
+        )
 
     @Composable
-    private fun RevealForTheHost() = RevealScreen(null, "Bob", isHost = true, onNextRoundClicked = {})
+    private fun RevealForTheHost() = RevealScreen(
+        null, "Bob", isHost = true, onNextRoundClicked = {},
+        roundNumber = 3, totalRounds = 10, onEndGameClicked = {}
+    )
 
     @Composable
     private fun Scores() = ScoreScreen(
@@ -142,6 +149,15 @@ class GameScreensScreenshotTest {
             endpoints = listOf(DiscoveredEndpoint("e1", "Alice's game"), DiscoveredEndpoint("e2", "Chloé's game")),
             {}, {}, {}, {}, {}
         )
+    }
+
+    /** The host's question before the game ends for everyone (issue #234). */
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR)
+    fun endGameDialogInFrench() {
+        compose.setContent { RandomPicTheme { EndGameDialog(onConfirm = {}, onDismiss = {}) } }
+        compose.waitForIdle()
+        reportingScreenshotFailure("end_game_dialog_fr") { captureScreenRoboImage(referencePath("end_game_dialog_fr")) }
     }
 
     @Test
@@ -269,7 +285,10 @@ class GameScreensScreenshotTest {
         val uri = samplePhoto().toURI().toString()
         compose.setContent {
             RandomPicTheme {
-                RoundScreen(uri, "m1", listOf(alice, bob, chloe), hasVoted = false, secondsRemaining = 12, onVoteSubmitted = {})
+                RoundScreen(
+                    uri, "m1", listOf(alice, bob, chloe), hasVoted = false, secondsRemaining = 12, onVoteSubmitted = {},
+                    roundNumber = 3, totalRounds = 10, onEndGameClicked = {}
+                )
             }
         }
         // The photo is decoded off the main thread: wait until it replaces the placeholder.
@@ -281,7 +300,10 @@ class GameScreensScreenshotTest {
 
     @Test
     fun roundAfterVoting() = capture("round_voted") {
-        RoundScreen(null, "m1", listOf(alice, bob), hasVoted = true, secondsRemaining = 3, onVoteSubmitted = {})
+        RoundScreen(
+            null, "m1", listOf(alice, bob), hasVoted = true, secondsRemaining = 3, onVoteSubmitted = {},
+            roundNumber = 3, totalRounds = 10
+        )
     }
 
     @Test
@@ -289,7 +311,10 @@ class GameScreensScreenshotTest {
 
     @Test
     fun revealForAGuest() = capture("reveal_guest") {
-        RevealScreen(null, "Bob", isHost = false, onNextRoundClicked = {})
+        RevealScreen(
+            null, "Bob", isHost = false, onNextRoundClicked = {},
+            roundNumber = 3, totalRounds = 10
+        )
     }
 
     @Test

@@ -9,6 +9,7 @@ import com.randompic.media.MediaPreparer
 import com.randompic.media.NoClassifier
 import com.randompic.media.PhotoClassifier
 import com.randompic.model.MIN_PHOTOS_RANGE
+import com.randompic.model.ROUNDS_RANGE
 import com.randompic.session.ClientSession
 import com.randompic.session.ClientSessionController
 import com.randompic.session.DEFAULT_REVEAL_HOLD_MS
@@ -33,6 +34,12 @@ val MIN_PHOTOS_LOWEST: Int get() = MIN_PHOTOS_RANGE.first
 
 /** The highest minimum of photos the host can set (decision D1). */
 val MIN_PHOTOS_HIGHEST: Int get() = MIN_PHOTOS_RANGE.last
+
+/** The fewest rounds the host can set (issue #234). */
+val ROUNDS_LOWEST: Int get() = ROUNDS_RANGE.first
+
+/** The most rounds the host can set (issue #234). */
+val ROUNDS_HIGHEST: Int get() = ROUNDS_RANGE.last
 
 /** Wall-clock time in milliseconds. */
 fun iosNowMs(): Long = (NSDate().timeIntervalSince1970 * 1000).toLong()

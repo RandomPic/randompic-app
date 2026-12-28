@@ -82,6 +82,11 @@
     <string name="analysis_again">Sort again</string>
     <string name="analysis_clear">Forget the sorting</string>
     <string name="minimum_photos">At least %1$d photos each</string>
+    <string name="rounds">%1$d rounds</string>
+    <string name="fewer_photos">Fewer photos</string>
+    <string name="more_photos">More photos</string>
+    <string name="fewer_rounds">Fewer rounds</string>
+    <string name="more_rounds">More rounds</string>
     <string name="game_mode">Game Mode</string>
     <string name="mode_button">Mode: %1$s</string>
     <!-- The presets of GameModePresets, by name: the name itself also travels between phones. -->
@@ -121,6 +126,13 @@
     <string name="owner_photo">%1$s’s photo!</string>
     <string name="revealed_photo">Revealed photo</string>
     <string name="next_round">NEXT ROUND</string>
+    <string name="round_number_of">Round %1$d of %2$d</string>
+    <string name="round_number">Round %1$d</string>
+    <string name="end_game_button">End game</string>
+    <string name="end_game">End the game</string>
+    <string name="end_game_title">End the game now?</string>
+    <string name="end_game_body">The game stops for everyone, with the scores as they are now.</string>
+    <string name="keep_playing">Keep playing</string>
     <string name="waiting_for_host">Waiting for host…</string>
     <string name="unknown_player">Unknown</string>
 

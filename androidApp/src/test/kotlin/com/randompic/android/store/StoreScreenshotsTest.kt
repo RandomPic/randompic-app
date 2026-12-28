@@ -70,12 +70,18 @@ abstract class StoreScreenshotsTest(private val language: String) {
 
     @Test
     fun round() = capture("1-round", waitForThePhoto = true) {
-        RoundScreen(photo, "m1", players, hasVoted = false, secondsRemaining = 9, onVoteSubmitted = {})
+        RoundScreen(
+            photo, "m1", players, hasVoted = false, secondsRemaining = 9, onVoteSubmitted = {},
+            roundNumber = 3, totalRounds = 10, onEndGameClicked = {}
+        )
     }
 
     @Test
     fun reveal() = capture("2-reveal", waitForThePhoto = true) {
-        RevealScreen(photo, chloe.displayName, isHost = true, onNextRoundClicked = {})
+        RevealScreen(
+            photo, chloe.displayName, isHost = true, onNextRoundClicked = {},
+            roundNumber = 3, totalRounds = 10, onEndGameClicked = {}
+        )
     }
 
     @Test

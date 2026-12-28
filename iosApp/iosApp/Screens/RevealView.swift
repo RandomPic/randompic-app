@@ -7,11 +7,15 @@ struct RevealView: View {
     let ownerName: String
     let isHost: Bool
     let onNext: () -> Void
+    var progress = RoundProgress(number: 1)
+    /// The host's way to end the game early (issue #234); nil for the guests.
+    var onEndGame: (() -> Void)?
 
     var body: some View {
         ScreenBackground {
             Page {
                 VStack(spacing: 0) {
+                    RoundHeader(progress: progress, onEndGame: onEndGame)
                     Text("It was…").font(.title2).foregroundStyle(Palette.textSecondary).wrapping().padding(.vertical, 16)
                     Text("\(ownerName)’s photo!").bigTitle(size: 40).multilineTextAlignment(.center).wrapping()
                     Spacer().frame(height: 32)

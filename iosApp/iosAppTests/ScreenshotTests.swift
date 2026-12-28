@@ -101,19 +101,24 @@ final class ScreenshotTests: XCTestCase {
     func testRound() throws {
         try verify("round", RoundView(
             photoURI: Self.photo, roundKey: "m1", options: players, hasVoted: false,
-            deadlineMs: 1_012_000, onVote: { _ in }, now: { Date(timeIntervalSince1970: 1_000) }
+            deadlineMs: 1_012_000, onVote: { _ in }, now: { Date(timeIntervalSince1970: 1_000) },
+            progress: RoundProgress(number: 3, total: 10), onEndGame: {}
         ))
     }
 
     func testRoundAfterTheVote() throws {
         try verify("round_voted", RoundView(
             photoURI: Self.photo, roundKey: "m1", options: players, hasVoted: true,
-            deadlineMs: 1_004_000, onVote: { _ in }, now: { Date(timeIntervalSince1970: 1_000) }
+            deadlineMs: 1_004_000, onVote: { _ in }, now: { Date(timeIntervalSince1970: 1_000) },
+            progress: RoundProgress(number: 3, total: 10)
         ))
     }
 
     func testReveal() throws {
-        try verify("reveal", RevealView(photoURI: Self.photo, ownerName: "Ana", isHost: true, onNext: {}))
+        try verify("reveal", RevealView(
+            photoURI: Self.photo, ownerName: "Ana", isHost: true, onNext: {},
+            progress: RoundProgress(number: 3, total: 10), onEndGame: {}
+        ))
     }
 
     func testScores() throws {
@@ -249,7 +254,8 @@ final class ScreenshotTests: XCTestCase {
     func testRoundWithLargeText() throws {
         try verify("round_large_text", RoundView(
             photoURI: Self.photo, roundKey: "m1", options: players, hasVoted: false,
-            deadlineMs: 1_012_000, onVote: { _ in }, now: { Date(timeIntervalSince1970: 1_000) }
+            deadlineMs: 1_012_000, onVote: { _ in }, now: { Date(timeIntervalSince1970: 1_000) },
+            progress: RoundProgress(number: 3, total: 10), onEndGame: {}
         ), typeSize: .accessibility3)
     }
 
@@ -333,7 +339,8 @@ final class ScreenshotTests: XCTestCase {
         LobbyView(
             players: lobbyPlayers, isHost: isHost, modeName: "Competitive", modeNames: ["Casual", "Competitive", "Champion"],
             minimum: 20, canStart: false, onStart: {}, onModeSelected: { _ in }, onMinimumChanged: { _ in }, onLeave: {},
-            onChoosePhotos: {}, onFilters: {}, canChoosePhotos: canChoosePhotos, preparation: preparation, renewal: renewal
+            onChoosePhotos: {}, onFilters: {}, canChoosePhotos: canChoosePhotos, preparation: preparation, renewal: renewal,
+            rounds: 10
         )
     }
 

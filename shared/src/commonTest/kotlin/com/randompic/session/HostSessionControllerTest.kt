@@ -8,6 +8,7 @@ import com.randompic.game.withoutMinimum
 import com.randompic.model.FALLBACK_DISPLAY_NAME
 import com.randompic.model.MAX_DISPLAY_NAME_LENGTH
 import com.randompic.model.SessionState
+import com.randompic.model.totalRounds
 import com.randompic.protocol.NetMessage
 import com.randompic.transport.MAX_MEDIA_BYTES
 import com.randompic.transport.TransportEvent
@@ -694,6 +695,43 @@ class HostSessionControllerTest {
         advanceTimeBy(10_000)
         runCurrent()
         assertEquals(closed, room.host.state.value.session)
+    }
+
+    @Test
+    fun endingTheGameTakesEveryoneToTheScoresAndDisarmsTheTimers() = runTest {
+        val (room, bob) = twoPlayerGame(revealHoldMs = 5_000)
+        everyoneVotes(room, bob)
+        assertEquals(SessionState.REVEAL, room.host.state.value.session.state)
+
+        room.host.endGame()
+        advanceTimeBy(1_000)
+        runCurrent()
+        val ended = room.host.state.value.session
+        assertEquals(SessionState.ENDED, ended.state)
+        assertEquals(SessionState.ENDED, bob.snapshots.last().state)
+        assertEquals(ended.scores, bob.snapshots.last().scores)
+
+        // Neither the wait on the result nor a round's timer moves the game on.
+        advanceTimeBy(600_000)
+        runCurrent()
+        assertEquals(ended, room.host.state.value.session)
+
+        room.host.returnToLobby()
+        room.host.startGame()
+        room.host.endGame()
+        advanceTimeBy(600_000)
+        runCurrent()
+        assertEquals(SessionState.ENDED, room.host.state.value.session.state)
+    }
+
+    @Test
+    fun theRoundsTheHostSetsReachEveryone() = runTest {
+        val room = room()
+        val bob = join(room, "p-bob", "Bob")
+        room.host.changeRounds(15)
+        advanceUntilIdle()
+        assertEquals(15, room.host.state.value.session.mode.totalRounds)
+        assertEquals(15, bob.snapshots.last().mode.totalRounds)
     }
 
     @Test

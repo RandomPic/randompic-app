@@ -19,11 +19,17 @@ interface HostSession {
 
     /** Sets the photos each player must bring, within [com.randompic.model.MIN_PHOTOS_RANGE]. */
     fun changeMinimumPhotos(minCount: Int)
+
+    /** Sets the rounds of the next game, within [com.randompic.model.ROUNDS_RANGE]. */
+    fun changeRounds(totalRounds: Int)
     fun canStart(): Boolean
     fun startGame()
     fun submitVote(guessedOwnerId: String)
     fun nextRound()
     fun returnToLobby()
+
+    /** Ends the game now: everyone goes to the scores, and the session stays open (issue #234). */
+    fun endGame()
 
     /** Offers every player, the host included, to add new photos; once between two games (spec §4). */
     fun offerRenewal()

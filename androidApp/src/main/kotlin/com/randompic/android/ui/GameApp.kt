@@ -34,6 +34,7 @@ import com.randompic.game.voteOptions
 import com.randompic.licenses.OpenSourceNotices
 import com.randompic.model.NoScoring
 import com.randompic.model.SessionState
+import com.randompic.model.totalRounds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -97,6 +98,10 @@ fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
     LaunchedEffect(inLobby, state.importFilters.excludedCategories) {
         if (inLobby) gallerySource(context)?.let(viewModel::startGalleryAnalysis)
     }
+    // The host asked to end the game (issue #234), and is asked to confirm.
+    var endingGame by remember { mutableStateOf(false) }
+    val inGame = state.session?.state == SessionState.IN_ROUND || state.session?.state == SessionState.REVEAL
+    LaunchedEffect(inGame) { if (!inGame) endingGame = false }
     LaunchedEffect(permissionsDenied) {
         if (permissionsDenied) {
             snackbar.showSnackbar(resources.getString(R.string.permissions_denied))
@@ -140,6 +145,18 @@ fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
         state.pendingConnection?.let { pending ->
             ConnectionConfirmDialog(pending, viewModel::acceptConnection, viewModel::rejectConnection)
         }
+
+        // The game goes on behind the question: it closes by itself if the last round ends meanwhile.
+        if (endingGame && inGame) {
+            EndGameDialog(
+                onConfirm = {
+                    endingGame = false
+                    viewModel.endGame()
+                },
+                onDismiss = { endingGame = false }
+            )
+        }
+        val askToEndGame: (() -> Unit)? = if (state.isHost) ({ endingGame = true }) else null
 
         val modifier = Modifier.padding(padding)
         val session = state.session
@@ -206,6 +223,7 @@ fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
                         onBackClicked = viewModel::leaveSession,
                         modifier = modifier,
                         onMinimumPhotosChanged = viewModel::changeMinimumPhotos,
+                        onRoundsChanged = viewModel::changeRounds,
                         onFiltersClicked = openFilters,
                         canChoosePhotos = state.canChoosePhotos,
                         photoPreparation = state.photoPreparation,
@@ -226,7 +244,10 @@ fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
                 hasVoted = state.hasVoted,
                 secondsRemaining = rememberSecondsRemaining(session.currentRound?.deadlineAtMs),
                 onVoteSubmitted = viewModel::submitVote,
-                modifier = modifier
+                modifier = modifier,
+                roundNumber = session.roundNumber,
+                totalRounds = session.mode.totalRounds,
+                onEndGameClicked = askToEndGame
             )
 
             SessionState.REVEAL -> {
@@ -237,7 +258,10 @@ fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
                         ?: stringResource(R.string.unknown_player),
                     isHost = state.isHost,
                     onNextRoundClicked = viewModel::nextRound,
-                    modifier = modifier
+                    modifier = modifier,
+                    roundNumber = session.roundNumber,
+                    totalRounds = session.mode.totalRounds,
+                    onEndGameClicked = askToEndGame
                 )
             }
 

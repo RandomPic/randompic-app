@@ -4,12 +4,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -21,6 +25,7 @@ import com.randompic.media.AlbumSummary
 import com.randompic.media.ImportFilters
 import com.randompic.media.ImportPeriod
 import com.randompic.model.GameMode
+import com.randompic.model.MultiRoundTournament
 import com.randompic.model.Player
 import org.junit.Rule
 import org.junit.Test
@@ -43,19 +48,25 @@ class AccessibleChoicesTest {
     private val bob = Player("bob", "Bob", "e1", isHost = false)
     private val isARadioButton = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
 
-    private fun lobby(onModeChanged: (GameMode) -> Unit = {}) = compose.setContent {
+    private fun lobby(
+        isHost: Boolean = true,
+        mode: GameMode = GameModePresets.Competitive,
+        onRoundsChanged: (Int) -> Unit = {},
+        onModeChanged: (GameMode) -> Unit = {}
+    ) = compose.setContent {
         RandomPicTheme {
             LobbyScreen(
                 players = listOf(alice, bob),
                 manifestSizes = mapOf("alice" to 3, "bob" to 2),
-                isHost = true,
-                currentMode = GameModePresets.Competitive,
+                isHost = isHost,
+                currentMode = mode,
                 modes = GameModePresets.beta,
                 canStart = false,
                 onChoosePhotosClicked = {},
                 onStartGameClicked = {},
                 onModeChanged = onModeChanged,
-                onBackClicked = {}
+                onBackClicked = {},
+                onRoundsChanged = onRoundsChanged
             )
         }
     }
@@ -84,6 +95,37 @@ class AccessibleChoicesTest {
         compose.onNodeWithText("Casual").performClick()
 
         assertEquals(listOf(GameModePresets.Casual), chosen)
+    }
+
+    private fun withRounds(rounds: Int) =
+        GameModePresets.Competitive.copy(sessionStructure = MultiRoundTournament(rounds))
+
+    @Test
+    fun theHostMovesTheRoundsByFivesWithButtonsThatSayWhatTheyDo() {
+        val chosen = mutableListOf<Int>()
+        lobby(onRoundsChanged = { chosen += it })
+        compose.onNodeWithText("10 rounds").assertIsDisplayed()
+
+        compose.onNodeWithContentDescription("More rounds").performClick()
+        compose.onNodeWithContentDescription("Fewer rounds").performClick()
+
+        assertEquals(listOf(15, 5), chosen)
+        compose.onNodeWithContentDescription("More photos").assertIsEnabled()
+        compose.onNodeWithContentDescription("Fewer photos").assertIsEnabled()
+    }
+
+    @Test
+    fun theRoundsStopAtTheirBounds() {
+        lobby(mode = withRounds(20))
+        compose.onNodeWithTag(TestTags.MORE_ROUNDS).assertIsNotEnabled()
+        compose.onNodeWithTag(TestTags.FEWER_ROUNDS).assertIsEnabled()
+    }
+
+    @Test
+    fun aGuestReadsTheRoundsButCannotChangeThem() {
+        lobby(isHost = false, mode = withRounds(15))
+        compose.onNodeWithText("15 rounds").assertIsDisplayed()
+        compose.onNodeWithTag(TestTags.MORE_ROUNDS).assertDoesNotExist()
     }
 
     @Test

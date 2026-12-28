@@ -193,6 +193,33 @@ final class RandomPicUITests: XCTestCase {
         XCTAssertTrue(issues.isEmpty, "accessibility issues:\n" + issues.joined(separator: "\n"))
     }
 
+    /// The host ends a game during its first round (issue #234): they are asked first, and may keep
+    /// playing; once they confirm, the scores come up.
+    func testTheHostEndsTheGameEarly() {
+        openLobby()
+        let start = app.buttons["start_game"]
+        XCTAssertTrue(wait(until: NSPredicate(format: "isEnabled == true"), on: start, timeout: 30))
+        XCTAssertTrue(app.staticTexts["10 rounds"].exists, "the default")
+        app.buttons["Fewer rounds"].tap()
+        XCTAssertTrue(app.staticTexts["5 rounds"].waitForExistence(timeout: 10))
+        start.tap()
+
+        let end = app.buttons["end_game"]
+        XCTAssertTrue(end.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["Round 1 of 5"].exists)
+        end.tap()
+        let question = app.alerts["End the game now?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 10))
+        question.buttons["Keep playing"].tap()
+        XCTAssertTrue(waitUntilGone(question, timeout: 10))
+        XCTAssertFalse(app.staticTexts["Final Scores"].exists, "the game goes on")
+
+        end.tap()
+        XCTAssertTrue(question.waitForExistence(timeout: 10))
+        question.buttons["End the game"].tap()
+        XCTAssertTrue(app.staticTexts["Final Scores"].waitForExistence(timeout: 30))
+    }
+
     // MARK: - Accessibility (issue #52)
 
     func testTheMainScreensPassTheAccessibilityAudit() throws {
