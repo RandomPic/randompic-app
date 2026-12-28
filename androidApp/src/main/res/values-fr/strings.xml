@@ -17,8 +17,9 @@
     <string name="error_not_enough_photos">Pas assez de photos importées pour lancer ce mode.</string>
     <string name="error_players_short_of_photos">Pas assez de photos pour commencer : il en manque à %1$s.</string>
     <string name="error_connection_declined">La connexion a été refusée.</string>
-    <string name="error_host_lost">La connexion à l’hôte est perdue.</string>
+    <string name="error_host_lost">La connexion à l’hôte est perdue. Si la partie continue, rejoins-la pour reprendre ta place.</string>
     <string name="error_host_ended">L’hôte a mis fin à la partie.</string>
+    <string name="error_game_in_progress">Cette partie a déjà commencé. Rejoins-la quand elle sera revenue au salon.</string>
     <string name="error_player_rejected">L’hôte a refusé ce téléphone. Essaie de rejoindre à nouveau.</string>
     <string name="error_radio">Impossible d’utiliser la radio. Vérifie que le Bluetooth et le Wi-Fi sont activés.</string>
     <string name="error_connection">La connexion a échoué. Réessaie.</string>

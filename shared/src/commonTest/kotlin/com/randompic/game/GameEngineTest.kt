@@ -825,4 +825,106 @@ class GameEngineTest {
         assertEquals(round.choices.dropLast(1), withoutOne.voteOptions().map { it.id }, "a player who left is not offered")
         assertEquals(s.players, s.copy(currentRound = round.copy(choices = emptyList())).voteOptions())
     }
+
+    // --- Players who drop and come back (issue #236) ----------------------------
+
+    /** Three players with two photos each, in the first round. */
+    private fun inFirstRound(): Session {
+        var s = session(players = listOf(host, p2, p3))
+        listOf("host1" to "h", "p2" to "b", "p3" to "c").forEach { (id, letter) ->
+            s = engine.reduce(s, GameEvent.ManifestReceived(id, listOf("${letter}1", "${letter}2")))
+        }
+        return engine.reduce(s, GameEvent.StartSession)
+    }
+
+    private fun Session.ownerOnScreen(): String = mediaOwners.getValue(currentRound!!.mediaItemId)
+
+    @Test
+    fun aPlayerAwayKeepsTheirPlaceAndIsNotWaitedFor() {
+        var s = inFirstRound()
+        val away = s.players.first { it.id != s.ownerOnScreen() }.id
+        s = engine.reduce(s, GameEvent.PlayerAway(away))
+        assertEquals(3, s.players.size)
+        s.players.filter { it.id != away }.forEach { s = engine.reduce(s, GameEvent.VoteSubmitted(it.id, s.ownerOnScreen(), 10)) }
+        assertEquals(SessionState.REVEAL, s.state)
+
+        // Neither their photos nor their name come up while they are away.
+        s = engine.reduce(s, GameEvent.NextRound)
+        while (s.state == SessionState.IN_ROUND) {
+            assertTrue(s.ownerOnScreen() != away)
+            assertTrue(away !in s.currentRound!!.choices)
+            s = engine.reduce(engine.reduce(s, GameEvent.TimeExpired), GameEvent.NextRound)
+        }
+        assertEquals(SessionState.ENDED, s.state)
+        assertTrue(s.pickPool.any { it !in s.playedItemIds }, "their photos waited for them")
+    }
+
+    @Test
+    fun thePhotosAPlayerStillHasComeBackWithThem() {
+        var s = inFirstRound()
+        val away = s.players.first { it.id != s.ownerOnScreen() }.id
+        val (still, lost) = s.pickPool.filter { s.mediaOwners[it] == away }
+        s = engine.reduce(s, GameEvent.PlayerAway(away))
+        s = engine.reduce(s, GameEvent.ManifestReceived(away, listOf(still)))
+        assertTrue(away in s.photosAwayPlayerIds, "not before they are back")
+
+        s = engine.reduce(s, GameEvent.PlayerJoined(s.players.first { it.id == away }))
+        assertTrue(s.awayPlayerIds.isEmpty())
+        s = engine.reduce(s, GameEvent.ManifestReceived(away, listOf(still, "new")))
+        assertTrue(s.photosAwayPlayerIds.isEmpty())
+        assertEquals(away, s.mediaOwners[still])
+        assertFalse(lost in s.mediaOwners || lost in s.pickPool)
+        assertFalse("new" in s.pickPool, "new photos wait for the lobby")
+        assertEquals(1, s.manifestSizes[away])
+
+        assertEquals(s, engine.reduce(s, GameEvent.ManifestReceived(away, listOf("late"))), "once only")
+    }
+
+    @Test
+    fun theRoundOfAPlayerAwayGoesOnIfTheHostHasTheirPhoto() {
+        val s = inFirstRound()
+        val owner = s.ownerOnScreen()
+        val photo = s.currentRound!!.mediaItemId
+        assertEquals(photo, engine.reduce(s, GameEvent.PlayerAway(owner)).currentRound?.mediaItemId)
+
+        val skipped = engine.reduce(s, GameEvent.PlayerAway(owner, roundPhotoLost = true))
+        assertTrue(skipped.currentRound!!.mediaItemId != photo)
+        assertEquals(1, skipped.roundNumber)
+    }
+
+    @Test
+    fun thoseStillAwayLeaveWithTheGame() {
+        var s = inFirstRound()
+        val away = s.players.first { !it.isHost }.id
+        s = engine.reduce(s, GameEvent.PlayerAway(away))
+        s = engine.reduce(engine.reduce(s, GameEvent.TimeExpired), GameEvent.ReturnToLobby)
+        assertEquals(SessionState.LOBBY, s.state)
+        assertTrue(s.players.none { it.id == away })
+        assertTrue(s.mediaOwners.values.none { it == away })
+        assertTrue(s.pickPool.all { it in s.mediaOwners })
+        assertFalse(away in s.manifestSizes)
+        assertTrue(s.awayPlayerIds.isEmpty() && s.photosAwayPlayerIds.isEmpty())
+    }
+
+    @Test
+    fun aPhotoPlayedBeforeItsOwnerLeftIsNotInTheNextGame() {
+        var s = inFirstRound()
+        while (s.ownerOnScreen() != "p2") s = engine.reduce(engine.reduce(s, GameEvent.TimeExpired), GameEvent.NextRound)
+        s = engine.reduce(s, GameEvent.TimeExpired)
+        s = engine.reduce(s, GameEvent.PlayerLeft("p2"))
+        s = engine.reduce(s, GameEvent.ReturnToLobby)
+        assertTrue(s.mediaOwners.values.none { it == "p2" })
+        assertTrue(s.pickPool.all { it in s.mediaOwners }, "nobody could send it")
+    }
+
+    @Test
+    fun onlyThePlayersOfTheGameCountInIt() {
+        val s = inFirstRound()
+        val stranger = Player("p9", "Stranger", "e9", isHost = false)
+        assertEquals(s, engine.reduce(s, GameEvent.PlayerJoined(stranger)))
+        assertEquals(s, engine.reduce(s, GameEvent.ManifestReceived("p9", listOf("x1"))))
+        assertEquals(s, engine.reduce(s, GameEvent.VoteSubmitted("p9", s.ownerOnScreen(), 10)))
+        val lobby = session(players = listOf(host))
+        assertEquals(lobby, engine.reduce(lobby, GameEvent.ManifestReceived("p9", listOf("x1"))))
+    }
 }
