@@ -8,6 +8,7 @@ import com.randompic.model.GameMode
 import com.randompic.model.Player
 import com.randompic.model.Session
 import com.randompic.model.SessionState
+import com.randompic.model.distinctDisplayName
 import com.randompic.protocol.NetMessage
 import com.randompic.transport.IncomingMediaFilter
 import com.randompic.transport.PendingConnection
@@ -143,6 +144,9 @@ class HostSessionController(
     private val mediaUris = mutableMapOf<String, String>()
     private val endpointToPlayer = mutableMapOf<String, String>()
     private val playerToEndpoint = mutableMapOf<String, String>()
+
+    /** playerId -> the name the player asked for and the one the room sees, kept if they come back. */
+    private val namesGiven = mutableMapOf<String, Pair<String, String>>()
 
     private var eventsJob: Job? = null
     private var roundTimerJob: Job? = null
@@ -426,12 +430,23 @@ class HostSessionController(
             GameEvent.PlayerJoined(
                 Player(
                     id = hello.playerId,
-                    displayName = displayableName(hello.displayName),
+                    displayName = nameFor(hello.playerId, displayableName(hello.displayName)),
                     deviceEndpointId = endpointId,
                     isHost = false
                 )
             )
         )
+    }
+
+    /**
+     * The name the room sees for [playerId]: the one they [asked] for, told apart from the other
+     * players' (issue #239). The host decides, so every phone shows the same. Someone who comes back
+     * keeps theirs, unless another player took it meanwhile.
+     */
+    private fun nameFor(playerId: String, asked: String): String {
+        val others = _state.value.session.players.filter { it.id != playerId }.map { it.displayName }
+        val before = namesGiven[playerId]?.takeIf { it.first == asked }?.second
+        return distinctDisplayName(before ?: asked, others).also { namesGiven[playerId] = asked to it }
     }
 
     private fun onMediaReceived(fromEndpointId: String, mediaId: String, localUri: String) {

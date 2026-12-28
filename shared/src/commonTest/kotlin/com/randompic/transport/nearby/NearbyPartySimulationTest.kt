@@ -9,7 +9,9 @@ import com.randompic.session.HostSessionController
 import com.randompic.session.LocalPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -104,5 +106,39 @@ class NearbyPartySimulationTest {
         assertEquals(ClientPhase.ENDED, guest.state.value.phase)
         assertEquals(emptyList(), receivedFiles("guest"))
         assertEquals(emptyList(), receivedFiles("host"))
+    }
+
+    @Test
+    fun aPhotoRightBehindItsRoundIsTakenEvenIfTheGuestsScreenIsBusy() = runTest(UnconfinedTestDispatcher()) {
+        // On a phone, the radio's thread gets the round, then its photo's header, before the main
+        // thread has looked at either: the photo was refused, and the round had no photo.
+        val clock = { testScheduler.currentTime }
+        val host = HostSessionController(
+            transport("host", backgroundScope), backgroundScope, LocalPlayer("alice", "Alice"), clock,
+            mode = GameModePresets.Competitive.copy(importConstraint = NoConstraint)
+        )
+        val busyScreen = CoroutineScope(backgroundScope.coroutineContext + StandardTestDispatcher(testScheduler))
+        val guest = ClientSessionController(transport("guest", backgroundScope), busyScreen, LocalPlayer("bob", "Bob"), clock = clock)
+        host.start()
+        guest.start()
+        guest.join("host")
+        runCurrent()
+        guest.acceptConnection()
+        host.acceptConnection("guest")
+        runCurrent()
+        host.addLocalMedia(listOf("h1", "h2").associateWith { photo("host", it, it.encodeToByteArray()) })
+
+        host.startGame()
+        repeat(2) {
+            runCurrent()
+            val mediaId = host.state.value.session.currentRound!!.mediaItemId
+            assertEquals(mediaId, guest.state.value.session?.currentRound?.mediaItemId)
+            assertContentEquals(mediaId.encodeToByteArray(), guest.state.value.currentRoundUri?.let { read("guest", it) })
+            host.submitVote("alice")
+            guest.submitVote("alice")
+            runCurrent()
+            host.nextRound()
+        }
+        host.close()
     }
 }

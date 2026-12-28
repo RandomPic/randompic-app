@@ -152,8 +152,9 @@ struct LobbyView: View {
                 .padding(.top, 24).padding(.bottom, 8)
             Text("Waiting for players to join…").foregroundStyle(Palette.textSecondary).multilineTextAlignment(.center)
                 .wrapping()
-                .padding(.bottom, 8)
-            VStack(spacing: 8) {
+                .padding(.bottom, isHost ? 0 : 8)
+            // The host's rows are as tall as their buttons: they need no more space between them.
+            VStack(spacing: isHost ? 0 : 8) {
                 if let minimum {
                     stepRow(
                         Text("At least \(minimum) photos each"), value: minimum, range: minimumRange, step: Self.minimumStep,
@@ -167,7 +168,7 @@ struct LobbyView: View {
                     )
                 }
             }
-            .padding(.bottom, minimum == nil && rounds == nil ? 24 : 16)
+            .padding(.bottom, minimum == nil && rounds == nil ? 24 : isHost ? 8 : 16)
         }
     }
 
@@ -270,11 +271,11 @@ struct LobbyView: View {
         let label = text.font(.headline).multilineTextAlignment(.center).wrapping()
         if isHost {
             HStack {
-                Button("−") { onChanged(max(value - step, range.lowerBound)) }
+                Button { onChanged(max(value - step, range.lowerBound)) } label: { stepSign("−") }
                     .disabled(value <= range.lowerBound)
                     .accessibilityLabel(Text(fewer))
                 label
-                Button("+") { onChanged(min(value + step, range.upperBound)) }
+                Button { onChanged(min(value + step, range.upperBound)) } label: { stepSign("+") }
                     .disabled(value >= range.upperBound)
                     .accessibilityLabel(Text(more))
             }
@@ -282,5 +283,10 @@ struct LobbyView: View {
         } else {
             label
         }
+    }
+
+    /// The sign alone is too small to tap: its button takes the 44 points of the platform's guide.
+    private func stepSign(_ sign: LocalizedStringKey) -> some View {
+        Text(sign).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
     }
 }
