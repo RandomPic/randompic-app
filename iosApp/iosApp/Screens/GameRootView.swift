@@ -239,7 +239,7 @@ struct GameRootView: View {
                     roundKey: session.currentRound?.mediaItemId ?? "",
                     options: session.voteOptions().map { PlayerLine(id: $0.id, name: $0.displayName) },
                     hasVoted: state.hasVoted,
-                    deadlineMs: session.currentRound?.deadlineAtMs?.int64Value,
+                    deadlineMs: state.roundEndsAtMs?.int64Value,
                     onVote: { controller.submitVote(guessedOwnerId: $0) },
                     progress: progress(of: session),
                     isHost: state.isHost,

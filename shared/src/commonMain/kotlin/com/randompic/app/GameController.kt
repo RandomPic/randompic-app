@@ -93,6 +93,8 @@ data class GameUiState(
     /** Null on the start screen; set once hosting, or once a guest gets the host's first state. */
     val session: Session? = null,
     val currentRoundUri: String? = null,
+    /** When the round ends by this phone's own clock, to count down to; null without a timer. */
+    val roundEndsAtMs: Long? = null,
     /** True when the host's start button would start the game. */
     val canStart: Boolean = false,
     val error: GameError? = null,
@@ -708,6 +710,8 @@ class GameController(
             pendingConnection = state.pendingConnections.firstOrNull(),
             session = state.session,
             currentRoundUri = state.currentRoundUri,
+            // The host's clock is this phone's.
+            roundEndsAtMs = state.session.takeIf { it.state == SessionState.IN_ROUND }?.currentRound?.deadlineAtMs,
             canStart = session.canStart(),
             error = localError ?: state.error?.let(GameError::Host),
             renewalOffer = renewalOffer(state.session),
@@ -737,6 +741,7 @@ class GameController(
             pendingConnection = state.pendingConnection,
             session = state.session,
             currentRoundUri = state.currentRoundUri,
+            roundEndsAtMs = state.roundEndsAtMs,
             error = localError ?: state.error?.let(GameError::Guest),
             renewalOffer = renewalOffer(state.session)
         )

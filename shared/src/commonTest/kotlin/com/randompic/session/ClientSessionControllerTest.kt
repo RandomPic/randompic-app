@@ -5,8 +5,10 @@ package com.randompic.session
 import com.randompic.game.GameModePresets
 import com.randompic.game.withoutMinimum
 import com.randompic.model.MinimumPhotosConstraint
+import com.randompic.model.Round
 import com.randompic.model.Session
 import com.randompic.model.SessionState
+import com.randompic.model.Vote
 import com.randompic.protocol.NetMessage
 import com.randompic.transport.TransportEvent
 import com.randompic.transport.TransportOperation
@@ -395,7 +397,8 @@ class ClientSessionControllerTest {
         advanceUntilIdle()
 
         val round = party.host.state.value.session.currentRound!!
-        assertEquals(sentAt - round.startedAt, round.votes.getValue("p-bob").elapsedMs)
+        // From the round's arrival on Bob's phone (issue #237), one trip after the host drew it.
+        assertEquals(sentAt - round.startedAt - LinkConditions().latencyMs, round.votes.getValue("p-bob").elapsedMs)
     }
 
     @Test
@@ -760,12 +763,12 @@ class ClientSessionControllerTest {
     }
 
     /** A host played by the test on a bare [FakeTransport], joined by guest "p-bob" who imported "b1". */
-    private fun TestScope.rawHost(): RawHost {
+    private fun TestScope.rawHost(guestClockOffsetMs: Long = 0): RawHost {
         val network = FakeNetwork(this, Random(1))
         val hostTransport = network.newDevice()
         val guestTransport = network.newDevice()
         val bob = LocalPlayer("p-bob", "Bob")
-        val guest = SimulatedGuest(guestTransport, ClientSessionController(guestTransport, controllerScope(), bob) { testScheduler.currentTime }, bob)
+        val guest = SimulatedGuest(guestTransport, ClientSessionController(guestTransport, controllerScope(), bob) { testScheduler.currentTime + guestClockOffsetMs }, bob)
         val raw = RawHost(hostTransport, guest)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             hostTransport.events.collect { event ->
@@ -786,5 +789,61 @@ class ClientSessionControllerTest {
         hostTransport.acceptConnection(guestTransport.endpointId)
         advanceUntilIdle()
         return raw
+    }
+
+    // --- The round's countdown, by this phone's own clock (audit S3, issue #237) ---------------
+
+    private fun roundOf(startedAt: Long, durationMs: Long?, votes: Map<String, Vote> = emptyMap()) = lobby.copy(
+        state = SessionState.IN_ROUND,
+        roundNumber = 1,
+        currentRound = Round("m1", startedAt = startedAt, deadlineAtMs = durationMs?.let { startedAt + it }, votes = votes)
+    )
+
+    /** Lets the message just sent reach the other phone. */
+    private fun TestScope.arrive() {
+        advanceTimeBy(LinkConditions().latencyMs)
+        runCurrent()
+    }
+
+    @Test
+    fun theCountdownIgnoresHowFarTheClocksAre() {
+        for (offset in listOf(-5 * 60_000L, 0L, 7 * 60_000L)) runTest {
+            val raw = rawHost(guestClockOffsetMs = offset)
+            fun guestNow() = testScheduler.currentTime + offset
+            fun left() = raw.guest.state.roundEndsAtMs!! - guestNow()
+            val round = roundOf(startedAt = testScheduler.currentTime, durationMs = 30_000)
+
+            raw.toGuest(NetMessage.StateSnapshot(round))
+            arrive()
+            assertEquals(30_000, left(), "clock off by $offset ms")
+
+            // Someone votes ten seconds later: the count goes on, it does not start again.
+            advanceTimeBy(10_000 - LinkConditions().latencyMs)
+            raw.toGuest(NetMessage.StateSnapshot(round.copy(currentRound = round.currentRound!!.copy(votes = mapOf("x" to Vote("host", 1))))))
+            arrive()
+            assertEquals(20_000, left())
+
+            raw.guest.controller.submitVote("host")
+            arrive()
+            assertEquals(10_000, raw.received.filterIsInstance<NetMessage.VoteCast>().single().elapsedMs)
+
+            // The result has no countdown, and the next round starts its own.
+            raw.toGuest(NetMessage.StateSnapshot(round.copy(state = SessionState.REVEAL)))
+            arrive()
+            assertNull(raw.guest.state.roundEndsAtMs)
+            val next = roundOf(startedAt = testScheduler.currentTime, durationMs = 30_000)
+            raw.toGuest(NetMessage.StateSnapshot(next.copy(currentRound = next.currentRound!!.copy(mediaItemId = "m2"))))
+            arrive()
+            assertEquals(30_000, left())
+        }
+    }
+
+    @Test
+    fun aRoundWithoutATimerHasNoCountdown() = runTest {
+        val raw = rawHost()
+        raw.toGuest(NetMessage.StateSnapshot(roundOf(startedAt = 0, durationMs = null)))
+        arrive()
+        assertNotNull(raw.guest.state.session?.currentRound)
+        assertNull(raw.guest.state.roundEndsAtMs)
     }
 }
