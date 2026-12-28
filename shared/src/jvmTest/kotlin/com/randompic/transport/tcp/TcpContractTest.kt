@@ -39,7 +39,7 @@ class TcpContractTest : TransportContractTest() {
             private var photos = 0
 
             override val transport = NearbySessionTransport(
-                newClient = { listener -> TcpNearbyClient(platform, JdkSessionCrypto(), listener, links) },
+                newClient = { listener -> TcpNearbyClient(platform, JdkSessionCrypto(), listener, links, pingEveryMs = null) },
                 assembler = MediaPayloadAssembler(files),
                 scope = scope
             )
