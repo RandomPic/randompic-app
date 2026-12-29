@@ -135,7 +135,7 @@ struct LobbyView: View {
             let row = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
             row {
-                Button("Leave", action: onLeave)
+                Button("Leave", action: onLeave).accessibilityIdentifier("leave")
                 Spacer(minLength: 0)
                 if isHost {
                     modeMenu

@@ -60,12 +60,12 @@ struct StoreScreenView: View {
             RoundView(
                 photoURI: photo, roundKey: "store", options: Self.players, hasVoted: false,
                 deadlineMs: 1_009_000, onVote: { _ in }, now: { Date(timeIntervalSince1970: 1_000) },
-                progress: RoundProgress(number: 3, total: 10), onEndGame: {}
+                progress: RoundProgress(number: 3, total: 10), isHost: true
             )
         case .reveal:
             RevealView(
                 photoURI: photo, ownerName: "Chloé", isHost: true, onNext: {},
-                progress: RoundProgress(number: 3, total: 10), onEndGame: {}
+                progress: RoundProgress(number: 3, total: 10)
             )
         case .lobby:
             let modes = GameModePresets.shared.beta

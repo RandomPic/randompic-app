@@ -218,6 +218,17 @@ final class RandomPicUITests: XCTestCase {
         XCTAssertTrue(question.waitForExistence(timeout: 10))
         question.buttons["End the game"].tap()
         XCTAssertTrue(app.staticTexts["Final Scores"].waitForExistence(timeout: 30))
+
+        // Leaving asks first too (issue #235).
+        app.buttons["leave"].tap()
+        let leaving = app.alerts["Leave the game?"]
+        XCTAssertTrue(leaving.waitForExistence(timeout: 10))
+        leaving.buttons["Stay"].tap()
+        XCTAssertTrue(waitUntilGone(leaving, timeout: 10))
+        app.buttons["leave"].tap()
+        XCTAssertTrue(leaving.waitForExistence(timeout: 10))
+        leaving.buttons["Leave"].tap()
+        XCTAssertTrue(app.buttons["host_game"].waitForExistence(timeout: 30))
     }
 
     // MARK: - Accessibility (issue #52)

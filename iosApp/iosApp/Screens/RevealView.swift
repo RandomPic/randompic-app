@@ -8,14 +8,14 @@ struct RevealView: View {
     let isHost: Bool
     let onNext: () -> Void
     var progress = RoundProgress(number: 1)
-    /// The host's way to end the game early (issue #234); nil for the guests.
-    var onEndGame: (() -> Void)?
+    /// The way out, once confirmed (issue #235).
+    var onLeave: () -> Void = {}
 
     var body: some View {
         ScreenBackground {
             Page {
                 VStack(spacing: 0) {
-                    RoundHeader(progress: progress, onEndGame: onEndGame)
+                    RoundHeader(progress: progress, isHost: isHost, onLeave: onLeave)
                     Text("It was…").font(.title2).foregroundStyle(Palette.textSecondary).wrapping().padding(.vertical, 16)
                     Text("\(ownerName)’s photo!").bigTitle(size: 40).multilineTextAlignment(.center).wrapping()
                     Spacer().frame(height: 32)
@@ -52,6 +52,8 @@ struct ScoreView: View {
     /// False in Casual, which keeps no score: a "0 pts" leaderboard would mislead.
     let showScores: Bool
     let onReturnToLobby: () -> Void
+    /// The way out, once confirmed (issue #235).
+    var onLeave: () -> Void = {}
     @Environment(\.dynamicTypeSize) var typeSize
 
     var body: some View {
@@ -59,8 +61,11 @@ struct ScoreView: View {
             VStack(spacing: 0) {
                 Page {
                     VStack(spacing: 12) {
+                        Button("Leave", action: onLeave).buttonStyle(TextButtonStyle())
+                            .accessibilityIdentifier("leave")
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         Text("Final Scores").bigTitle(size: 40).multilineTextAlignment(.center).wrapping()
-                            .padding(.top, 32).padding(.bottom, 36)
+                            .padding(.bottom, 24)
                         ForEach(Array(ranked.enumerated()), id: \.element.id) { index, player in
                             CardRow(title: "\(index + 1). \(player.name)", highlighted: showScores && index == 0) {
                                 if showScores {

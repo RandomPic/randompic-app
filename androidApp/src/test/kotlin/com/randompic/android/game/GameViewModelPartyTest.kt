@@ -58,7 +58,7 @@ class GameViewModelPartyTest {
             HostSessionController(device, scope, player, clock, mode = GameModePresets.Competitive.copy(importConstraint = NoConstraint))
 
         override fun guest(player: LocalPlayer, scope: CoroutineScope): ClientSession =
-            ClientSessionController(device, scope, player, clock)
+            ClientSessionController(device, scope, player, clock = clock)
 
         override fun release() = Unit
     }

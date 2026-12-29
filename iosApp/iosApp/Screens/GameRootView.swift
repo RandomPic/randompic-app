@@ -18,6 +18,8 @@ struct GameRootView: View {
     @State var reporting = false
     /// The host asked to end the game (issue #234), and is asked to confirm.
     @State var endingGame = false
+    /// The player asked to leave the session (issue #235), and is asked to confirm.
+    @State var leaving = false
 
     var body: some View {
         let state = model.state
@@ -54,14 +56,23 @@ struct GameRootView: View {
         }
         .alert("End the game now?", isPresented: $endingGame) {
             Button("End the game", role: .destructive) { model.controller.endGame() }
+            Button("Leave and close it", role: .destructive) { model.controller.leaveSession() }
             Button("Keep playing", role: .cancel) {}
         } message: {
-            Text("The game stops for everyone, with the scores as they are now.")
+            Text("The game stops for everyone, with the scores as they are now. If you leave, it closes for everyone.")
+        }
+        .alert("Leave the game?", isPresented: $leaving) {
+            Button("Leave", role: .destructive) { model.controller.leaveSession() }
+            Button("Stay", role: .cancel) {}
+        } message: {
+            Text(state.isHost ? "You are the host: it closes for everyone." : "The others go on without you.")
         }
         // The game goes on behind the question: it closes by itself if the last round ends meanwhile.
         .onChange(of: isPlaying(state)) { playing in
             if !playing { endingGame = false }
         }
+        // Nothing to leave any more once the session is over, whoever ended it.
+        .onChange(of: state.session?.id) { _ in leaving = false }
         .photosPicker(isPresented: $picking, selection: $picked, matching: .images, photoLibrary: .shared())
         .onChange(of: picked) { items in
             guard !items.isEmpty else { return }
@@ -114,6 +125,11 @@ struct GameRootView: View {
     /// During a round or its result.
     private func isPlaying(_ state: GameUiState) -> Bool {
         state.session?.state == .inRound || state.session?.state == .reveal
+    }
+
+    /// The way out of a round or of its result: the host ends the game for everyone, a guest leaves it.
+    private func askToLeaveTheGame() {
+        if model.state.isHost { endingGame = true } else { leaving = true }
     }
 
     private func progress(of session: Session) -> RoundProgress {
@@ -201,7 +217,7 @@ struct GameRootView: View {
                             if let mode = controller.availableModes.first(where: { $0.name == name }) { controller.changeMode(mode: mode) }
                         },
                         onMinimumChanged: { controller.changeMinimumPhotos(minCount: Int32($0)) },
-                        onLeave: { controller.leaveSession() },
+                        onLeave: { leaving = true },
                         onChoosePhotos: { bringPhotos(for: .review) },
                         onFilters: openFilters,
                         canChoosePhotos: state.canChoosePhotos && model.copying == nil,
@@ -226,7 +242,8 @@ struct GameRootView: View {
                     deadlineMs: session.currentRound?.deadlineAtMs?.int64Value,
                     onVote: { controller.submitVote(guessedOwnerId: $0) },
                     progress: progress(of: session),
-                    onEndGame: state.isHost ? { endingGame = true } : nil
+                    isHost: state.isHost,
+                    onLeave: askToLeaveTheGame
                 )
             case .reveal:
                 let ownerId = session.currentRound?.revealedOwnerId
@@ -236,7 +253,7 @@ struct GameRootView: View {
                     isHost: state.isHost,
                     onNext: { controller.nextRound() },
                     progress: progress(of: session),
-                    onEndGame: state.isHost ? { endingGame = true } : nil
+                    onLeave: askToLeaveTheGame
                 )
             default:
                 ScoreView(
@@ -245,7 +262,8 @@ struct GameRootView: View {
                         .sorted { $0.count > $1.count },
                     isHost: state.isHost,
                     showScores: !(session.mode.scoringStrategy is NoScoring),
-                    onReturnToLobby: { controller.returnToLobby() }
+                    onReturnToLobby: { controller.returnToLobby() },
+                    onLeave: { leaving = true }
                 )
             }
         } else {
@@ -257,7 +275,7 @@ struct GameRootView: View {
                 onNameChanged: { controller.setDisplayName(name: $0) },
                 onHost: { controller.hostGame() },
                 onJoin: { controller.findGames() },
-                onCancelJoin: { controller.cancelDiscovery() },
+                onCancelJoin: { state.connecting ? controller.leaveSession() : controller.cancelDiscovery() },
                 onHostSelected: { controller.joinGame(endpointId: $0) },
                 onLicenses: { showingLicenses = true },
                 onReport: model.reports.map { reports in { openReport(reports) } }

@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 /** [ClientSessionController] against a real [HostSessionController], every phone on [FakeNetwork]. */
@@ -651,6 +652,57 @@ class ClientSessionControllerTest {
         assertEquals(SessionState.ENDED, bobAgain.state.session?.state)
         assertEquals(party.host.state.value.session.viewFor(bobAgain.id), bobAgain.state.session)
         assertEquals(party.host.state.value.session.viewFor(carol.id), carol.state.session)
+    }
+
+    /** Connects [guest] to a phone that accepts them and then says nothing it can read. */
+    private fun TestScope.connectToASilentHost(party: SimulatedParty, guest: SimulatedGuest): FakeTransport {
+        val silent = party.network.newDevice()
+        silent.startAdvertising("Zoe")
+        guest.controller.startDiscovery()
+        guest.controller.join(silent.endpointId)
+        runCurrent()
+        guest.controller.acceptConnection()
+        silent.acceptConnection(guest.transport.endpointId)
+        runCurrent()
+        assertEquals(ClientPhase.JOINED, guest.state.phase)
+        assertNull(guest.state.session)
+        return silent
+    }
+
+    @Test
+    fun aGuestDoesNotWaitForeverForAHostThatNeverSendsItsState() = runTest {
+        // As between two versions of the app: each drops the other's messages (issue #235).
+        val party = party()
+        val bob = party.newGuest("p-bob")
+        connectToASilentHost(party, bob)
+
+        advanceTimeBy(DEFAULT_HOST_ANSWER_TIMEOUT_MS - 1)
+        runCurrent()
+        assertEquals(ClientPhase.JOINED, bob.state.phase)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(ClientPhase.ENDED, bob.state.phase)
+        assertEquals(ClientError.HostSilent, bob.state.error)
+    }
+
+    @Test
+    fun onceTheHostAnsweredTheGuestStays() = runTest {
+        val party = party()
+        val bob = party.joinedGuest("p-bob")
+        advanceTimeBy(DEFAULT_HOST_ANSWER_TIMEOUT_MS * 2)
+        runCurrent()
+        assertEquals(ClientPhase.JOINED, bob.state.phase)
+    }
+
+    @Test
+    fun aGuestWhoGaveUpIsNotToldAboutTheSilenceLater() = runTest {
+        val party = party()
+        val bob = party.newGuest("p-bob")
+        connectToASilentHost(party, bob)
+        bob.controller.leave()
+        advanceTimeBy(DEFAULT_HOST_ANSWER_TIMEOUT_MS * 2)
+        runCurrent()
+        assertNull(bob.state.error)
     }
 
     @Test

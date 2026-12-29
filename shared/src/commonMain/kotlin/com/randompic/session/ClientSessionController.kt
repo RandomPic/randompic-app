@@ -12,6 +12,7 @@ import com.randompic.transport.TransportOperation
 import kotlin.concurrent.Volatile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,6 +32,12 @@ sealed interface ClientError {
 
     /** The host refused this player's id: it is the host's own or already connected from another phone. */
     data object PlayerIdRejected : ClientError
+
+    /**
+     * Connected, but the host never sent its state: most likely another version of the app, whose
+     * messages this one cannot read (issue #235).
+     */
+    data object HostSilent : ClientError
 
     /** A game is being played without this player: they can join once it is back in the lobby. */
     data object GameInProgress : ClientError
@@ -74,6 +81,9 @@ data class ClientSessionState(
         get() = session?.currentRound?.votes?.containsKey(localPlayerId) == true
 }
 
+/** How long a guest waits for the first state of the host it is connected to: it normally comes at once. */
+const val DEFAULT_HOST_ANSWER_TIMEOUT_MS: Long = 10_000
+
 /**
  * A guest's side of a session. The guest never computes the session: it renders the
  * [NetMessage.StateSnapshot]s the host sends, and sends the host its intentions (its photos'
@@ -95,6 +105,7 @@ class ClientSessionController(
     private val transport: SessionTransport,
     private val scope: CoroutineScope,
     private val localPlayer: LocalPlayer,
+    private val hostAnswerTimeoutMs: Long = DEFAULT_HOST_ANSWER_TIMEOUT_MS,
     private val clock: () -> Long
 ) : ClientSession {
     private val _state = MutableStateFlow(ClientSessionState(localPlayerId = localPlayer.id))
@@ -112,6 +123,7 @@ class ClientSessionController(
     private var hostEndpointId: String? = null
 
     private var eventsJob: Job? = null
+    private var hostAnswerJob: Job? = null
     private var ended = false
 
     /** Starts handling the transport's events. Call once, before anything else. */
@@ -270,6 +282,10 @@ class ClientSessionController(
             transport.send(endpointId, NetMessage.Manifest(unsentMediaIds.toList()))
             unsentMediaIds.clear()
         }
+        hostAnswerJob = scope.launch {
+            delay(hostAnswerTimeoutMs)
+            end(ClientError.HostSilent)
+        }
     }
 
     private fun onHostMessage(message: NetMessage) {
@@ -280,6 +296,7 @@ class ClientSessionController(
             }
 
             is NetMessage.StateSnapshot -> {
+                hostAnswerJob?.cancel()
                 _state.update {
                     it.copy(
                         session = message.session,
@@ -336,6 +353,7 @@ class ClientSessionController(
         if (ended) return
         ended = true
         eventsJob?.cancel()
+        hostAnswerJob?.cancel()
         transport.stopDiscovery()
         transport.disconnect()
         transport.clearReceivedMedia()

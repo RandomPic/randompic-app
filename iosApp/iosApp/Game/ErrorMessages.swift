@@ -25,6 +25,8 @@ func errorText(_ error: GameError) -> String {
         case is ClientErrorHostEndedSession: return String(localized: "The host ended the session.")
         case is ClientErrorGameInProgress: return String(localized: "This game has already started. Join once it is back in the lobby.")
         case is ClientErrorPlayerIdRejected: return String(localized: "The host refused this phone. Try joining again.")
+        case is ClientErrorHostSilent:
+            return String(localized: "The host does not answer. Check that both phones have the same version of RandomPic, then try again.")
         case let failure as ClientErrorTransport: return transportText(failure.operation)
         default: return String(localized: "Something went wrong.")
         }

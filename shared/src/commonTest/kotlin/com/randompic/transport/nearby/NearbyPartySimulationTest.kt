@@ -64,7 +64,7 @@ class NearbyPartySimulationTest {
             clock,
             mode = GameModePresets.Competitive.copy(importConstraint = NoConstraint)
         )
-        val guest = ClientSessionController(transport("guest", backgroundScope), backgroundScope, LocalPlayer("bob", "Bob"), clock)
+        val guest = ClientSessionController(transport("guest", backgroundScope), backgroundScope, LocalPlayer("bob", "Bob"), clock = clock)
         val photos = mapOf("h1" to ByteArray(30_000) { 1 }, "g1" to ByteArray(20_000) { 2 })
 
         host.start()
@@ -118,7 +118,7 @@ class NearbyPartySimulationTest {
             mode = GameModePresets.Competitive.copy(importConstraint = NoConstraint)
         )
         val busyScreen = CoroutineScope(backgroundScope.coroutineContext + StandardTestDispatcher(testScheduler))
-        val guest = ClientSessionController(transport("guest", backgroundScope), busyScreen, LocalPlayer("bob", "Bob"), clock)
+        val guest = ClientSessionController(transport("guest", backgroundScope), busyScreen, LocalPlayer("bob", "Bob"), clock = clock)
         host.start()
         guest.start()
         guest.join("host")

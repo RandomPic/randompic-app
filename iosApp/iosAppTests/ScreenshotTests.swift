@@ -98,11 +98,18 @@ final class ScreenshotTests: XCTestCase {
         })
     }
 
+    func testConnecting() throws {
+        try verify("start_connecting", StartView(
+            displayName: "Alex", discovering: false, connecting: true, hosts: [],
+            onNameChanged: { _ in }, onHost: {}, onJoin: {}, onCancelJoin: {}, onHostSelected: { _ in }
+        ) { EmptyView() })
+    }
+
     func testRound() throws {
         try verify("round", RoundView(
             photoURI: Self.photo, roundKey: "m1", options: players, hasVoted: false,
             deadlineMs: 1_012_000, onVote: { _ in }, now: { Date(timeIntervalSince1970: 1_000) },
-            progress: RoundProgress(number: 3, total: 10), onEndGame: {}
+            progress: RoundProgress(number: 3, total: 10), isHost: true
         ))
     }
 
@@ -117,7 +124,7 @@ final class ScreenshotTests: XCTestCase {
     func testReveal() throws {
         try verify("reveal", RevealView(
             photoURI: Self.photo, ownerName: "Ana", isHost: true, onNext: {},
-            progress: RoundProgress(number: 3, total: 10), onEndGame: {}
+            progress: RoundProgress(number: 3, total: 10)
         ))
     }
 
@@ -255,7 +262,7 @@ final class ScreenshotTests: XCTestCase {
         try verify("round_large_text", RoundView(
             photoURI: Self.photo, roundKey: "m1", options: players, hasVoted: false,
             deadlineMs: 1_012_000, onVote: { _ in }, now: { Date(timeIntervalSince1970: 1_000) },
-            progress: RoundProgress(number: 3, total: 10), onEndGame: {}
+            progress: RoundProgress(number: 3, total: 10), isHost: true
         ), typeSize: .accessibility3)
     }
 

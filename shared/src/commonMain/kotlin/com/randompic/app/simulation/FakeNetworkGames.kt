@@ -59,7 +59,7 @@ class FakeNetworkGames(
             val simulated = LocalPlayer(id = "simulated-${index + 1}", displayName = NAMES[index % NAMES.size])
             val device = network.newDevice()
             SimulatedPlayer(
-                controller = ClientSessionController(device, room, simulated, clock),
+                controller = ClientSessionController(device, room, simulated, clock = clock),
                 device = device,
                 scope = room,
                 random = Random(random.nextLong()),

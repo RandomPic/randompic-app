@@ -225,6 +225,10 @@ final class GameModelTests: XCTestCase {
             "This game has already started. Join once it is back in the lobby."
         )
         XCTAssertEqual(
+            errorText(GameErrorGuest(error: ClientErrorHostSilent.shared)),
+            "The host does not answer. Check that both phones have the same version of RandomPic, then try again."
+        )
+        XCTAssertEqual(
             errorText(GameErrorGuest(error: ClientErrorTransport(operation: .sendMedia))),
             "A photo could not be transferred."
         )

@@ -21,6 +21,7 @@ fun errorMessage(error: GameError): Int = when (error) {
         ClientError.HostEndedSession -> R.string.error_host_ended
         ClientError.GameInProgress -> R.string.error_game_in_progress
         ClientError.PlayerIdRejected -> R.string.error_player_rejected
+        ClientError.HostSilent -> R.string.error_host_silent
         is ClientError.Transport -> transportMessage(e.operation)
     }
     GameError.SessionLost -> R.string.error_session_lost
