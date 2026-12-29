@@ -1,9 +1,12 @@
 package com.randompic.game
 
 import com.randompic.model.DEFAULT_MIN_PHOTOS
+import com.randompic.model.DEFAULT_ROUNDS
 import com.randompic.model.MIN_PHOTOS_RANGE
 import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.PointScoring
+import com.randompic.model.ROUNDS_RANGE
+import com.randompic.model.totalRounds
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -37,6 +40,14 @@ class GameModePresetsTest {
         }
         assertEquals(50, DEFAULT_MIN_PHOTOS)
         assertEquals(20..100, MIN_PHOTOS_RANGE)
+    }
+
+    @Test
+    fun everyPresetPlaysTenRoundsByDefault() {
+        // Issue #234: with 4 players and 50 photos each, playing every photo meant 200 rounds.
+        GameModePresets.all.forEach { assertEquals(10, it.totalRounds, it.name) }
+        assertEquals(10, DEFAULT_ROUNDS)
+        assertEquals(5..20, ROUNDS_RANGE)
     }
 
     @Test

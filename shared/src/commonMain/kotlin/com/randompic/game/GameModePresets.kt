@@ -1,29 +1,31 @@
 package com.randompic.game
 
 import com.randompic.model.DEFAULT_MIN_PHOTOS
+import com.randompic.model.DEFAULT_ROUNDS
 import com.randompic.model.GameMode
 import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.MultiRoundTournament
 import com.randompic.model.NoScoring
 import com.randompic.model.PointScoring
-import com.randompic.model.SingleSession
 import com.randompic.model.SpeedBonus
 import com.randompic.model.TimedReveal
 
 /**
  * Every preset asks each player for [DEFAULT_MIN_PHOTOS] photos, which the host can change within
  * [com.randompic.model.MIN_PHOTOS_RANGE] (decision D1): a big pool keeps anyone, the owner
- * included, from guessing which of their photos will come up.
+ * included, from guessing which of their photos will come up. Every preset plays [DEFAULT_ROUNDS]
+ * rounds, which the host can change within [com.randompic.model.ROUNDS_RANGE] (issue #234).
  */
 object GameModePresets {
 
     private val defaultMinimum = MinimumPhotosConstraint(minCount = DEFAULT_MIN_PHOTOS)
+    private val defaultRounds = MultiRoundTournament(totalRounds = DEFAULT_ROUNDS)
 
     val Casual = GameMode(
         name = "Casual",
         scoringStrategy = NoScoring,
         importConstraint = defaultMinimum,
-        sessionStructure = SingleSession,
+        sessionStructure = defaultRounds,
         revealPolicy = TimedReveal(durationMs = 45_000)
     )
 
@@ -31,7 +33,7 @@ object GameModePresets {
         name = "Competitive",
         scoringStrategy = PointScoring(),
         importConstraint = defaultMinimum,
-        sessionStructure = SingleSession,
+        sessionStructure = defaultRounds,
         revealPolicy = TimedReveal(durationMs = 30_000)
     )
 
@@ -43,7 +45,7 @@ object GameModePresets {
         name = "Speed",
         scoringStrategy = PointScoring(speedBonus = SpeedBonus(maxPoints = 4, decayIntervalMs = 2_000)),
         importConstraint = defaultMinimum,
-        sessionStructure = SingleSession,
+        sessionStructure = defaultRounds,
         revealPolicy = TimedReveal(durationMs = 15_000)
     )
 
@@ -51,7 +53,7 @@ object GameModePresets {
         name = "Champion",
         scoringStrategy = PointScoring(),
         importConstraint = defaultMinimum,
-        sessionStructure = MultiRoundTournament(totalRounds = 10),
+        sessionStructure = defaultRounds,
         revealPolicy = TimedReveal(durationMs = 30_000)
     )
 

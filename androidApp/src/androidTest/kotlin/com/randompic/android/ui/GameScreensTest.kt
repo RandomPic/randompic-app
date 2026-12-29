@@ -125,7 +125,8 @@ class GameScreensTest {
             onStartGameClicked = { taps += "start" },
             onModeChanged = { taps += "mode ${it.name}" },
             onBackClicked = { taps += "leave" },
-            onMinimumPhotosChanged = { taps += "minimum $it" }
+            onMinimumPhotosChanged = { taps += "minimum $it" },
+            onRoundsChanged = { taps += "rounds $it" }
         )
     }
 

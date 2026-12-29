@@ -47,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -65,11 +66,14 @@ import com.randompic.model.GameMode
 import com.randompic.model.MIN_PHOTOS_RANGE
 import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.Player
+import com.randompic.model.ROUNDS_RANGE
+import com.randompic.model.ROUNDS_STEP
+import com.randompic.model.totalRounds
 
 /**
  * The lobby: who has joined and where each one is with their photos. Everyone chooses their photos
- * here, in the review; the host picks the mode, sets the photos each player must bring, and starts
- * the game once [canStart]. Each player shows as choosing their photos until they confirm some, then
+ * here, in the review; the host picks the mode, sets the photos each player must bring and the rounds
+ * to play, and starts the game once [canStart]. Each player shows as choosing their photos until they confirm some, then
  * ready with their count (spec §4): never their photos, nor how many they took out. A player whose
  * confirmed photos are short of the minimum of [currentMode] (decision D1) shows their count in the
  * error color, so the room sees who must add more.
@@ -89,6 +93,7 @@ fun LobbyScreen(
     onBackClicked: () -> Unit,
     modifier: Modifier = Modifier,
     onMinimumPhotosChanged: (Int) -> Unit = {},
+    onRoundsChanged: (Int) -> Unit = {},
     /** Opens this player's photo filters; null hides the button (no gallery access in this build). */
     onFiltersClicked: (() -> Unit)? = null,
     /** False once this player's confirmed photos reach the minimum: only a renewal adds more. */
@@ -117,8 +122,8 @@ fun LobbyScreen(
         )
     }
 
-    // At large font sizes the header and the buttons scroll with the players, as on iOS: fixed,
-    // they would leave the list a sliver of the screen.
+    // As on iOS, the header scrolls with the players: fixed, it would leave the list a sliver of a
+    // small screen. At large font sizes the buttons scroll too.
     val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
     val header = @Composable {
         LobbyHeader(
@@ -127,7 +132,8 @@ fun LobbyScreen(
             minimum = minimum,
             onBackClicked = onBackClicked,
             onModesClicked = { showModes = true },
-            onMinimumPhotosChanged = onMinimumPhotosChanged
+            onMinimumPhotosChanged = onMinimumPhotosChanged,
+            onRoundsChanged = onRoundsChanged
         )
     }
     val actions = @Composable {
@@ -153,13 +159,11 @@ fun LobbyScreen(
 
     ScreenBackground(modifier = modifier) {
         Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (!largeText) header()
-
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (largeText) item { header() }
+                item { header() }
                 items(players, key = { it.id }) { player ->
                     // Keyed on the player, so a recycled row does not replay the entrance.
                     var isVisible by remember(player.id) { mutableStateOf(false) }
@@ -187,7 +191,7 @@ fun LobbyScreen(
     }
 }
 
-/** Leave, the mode, the title, and the host's minimum of photos. */
+/** Leave, the mode, the title, and the host's settings: the minimum of photos and the rounds. */
 @Composable
 private fun LobbyHeader(
     isHost: Boolean,
@@ -195,9 +199,11 @@ private fun LobbyHeader(
     minimum: Int?,
     onBackClicked: () -> Unit,
     onModesClicked: () -> Unit,
-    onMinimumPhotosChanged: (Int) -> Unit
+    onMinimumPhotosChanged: (Int) -> Unit,
+    onRoundsChanged: (Int) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
+    val rounds = currentMode.totalRounds
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = onBackClicked) {
@@ -229,16 +235,11 @@ private fun LobbyHeader(
             style = MaterialTheme.typography.bodyLarge,
             color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = if (minimum == null) 32.dp else 8.dp)
+            modifier = Modifier.padding(bottom = 8.dp)
         )
-        if (minimum != null) {
-            MinimumPhotosRow(
-                minimum = minimum,
-                isHost = isHost,
-                onMinimumPhotosChanged = onMinimumPhotosChanged,
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-        }
+        if (minimum != null) MinimumPhotosRow(minimum, isHost, onMinimumPhotosChanged)
+        if (rounds != null) RoundsRow(rounds, isHost, onRoundsChanged)
+        Spacer(Modifier.height(if (minimum == null && rounds == null) 24.dp else 16.dp))
     }
 }
 
@@ -358,28 +359,62 @@ private const val MINIMUM_STEP = 10
 private val STEP_BUTTON_PADDING = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
 
 @Composable
-private fun MinimumPhotosRow(
-    minimum: Int,
+private fun MinimumPhotosRow(minimum: Int, isHost: Boolean, onMinimumPhotosChanged: (Int) -> Unit) = StepRow(
+    label = stringResource(R.string.minimum_photos, minimum),
+    value = minimum,
+    range = MIN_PHOTOS_RANGE,
+    step = MINIMUM_STEP,
+    isHost = isHost,
+    fewer = StepButton(stringResource(R.string.fewer_photos), TestTags.FEWER_PHOTOS),
+    more = StepButton(stringResource(R.string.more_photos), TestTags.MORE_PHOTOS),
+    onChanged = onMinimumPhotosChanged
+)
+
+@Composable
+private fun RoundsRow(rounds: Int, isHost: Boolean, onRoundsChanged: (Int) -> Unit) = StepRow(
+    label = stringResource(R.string.rounds, rounds),
+    value = rounds,
+    range = ROUNDS_RANGE,
+    step = ROUNDS_STEP,
+    isHost = isHost,
+    fewer = StepButton(stringResource(R.string.fewer_rounds), TestTags.FEWER_ROUNDS),
+    more = StepButton(stringResource(R.string.more_rounds), TestTags.MORE_ROUNDS),
+    onChanged = onRoundsChanged
+)
+
+/** What TalkBack reads for a − or a +, and its test tag. */
+private class StepButton(val description: String, val tag: String)
+
+/** A setting of the game: the host moves it with − and + within [range], the guests read it. */
+@Composable
+private fun StepRow(
+    label: String,
+    value: Int,
+    range: IntRange,
+    step: Int,
     isHost: Boolean,
-    onMinimumPhotosChanged: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    fewer: StepButton,
+    more: StepButton,
+    onChanged: (Int) -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    val label = stringResource(R.string.minimum_photos, minimum)
     if (!isHost) {
-        Text(text = label, style = MaterialTheme.typography.titleMedium, color = colors.onBackground, modifier = modifier)
+        Text(text = label, style = MaterialTheme.typography.titleMedium, color = colors.onBackground, textAlign = TextAlign.Center)
         return
     }
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+    val button = @Composable { sign: String, target: Int, enabled: Boolean, step: StepButton ->
         TextButton(
-            onClick = { onMinimumPhotosChanged((minimum - MINIMUM_STEP).coerceAtLeast(MIN_PHOTOS_RANGE.first)) },
-            enabled = minimum > MIN_PHOTOS_RANGE.first,
+            onClick = { onChanged(target.coerceIn(range)) },
+            enabled = enabled,
             // Narrow buttons that keep a 48 dp touch target, so the label holds on one line.
-            modifier = Modifier.widthIn(min = 48.dp).testTag(TestTags.FEWER_PHOTOS),
+            modifier = Modifier.widthIn(min = 48.dp).testTag(step.tag).semantics { contentDescription = step.description },
             contentPadding = STEP_BUTTON_PADDING
         ) {
-            Text("−", style = MaterialTheme.typography.headlineSmall)
+            Text(sign, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.clearAndSetSemantics {})
         }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        button("−", value - step, value > range.first, fewer)
         // Takes what the buttons leave, on several lines at large font sizes, so the + stays in sight.
         Text(
             text = label,
@@ -388,14 +423,7 @@ private fun MinimumPhotosRow(
             textAlign = TextAlign.Center,
             modifier = Modifier.weight(1f, fill = false)
         )
-        TextButton(
-            onClick = { onMinimumPhotosChanged((minimum + MINIMUM_STEP).coerceAtMost(MIN_PHOTOS_RANGE.last)) },
-            enabled = minimum < MIN_PHOTOS_RANGE.last,
-            modifier = Modifier.widthIn(min = 48.dp).testTag(TestTags.MORE_PHOTOS),
-            contentPadding = STEP_BUTTON_PADDING
-        ) {
-            Text("+", style = MaterialTheme.typography.headlineSmall)
-        }
+        button("+", value + step, value < range.last, more)
     }
 }
 

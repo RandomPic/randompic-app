@@ -175,6 +175,16 @@
         }
       }
     },
+    "%lld rounds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld manches"
+          }
+        }
+      }
+    },
     "%lld seconds left" : {
       "localizations" : {
         "en" : {
@@ -635,6 +645,36 @@
         }
       }
     },
+    "End game" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminer"
+          }
+        }
+      }
+    },
+    "End the game" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminer la partie"
+          }
+        }
+      }
+    },
+    "End the game now?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminer la partie maintenant ?"
+          }
+        }
+      }
+    },
     "Enlarge" : {
       "localizations" : {
         "fr" : {
@@ -661,6 +701,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajout de photos proposé à tous"
+          }
+        }
+      }
+    },
+    "Fewer photos" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moins de photos"
+          }
+        }
+      }
+    },
+    "Fewer rounds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moins de manches"
           }
         }
       }
@@ -807,6 +867,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Je rejoignais une partie"
+          }
+        }
+      }
+    },
+    "Keep playing" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer à jouer"
           }
         }
       }
@@ -960,6 +1030,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mode : %@"
+          }
+        }
+      }
+    },
+    "More photos" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus de photos"
+          }
+        }
+      }
+    },
+    "More rounds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus de manches"
           }
         }
       }
@@ -1258,6 +1348,26 @@
         }
       }
     },
+    "Round %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manche %lld"
+          }
+        }
+      }
+    },
+    "Round %lld of %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manche %1$lld sur %2$lld"
+          }
+        }
+      }
+    },
     "Round photo" : {
       "localizations" : {
         "fr" : {
@@ -1470,6 +1580,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La partie s’est arrêtée pendant que l’appli était en arrière-plan. Crée ou rejoins une nouvelle partie."
+          }
+        }
+      }
+    },
+    "The game stops for everyone, with the scores as they are now." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La partie s’arrête pour tout le monde, avec les scores du moment."
           }
         }
       }

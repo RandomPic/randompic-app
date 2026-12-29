@@ -223,6 +223,8 @@ class HostSessionController(
 
     override fun changeMinimumPhotos(minCount: Int) = applyEvent(GameEvent.MinimumPhotosChanged(minCount))
 
+    override fun changeRounds(totalRounds: Int) = applyEvent(GameEvent.RoundsChanged(totalRounds))
+
     /** True when [startGame] would start the game, for enabling its button. */
     override fun canStart(): Boolean {
         val session = _state.value.session
@@ -254,6 +256,8 @@ class HostSessionController(
     override fun nextRound() = applyEvent(GameEvent.NextRound)
 
     override fun returnToLobby() = applyEvent(GameEvent.ReturnToLobby)
+
+    override fun endGame() = applyEvent(GameEvent.EndGame)
 
     override fun offerRenewal() {
         if (closed || !_state.value.canOfferRenewal) return

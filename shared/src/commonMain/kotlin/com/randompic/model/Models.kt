@@ -121,10 +121,21 @@ sealed interface SessionStructure
 @SerialName("structure.single")
 data object SingleSession : SessionStructure
 
+/** Rounds in a game by default (issue #234): short enough to play several. */
+const val DEFAULT_ROUNDS: Int = 10
+
+/** The numbers of rounds the host can choose from (issue #234), in steps of [ROUNDS_STEP]. */
+val ROUNDS_RANGE: IntRange = 5..20
+
+const val ROUNDS_STEP: Int = 5
+
 /** Play a fixed number of rounds, then end even if photos remain. */
 @Serializable
 @SerialName("structure.tournament")
 data class MultiRoundTournament(val totalRounds: Int) : SessionStructure
+
+/** The rounds a game of this mode plays at most, or null when it plays every photo. */
+val GameMode.totalRounds: Int? get() = (sessionStructure as? MultiRoundTournament)?.totalRounds
 
 @Serializable
 sealed interface RevealPolicy

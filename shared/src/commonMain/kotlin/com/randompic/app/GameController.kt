@@ -536,6 +536,11 @@ class GameController(
         host?.changeMinimumPhotos(minCount)
     }
 
+    /** The rounds of the next game (issue #234); only the host can change it. */
+    fun changeRounds(totalRounds: Int) {
+        host?.changeRounds(totalRounds)
+    }
+
     fun startGame() {
         host?.startGame()
     }
@@ -552,6 +557,11 @@ class GameController(
 
     fun returnToLobby() {
         host?.returnToLobby()
+    }
+
+    /** The host ends the game before its last round: everyone goes to the scores (issue #234). */
+    fun endGame() {
+        host?.endGame()
     }
 
     fun dismissError() {

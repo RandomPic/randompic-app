@@ -150,7 +150,7 @@ class LobbyPhotosTest {
     }
 
     @Test
-    @Config(qualifiers = "fr-w360dp-h720dp")
+    @Config(qualifiers = "fr-w360dp-h800dp")
     fun inFrenchThePlayersChooseThenAreReady() {
         lobby(renewalOffer = RenewalOffer(shownPhotos = 1, newPhotos = 1))
 

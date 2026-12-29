@@ -122,15 +122,18 @@ class GameViewModelTest {
         viewModel.hostGame()
         viewModel.changeMode(GameModePresets.Champion)
         viewModel.changeMinimumPhotos(30)
+        viewModel.changeRounds(15)
         viewModel.startGame()
         viewModel.submitVote("bob")
         viewModel.nextRound()
+        viewModel.endGame()
         viewModel.returnToLobby()
         viewModel.offerRenewalToEveryone()
 
         assertEquals(
             listOf(
-                "start", "mode Champion", "minimum 30", "startGame", "vote bob", "nextRound", "returnToLobby", "offerRenewal"
+                "start", "mode Champion", "minimum 30", "rounds 15", "startGame", "vote bob", "nextRound", "endGame",
+                "returnToLobby", "offerRenewal"
             ),
             host().calls
         )

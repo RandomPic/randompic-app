@@ -12,6 +12,7 @@ import com.randompic.model.MultiRoundTournament
 import com.randompic.model.NoConstraint
 import com.randompic.model.NoScoring
 import com.randompic.model.PointScoring
+import com.randompic.model.ROUNDS_RANGE
 import com.randompic.model.Player
 import com.randompic.model.Round
 import com.randompic.model.Session
@@ -28,9 +29,15 @@ sealed class GameEvent {
 
     /** The host's minimum of photos per player, brought within [MIN_PHOTOS_RANGE] (decision D1). */
     data class MinimumPhotosChanged(val minCount: Int) : GameEvent()
+
+    /** The host's number of rounds, brought within [ROUNDS_RANGE] (issue #234). */
+    data class RoundsChanged(val totalRounds: Int) : GameEvent()
     data object StartSession : GameEvent()
     data object NextRound : GameEvent()
     data object ReturnToLobby : GameEvent()
+
+    /** The host ends the game before its last round (issue #234): the round on screen gives no points. */
+    data object EndGame : GameEvent()
 
     /**
      * [elapsedMs] is elapsed round time, computed by the voting device to avoid clock skew.
@@ -165,11 +172,17 @@ class GameEngine(
             )
         }
 
-        is GameEvent.ModeChanged -> state.copy(mode = keepingTheHostsMinimum(state.mode, event.mode))
+        is GameEvent.ModeChanged -> state.copy(mode = keepingTheHostsSettings(state.mode, event.mode))
 
         is GameEvent.MinimumPhotosChanged -> state.copy(
             mode = state.mode.copy(
                 importConstraint = MinimumPhotosConstraint(event.minCount.coerceIn(MIN_PHOTOS_RANGE))
+            )
+        )
+
+        is GameEvent.RoundsChanged -> state.copy(
+            mode = state.mode.copy(
+                sessionStructure = MultiRoundTournament(event.totalRounds.coerceIn(ROUNDS_RANGE))
             )
         )
 
@@ -178,10 +191,19 @@ class GameEngine(
         else -> state
     }
 
-    /** A minimum the host chose survives a change of mode; a mode without one stays without. */
-    private fun keepingTheHostsMinimum(current: GameMode, next: GameMode): GameMode {
-        val chosen = current.importConstraint as? MinimumPhotosConstraint ?: return next
-        return if (next.importConstraint is MinimumPhotosConstraint) next.copy(importConstraint = chosen) else next
+    /**
+     * The minimum of photos and the number of rounds the host chose survive a change of mode; a mode
+     * without one of them stays without.
+     */
+    private fun keepingTheHostsSettings(current: GameMode, next: GameMode): GameMode {
+        val minimum = (current.importConstraint as? MinimumPhotosConstraint)
+            ?.takeIf { next.importConstraint is MinimumPhotosConstraint }
+        val rounds = (current.sessionStructure as? MultiRoundTournament)
+            ?.takeIf { next.sessionStructure is MultiRoundTournament }
+        return next.copy(
+            importConstraint = minimum ?: next.importConstraint,
+            sessionStructure = rounds ?: next.sessionStructure
+        )
     }
 
     private fun handleInRoundEvent(state: Session, event: GameEvent): Session = when (event) {
@@ -211,6 +233,8 @@ class GameEngine(
 
         GameEvent.TimeExpired -> transitionToReveal(state)
 
+        GameEvent.EndGame -> ended(state)
+
         is GameEvent.MediaUnavailable ->
             if (state.currentRound?.mediaItemId == event.mediaId) {
                 skipRound(state, SkipReason.PHOTO_NEVER_ARRIVED)
@@ -223,6 +247,7 @@ class GameEngine(
 
     private fun handleRevealEvent(state: Session, event: GameEvent): Session = when (event) {
         GameEvent.NextRound -> startNewRound(state)
+        GameEvent.EndGame -> ended(state)
         GameEvent.ReturnToLobby -> resetToLobby(state)
         else -> state
     }
@@ -405,17 +430,16 @@ class GameEngine(
         return (owner + others).shuffled(random)
     }
 
+    /** The scores as they stand: a round still open has given no points. */
+    private fun ended(state: Session): Session = state.copy(state = SessionState.ENDED, currentRound = null)
+
     private fun startNewRound(state: Session): Session {
         val structure = state.mode.sessionStructure
-        if (structure is MultiRoundTournament && state.roundNumber >= structure.totalRounds) {
-            return state.copy(state = SessionState.ENDED, currentRound = null)
-        }
+        if (structure is MultiRoundTournament && state.roundNumber >= structure.totalRounds) return ended(state)
 
         val available = state.pickPool
             .filter { it !in state.playedItemIds && state.mediaOwners[it] !in state.photosAwayPlayerIds }
-        if (available.isEmpty()) {
-            return state.copy(state = SessionState.ENDED, currentRound = null)
-        }
+        if (available.isEmpty()) return ended(state)
 
         val nextItem = drawEvenly(available, state.mediaOwners)
         val choices = drawChoices(state, state.mediaOwners[nextItem])

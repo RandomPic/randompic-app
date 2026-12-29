@@ -16,6 +16,9 @@ struct RoundView: View {
     let onVote: (String) -> Void
     /// The time the countdown counts from; the screenshot tests fix it.
     var now: () -> Date = Date.init
+    var progress = RoundProgress(number: 1)
+    /// The host's way to end the game early (issue #234); nil for the guests.
+    var onEndGame: (() -> Void)?
 
     @State var selected: String?
     @Environment(\.dynamicTypeSize) var typeSize
@@ -24,6 +27,7 @@ struct RoundView: View {
         ScreenBackground {
             Page {
                 VStack(spacing: 0) {
+                    RoundHeader(progress: progress, onEndGame: onEndGame).padding(.bottom, 8)
                     // Fills what the vote leaves, and keeps a size of its own once the page scrolls.
                     RoundPhotoView(uri: photoURI, label: "Round photo").frame(minHeight: 240)
                     Spacer().frame(height: 16)
@@ -93,6 +97,43 @@ struct RoundView: View {
         // VoiceOver says which name is chosen, as the colours show it.
         .accessibilityAddTraits(selected == option.id ? .isSelected : [])
         .accessibilityIdentifier("vote_\(option.id)")
+    }
+}
+
+/// How far the game is: the round on screen, and how many it plays (nil when it plays every photo).
+struct RoundProgress: Equatable {
+    let number: Int
+    var total: Int?
+}
+
+/// Above a round and its result: how far the game is, and for the host the way to end it early
+/// (issue #234).
+struct RoundHeader: View {
+    let progress: RoundProgress
+    let onEndGame: (() -> Void)?
+    @Environment(\.dynamicTypeSize) var typeSize
+
+    var body: some View {
+        // Side by side, or one under the other at the largest text sizes.
+        let row = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout())
+        row {
+            Group {
+                if let total = progress.total {
+                    Text("Round \(progress.number) of \(total)")
+                } else {
+                    Text("Round \(progress.number)")
+                }
+            }
+            .foregroundStyle(Palette.textSecondary)
+            .wrapping()
+            Spacer(minLength: 0)
+            if let onEndGame {
+                Button("End game", action: onEndGame).buttonStyle(TextButtonStyle())
+                    .accessibilityIdentifier("end_game")
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
 }
 

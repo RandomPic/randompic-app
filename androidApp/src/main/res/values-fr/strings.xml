@@ -81,6 +81,11 @@
     <string name="analysis_again">Trier à nouveau</string>
     <string name="analysis_clear">Oublier le tri</string>
     <string name="minimum_photos">Au moins %1$d photos chacun</string>
+    <string name="rounds">%1$d manches</string>
+    <string name="fewer_photos">Moins de photos</string>
+    <string name="more_photos">Plus de photos</string>
+    <string name="fewer_rounds">Moins de manches</string>
+    <string name="more_rounds">Plus de manches</string>
     <string name="game_mode">Mode de jeu</string>
     <string name="mode_button">Mode : %1$s</string>
     <string name="mode_casual">Détente</string>
@@ -119,6 +124,13 @@
     <string name="owner_photo">La photo de %1$s !</string>
     <string name="revealed_photo">Photo révélée</string>
     <string name="next_round">MANCHE SUIVANTE</string>
+    <string name="round_number_of">Manche %1$d sur %2$d</string>
+    <string name="round_number">Manche %1$d</string>
+    <string name="end_game_button">Terminer</string>
+    <string name="end_game">Terminer la partie</string>
+    <string name="end_game_title">Terminer la partie maintenant ?</string>
+    <string name="end_game_body">La partie s’arrête pour tout le monde, avec les scores du moment.</string>
+    <string name="keep_playing">Continuer à jouer</string>
     <string name="waiting_for_host">En attente de l’hôte…</string>
     <string name="unknown_player">Inconnu</string>
 

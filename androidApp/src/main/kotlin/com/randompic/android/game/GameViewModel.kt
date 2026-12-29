@@ -102,6 +102,8 @@ class GameViewModel(
 
     fun changeMinimumPhotos(minCount: Int) = controller.changeMinimumPhotos(minCount)
 
+    fun changeRounds(totalRounds: Int) = controller.changeRounds(totalRounds)
+
     fun startGame() = controller.startGame()
 
     fun submitVote(guessedOwnerId: String) = controller.submitVote(guessedOwnerId)
@@ -109,6 +111,8 @@ class GameViewModel(
     fun nextRound() = controller.nextRound()
 
     fun returnToLobby() = controller.returnToLobby()
+
+    fun endGame() = controller.endGame()
 
     fun dismissError() = controller.dismissError()
 

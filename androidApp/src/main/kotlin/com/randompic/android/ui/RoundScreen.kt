@@ -56,7 +56,12 @@ fun RoundScreen(
     hasVoted: Boolean,
     secondsRemaining: Int?,
     onVoteSubmitted: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    roundNumber: Int = 1,
+    /** Null in a game that plays every photo. */
+    totalRounds: Int? = null,
+    /** The host's way to end the game early (issue #234); null for the guests. */
+    onEndGameClicked: (() -> Unit)? = null
 ) {
     val colors = MaterialTheme.colorScheme
     // A new round starts with no choice.
@@ -64,6 +69,7 @@ fun RoundScreen(
 
     ScreenBackground(modifier = modifier) {
         Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            RoundHeader(roundNumber, totalRounds, onEndGameClicked)
             RoundPhoto(
                 mediaUri = mediaUri,
                 contentDescription = stringResource(R.string.round_photo),

@@ -40,11 +40,13 @@ class FakeHostSession(val player: LocalPlayer) : HostSession {
     override fun addLocalMedia(media: Map<String, String>) { calls += "media $media" }
     override fun changeMode(mode: GameMode) { calls += "mode ${mode.name}" }
     override fun changeMinimumPhotos(minCount: Int) { calls += "minimum $minCount" }
+    override fun changeRounds(totalRounds: Int) { calls += "rounds $totalRounds" }
     override fun canStart() = startable
     override fun startGame() { calls += "startGame" }
     override fun submitVote(guessedOwnerId: String) { calls += "vote $guessedOwnerId" }
     override fun nextRound() { calls += "nextRound" }
     override fun returnToLobby() { calls += "returnToLobby" }
+    override fun endGame() { calls += "endGame" }
     override fun offerRenewal() { calls += "offerRenewal" }
     override fun dismissError() { calls += "dismissError" }
 }

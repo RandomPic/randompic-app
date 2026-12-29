@@ -14,6 +14,7 @@ import com.randompic.model.Session
 import com.randompic.model.SessionState
 import com.randompic.model.SingleSession
 import com.randompic.model.TimedReveal
+import com.randompic.model.totalRounds
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -514,6 +515,78 @@ class GameEngineTest {
         s = engine.reduce(s, GameEvent.TimeExpired)
         s = engine.reduce(s, GameEvent.NextRound)
         assertEquals(SessionState.ENDED, s.state)
+    }
+
+    /** A lobby ready to play: ten photos, no minimum. */
+    private fun readyLobby() =
+        session(pool = List(10) { "m$it" }, owners = List(10) { "m$it" to "host1" }.toMap())
+
+    @Test
+    fun theHostSetsTheRoundsWithinFiveAndTwenty() {
+        // Issue #234.
+        fun roundsAfter(rounds: Int) = engine.reduce(session(), GameEvent.RoundsChanged(rounds)).mode.totalRounds
+
+        assertEquals(15, roundsAfter(15))
+        assertEquals(5, roundsAfter(1), "below the range")
+        assertEquals(20, roundsAfter(200), "above the range")
+    }
+
+    @Test
+    fun theHostsRoundsSurviveAChangeOfModeAndAGame() {
+        var s = engine.reduce(readyLobby(), GameEvent.RoundsChanged(5))
+        s = engine.reduce(s, GameEvent.ModeChanged(GameModePresets.Champion.withoutMinimum()))
+        assertEquals("Champion", s.mode.name)
+        assertEquals(5, s.mode.totalRounds)
+
+        s = engine.reduce(s, GameEvent.StartSession)
+        assertEquals(s, engine.reduce(s, GameEvent.RoundsChanged(20)), "the rounds are set in the lobby")
+        repeat(5) {
+            assertEquals(SessionState.IN_ROUND, s.state)
+            s = engine.reduce(s, GameEvent.TimeExpired)
+            s = engine.reduce(s, GameEvent.NextRound)
+        }
+        assertEquals(SessionState.ENDED, s.state)
+
+        s = engine.reduce(s, GameEvent.ReturnToLobby)
+        assertEquals(5, s.mode.totalRounds, "and stay for the next game")
+    }
+
+    @Test
+    fun aModeThatPlaysEveryPhotoKeepsDoingSo() {
+        val everyPhoto = competitive.copy(sessionStructure = SingleSession)
+        val s = engine.reduce(engine.reduce(session(), GameEvent.RoundsChanged(5)), GameEvent.ModeChanged(everyPhoto))
+        assertNull(s.mode.totalRounds)
+    }
+
+    @Test
+    fun endingTheGameDuringARoundKeepsTheScoresAndGivesNoPointForIt() {
+        // Issue #234.
+        var s = engine.reduce(readyLobby(), GameEvent.StartSession)
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", clock))
+        s = engine.reduce(s, GameEvent.VoteSubmitted("host1", "p2", clock))
+        s = engine.reduce(s, GameEvent.NextRound)
+        s = engine.reduce(s, GameEvent.VoteSubmitted("p2", "host1", clock))
+        assertEquals(SessionState.IN_ROUND, s.state)
+
+        s = engine.reduce(s, GameEvent.EndGame)
+
+        assertEquals(SessionState.ENDED, s.state)
+        assertNull(s.currentRound)
+        assertEquals(1, s.scores["p2"], "the first round only")
+        assertEquals(SessionState.LOBBY, engine.reduce(s, GameEvent.ReturnToLobby).state)
+    }
+
+    @Test
+    fun endingTheGameWorksOnAResultAndDoesNothingOutsideAGame() {
+        var s = readyLobby()
+        assertEquals(s, engine.reduce(s, GameEvent.EndGame), "nothing to end in the lobby")
+        s = engine.reduce(engine.reduce(s, GameEvent.StartSession), GameEvent.TimeExpired)
+        assertEquals(SessionState.REVEAL, s.state)
+
+        s = engine.reduce(s, GameEvent.EndGame)
+
+        assertEquals(SessionState.ENDED, s.state)
+        assertEquals(s, engine.reduce(s, GameEvent.EndGame))
     }
 
     @Test

@@ -59,10 +59,14 @@ struct StoreScreenView: View {
             // Nine seconds left, the clock stopped.
             RoundView(
                 photoURI: photo, roundKey: "store", options: Self.players, hasVoted: false,
-                deadlineMs: 1_009_000, onVote: { _ in }, now: { Date(timeIntervalSince1970: 1_000) }
+                deadlineMs: 1_009_000, onVote: { _ in }, now: { Date(timeIntervalSince1970: 1_000) },
+                progress: RoundProgress(number: 3, total: 10), onEndGame: {}
             )
         case .reveal:
-            RevealView(photoURI: photo, ownerName: "Chloé", isHost: true, onNext: {})
+            RevealView(
+                photoURI: photo, ownerName: "Chloé", isHost: true, onNext: {},
+                progress: RoundProgress(number: 3, total: 10), onEndGame: {}
+            )
         case .lobby:
             let modes = GameModePresets.shared.beta
             let mode = modes.first { $0.name == "Competitive" } ?? modes[0]
@@ -75,7 +79,8 @@ struct StoreScreenView: View {
                 minimum: (mode.importConstraint as? MinimumPhotosConstraint).map { Int($0.minCount) },
                 canStart: true,
                 onStart: {}, onModeSelected: { _ in }, onMinimumChanged: { _ in }, onLeave: {}, onChoosePhotos: {}, onFilters: {},
-                canChoosePhotos: false
+                canChoosePhotos: false,
+                rounds: mode.totalRounds?.intValue
             )
         case .scores:
             ScoreView(
