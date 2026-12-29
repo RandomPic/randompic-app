@@ -11,7 +11,7 @@ struct RoundView: View {
     let roundKey: String
     let options: [PlayerLine]
     let hasVoted: Bool
-    /// The host's deadline in wall-clock milliseconds, or nil when the mode has no timer.
+    /// When the round ends by this phone's own clock, in milliseconds, or nil when the mode has no timer.
     let deadlineMs: Int64?
     let onVote: (String) -> Void
     /// The time the countdown counts from; the screenshot tests fix it.

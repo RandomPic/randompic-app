@@ -252,7 +252,7 @@ fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
                 mediaId = session.currentRound?.mediaItemId.orEmpty(),
                 players = session.voteOptions(),
                 hasVoted = state.hasVoted,
-                secondsRemaining = rememberSecondsRemaining(session.currentRound?.deadlineAtMs),
+                secondsRemaining = rememberSecondsRemaining(state.roundEndsAtMs),
                 onVoteSubmitted = viewModel::submitVote,
                 modifier = modifier,
                 roundNumber = session.roundNumber,
@@ -289,7 +289,7 @@ fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
     }
 }
 
-/** Ticks once a second so the countdown follows the host's deadline. */
+/** Ticks once a second so the countdown follows the round's end. */
 @Composable
 private fun rememberSecondsRemaining(deadlineAtMs: Long?): Int? {
     if (deadlineAtMs == null) return null

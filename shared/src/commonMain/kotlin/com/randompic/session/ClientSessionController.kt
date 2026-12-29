@@ -1,5 +1,6 @@
 package com.randompic.session
 
+import com.randompic.model.Round
 import com.randompic.model.Session
 import com.randompic.model.SessionState
 import com.randompic.protocol.NetMessage
@@ -70,6 +71,11 @@ data class ClientSessionState(
     val pendingConnection: PendingConnection? = null,
     /** The session as the host last sent it, or null before the first snapshot and once ended. */
     val session: Session? = null,
+    /**
+     * When the current round ends by this phone's own clock, or null without a round or its timer.
+     * [Round.deadlineAtMs] is by the host's clock, which may be minutes away (issue #237).
+     */
+    val roundEndsAtMs: Long? = null,
     /** Where this device can read the current round's photo, or null while it is still on its way. */
     val currentRoundUri: String? = null,
     val error: ClientError? = null,
@@ -93,11 +99,12 @@ const val DEFAULT_HOST_ANSWER_TIMEOUT_MS: Long = 10_000
  * The host knows the guest by its connection (audit S1) and sends it only its own view of the
  * session (S2): the owners of the others' photos and the others' votes stay hidden until the reveal.
  *
- * Ported from the client half of the prototype's `MainViewModel`, flaw included: it measures its
- * vote time against its own clock (audit S3). Deliberate differences are listed in ADR 0004.
+ * Ported from the client half of the prototype's `MainViewModel`. Deliberate differences are listed
+ * in ADR 0004.
  *
- * [clock] gives wall-clock milliseconds, compared with the host's `Round.startedAt`. Under test it
- * must be the virtual time of [scope], the same time as the fake transport.
+ * [clock] gives this phone's wall-clock milliseconds, never compared with the host's (audit S3,
+ * issue #237): a round starts when it reaches this phone. Under test it must follow the virtual time
+ * of [scope], the same time as the fake transport.
  *
  * Not thread-safe: call it from the thread of [scope]'s dispatcher (the main thread in the apps).
  */
@@ -121,6 +128,10 @@ class ClientSessionController(
     private var targetEndpointId: String? = null
     @Volatile
     private var hostEndpointId: String? = null
+
+    /** The round on this phone, and when it came by [clock]. */
+    private var roundOnScreen: Round? = null
+    private var roundCameAtMs = 0L
 
     private var eventsJob: Job? = null
     private var hostAnswerJob: Job? = null
@@ -224,11 +235,10 @@ class ClientSessionController(
     override fun submitVote(guessedOwnerId: String) {
         val state = _state.value
         val session = state.session ?: return
-        val round = session.currentRound ?: return
         val host = hostEndpointId ?: return
         if (session.state != SessionState.IN_ROUND) return
-        // Audit S3: elapsed time against this phone's clock, as in the prototype.
-        transport.send(host, NetMessage.VoteCast(guessedOwnerId, clock() - round.startedAt))
+        // Never negative, even if the phone's clock was set back meanwhile.
+        transport.send(host, NetMessage.VoteCast(guessedOwnerId, (clock() - roundCameAtMs).coerceAtLeast(0)))
     }
 
     override fun dismissError() = _state.update { it.copy(error = null) }
@@ -297,9 +307,11 @@ class ClientSessionController(
 
             is NetMessage.StateSnapshot -> {
                 hostAnswerJob?.cancel()
+                noteRound(message.session.currentRound)
                 _state.update {
                     it.copy(
                         session = message.session,
+                        roundEndsAtMs = roundEndsAtMs(message.session),
                         renewalOffered = it.renewalOffered && message.session.state == SessionState.LOBBY
                     )
                 }
@@ -332,6 +344,20 @@ class ClientSessionController(
             // Only guests send these; headers stay inside the transport.
             is NetMessage.Manifest, is NetMessage.VoteCast, is NetMessage.MediaHeader -> Unit
         }
+    }
+
+    /** Starts this phone's own count when a new round comes; the votes that follow do not restart it. */
+    private fun noteRound(round: Round?) {
+        val known = roundOnScreen
+        if (round == null || known?.mediaItemId != round.mediaItemId || known.startedAt != round.startedAt) roundCameAtMs = clock()
+        roundOnScreen = round
+    }
+
+    /** The host's deadline less its start is how long the round lasts, whatever its clock says. */
+    private fun roundEndsAtMs(session: Session): Long? {
+        val round = session.currentRound ?: return null
+        val deadline = round.deadlineAtMs ?: return null
+        return if (session.state == SessionState.IN_ROUND) roundCameAtMs + (deadline - round.startedAt) else null
     }
 
     private fun onFailure(event: TransportEvent.Failure) {
