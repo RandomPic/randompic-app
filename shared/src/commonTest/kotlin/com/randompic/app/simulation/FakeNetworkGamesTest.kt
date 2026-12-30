@@ -122,6 +122,26 @@ class FakeNetworkGamesTest {
         assertEquals(2, playedOwners.count { it == "simulated-2" })
     }
 
+    /** The host lets the round's timer run out, then moves on by hand, as on a slow phone. */
+    @Test
+    fun theHostMovesOnAfterARoundThatEndedOnItsTimer() = runTest {
+        val host = hostWithAllJoined(2, revealHoldMs = null)
+        host.startGame()
+        settle(60_000)
+
+        val first = host.state.value.session
+        assertEquals(SessionState.REVEAL, first.state, "the timer ended the round")
+        assertTrue("me" !in assertNotNull(first.currentRound).votes, "without the host's vote")
+        assertEquals(1, first.roundNumber, "the result waits for the host")
+
+        host.nextRound()
+        settle()
+        val second = host.state.value
+        assertEquals(SessionState.IN_ROUND, second.session.state)
+        assertEquals(2, second.session.roundNumber)
+        assertNotNull(second.currentRoundUri, "with its photo")
+    }
+
     @Test
     fun withSixPlayersTheSimulatedOnesVoteAmongTheFourNamesOffered() = runTest {
         files.stored["content://me/1"] = ByteArray(300) { 7 }

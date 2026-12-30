@@ -254,13 +254,14 @@ struct GameRootView: View {
                     isHost: state.isHost,
                     onNext: { controller.nextRound() },
                     progress: progress(of: session),
-                    onLeave: askToLeaveTheGame
+                    onLeave: askToLeaveTheGame,
+                    result: session.roundResultFor(playerId: state.localPlayerId)
+                        .map { ResultLines($0, localPlayerId: state.localPlayerId) }
                 )
             default:
                 ScoreView(
-                    ranked: session.players
-                        .map { PlayerLine(id: $0.id, name: $0.displayName, count: session.scores[$0.id]?.intValue ?? 0) }
-                        .sorted { $0.count > $1.count },
+                    ranked: RoundResultKt.ranking(players: session.players, scores: session.scores, earned: [:])
+                        .map { PlayerLine(id: $0.playerId, name: $0.name, count: Int($0.points), rank: Int($0.rank)) },
                     isHost: state.isHost,
                     showScores: !(session.mode.scoringStrategy is NoScoring),
                     onReturnToLobby: { controller.returnToLobby() },

@@ -26,6 +26,8 @@ struct PlayerLine: Identifiable, Equatable {
     /// Photos confirmed in the lobby (none while the player still chooses them), points on the
     /// score screen.
     var count: Int = 0
+    /// On the score screen: players with as many points share their rank.
+    var rank: Int?
 }
 
 /// The renewal the lobby offers once a third of the player's photos came up (spec §4).

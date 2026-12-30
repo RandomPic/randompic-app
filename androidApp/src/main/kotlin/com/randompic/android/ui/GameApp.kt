@@ -30,6 +30,7 @@ import com.randompic.android.game.GameViewModel
 import com.randompic.android.licenses.ShippedNotices
 import com.randompic.android.media.GalleryPermissions
 import com.randompic.app.BugReportController
+import com.randompic.game.roundResultFor
 import com.randompic.game.voteOptions
 import com.randompic.licenses.OpenSourceNotices
 import com.randompic.model.NoScoring
@@ -273,7 +274,9 @@ fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
                     modifier = modifier,
                     roundNumber = session.roundNumber,
                     totalRounds = session.mode.totalRounds,
-                    onLeaveClicked = askToLeave
+                    onLeaveClicked = askToLeave,
+                    result = session.roundResultFor(state.localPlayerId),
+                    localPlayerId = state.localPlayerId
                 )
             }
 

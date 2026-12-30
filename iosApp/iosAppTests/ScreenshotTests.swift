@@ -132,8 +132,44 @@ final class ScreenshotTests: XCTestCase {
     func testReveal() throws {
         try verify("reveal", RevealView(
             photoURI: Self.photo, ownerName: "Ana", isHost: true, onNext: {},
-            progress: RoundProgress(number: 3, total: 10)
+            progress: RoundProgress(number: 3, total: 10),
+            result: ResultLines(answer: .right, earned: 1, ranking: [
+                RankingLine(id: "b", name: "Ana", rank: 1, points: 4, earned: 2),
+                RankingLine(id: "a", name: "Antoine", rank: 2, points: 2, earned: 1, isLocal: true),
+                RankingLine(id: "c", name: "Ben", rank: 2, points: 2, earned: 0),
+            ])
         ))
+    }
+
+    /// Casual keeps no score: only whether the player found it.
+    func testRevealWithoutPoints() throws {
+        try verify("reveal_casual", RevealView(
+            photoURI: Self.photo, ownerName: "Ana", isHost: false, onNext: {},
+            progress: RoundProgress(number: 3, total: 10), result: ResultLines(answer: .none)
+        ))
+    }
+
+    /// The fullest result: eight players, long names, and the biggest numbers of the modes to come.
+    private var revealWithEightPlayers: RevealView {
+        let lines: [(String, Int, Int, Int)] = [
+            ("Maximilien", 1, 48, 12), ("Bob", 2, 36, 0), ("Chloé", 2, 36, 0), ("Dan", 4, 24, 6),
+            ("Emma", 5, 18, 0), ("Farid", 6, 12, 0), ("Gabrielle", 7, 6, 5), ("Hugo", 8, 0, 0),
+        ]
+        return RevealView(
+            photoURI: Self.photo, ownerName: "Gabrielle", isHost: true, onNext: {},
+            progress: RoundProgress(number: 9, total: 10),
+            result: ResultLines(answer: .wrong, earned: 0, ranking: lines.map {
+                RankingLine(id: $0.0, name: $0.0, rank: $0.1, points: $0.2, earned: $0.3, isLocal: $0.0 == "Bob")
+            })
+        )
+    }
+
+    func testRevealWithEightPlayers() throws {
+        try verify("reveal_eight_players", revealWithEightPlayers)
+    }
+
+    func testRevealWithEightPlayersAndLargeText() throws {
+        try verify("reveal_eight_players_large_text", revealWithEightPlayers, typeSize: .accessibility3)
     }
 
     func testScores() throws {
