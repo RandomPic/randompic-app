@@ -69,7 +69,7 @@ class RoundWaitingTest {
         open = true
         compose.waitUntil(5_000) { compose.onAllNodesWithTag(TestTags.ROUND_PHOTO).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Sending the photo to every phone…").assertDoesNotExist()
-        compose.onNodeWithText("20 seconds left").assertIsDisplayed()
+        compose.onNodeWithText("20s left").assertIsDisplayed()
         compose.onNodeWithText("Bob").assertIsEnabled().performClick()
         compose.onNodeWithText("Submit vote", ignoreCase = true).performClick()
         assertEquals(listOf("bob"), votes)
