@@ -99,6 +99,26 @@ class RoundOpeningOnTheHostTest {
     }
 
     @Test
+    fun theNextRoundWaitsForItsOwnPhoto() = runTest {
+        val room = room()
+        room.hostTransport.addLocalMedia("content://alice/a2", photo)
+        room.host.addLocalMedia(mapOf("a2" to "content://alice/a2"))
+        val bob = join(room, "p-bob")
+        room.host.startGame()
+        advanceUntilIdle()
+        room.host.submitVote(alice.id)
+        bob.vote(alice.id)
+        advanceUntilIdle()
+        room.slowDown(bob, seconds = 3)
+
+        room.host.nextRound()
+        pass(2_000)
+        assertFalse(room.round.isOpen, "Bob had the first photo, not this one")
+        pass(2_000)
+        assertTrue(room.round.isOpen)
+    }
+
+    @Test
     fun theOwnersPhoneAndTheHostsWaitLikeTheOthers() = runTest {
         // Bob's photo: he has it from the start, Alice gets it before Carol.
         val room = room(withPhoto = false)
