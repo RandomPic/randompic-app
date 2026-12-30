@@ -1474,6 +1474,16 @@
         }
       }
     },
+    "Sending the photo to every phone…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La photo arrive sur tous les téléphones…"
+          }
+        }
+      }
+    },
     "START GAME" : {
       "localizations" : {
         "fr" : {

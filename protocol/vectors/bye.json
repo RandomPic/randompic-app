@@ -4,6 +4,6 @@
     "t": "bye",
     "reason": "host_left"
   },
-  "wire": "{\"protocolVersion\":6,\"message\":{\"t\":\"bye\",\"reason\":\"host_left\"}}",
-  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjYsIm1lc3NhZ2UiOnsidCI6ImJ5ZSIsInJlYXNvbiI6Imhvc3RfbGVmdCJ9fQ=="
+  "wire": "{\"protocolVersion\":7,\"message\":{\"t\":\"bye\",\"reason\":\"host_left\"}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjcsIm1lc3NhZ2UiOnsidCI6ImJ5ZSIsInJlYXNvbiI6Imhvc3RfbGVmdCJ9fQ=="
 }

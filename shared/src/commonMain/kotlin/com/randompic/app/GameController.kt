@@ -137,6 +137,13 @@ data class GameUiState(
 
     val hasVoted: Boolean
         get() = session?.currentRound?.votes?.containsKey(localPlayerId) == true
+
+    /**
+     * False while the round's photo is on its way to the phones: every phone shows the same waiting
+     * screen, even one that already has [currentRoundUri], or its owner would stand out (decision D9).
+     */
+    val roundIsOpen: Boolean
+        get() = session?.currentRound?.isOpen == true
 }
 
 /**

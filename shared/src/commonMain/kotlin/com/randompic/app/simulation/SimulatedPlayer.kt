@@ -55,7 +55,7 @@ class SimulatedPlayer(
     private fun maybeVote(state: ClientSessionState) {
         val session = state.session ?: return
         val round = session.currentRound ?: return
-        if (session.state != SessionState.IN_ROUND || state.hasVoted) return
+        if (session.state != SessionState.IN_ROUND || !round.isOpen || state.hasVoted) return
         if (votedRoundStart == round.startedAt) return
         votedRoundStart = round.startedAt
         // A bot guesses among the names offered, itself included, like a player (spec §1).

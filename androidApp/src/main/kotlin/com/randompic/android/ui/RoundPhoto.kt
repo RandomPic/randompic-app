@@ -31,13 +31,15 @@ private const val MAX_PHOTO_SIDE_PX = 2048
 
 /**
  * The round's photo, or a placeholder while it is on its way ([mediaUri] null) or unreadable.
+ * While not [visible], the placeholder stays though the photo is decoded, ready to show at once.
  * Decoded here rather than with an image library: one photo at a time needs no cache.
  */
 @Composable
 fun RoundPhoto(
     mediaUri: String?,
     contentDescription: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    visible: Boolean = true
 ) {
     val context = LocalContext.current
     val bitmap by produceState<Bitmap?>(initialValue = null, mediaUri) {
@@ -47,7 +49,7 @@ fun RoundPhoto(
     val colors = MaterialTheme.colorScheme
     val photo = bitmap
 
-    if (photo != null) {
+    if (photo != null && visible) {
         Image(
             bitmap = photo.asImageBitmap(),
             contentDescription = contentDescription,

@@ -211,6 +211,7 @@ data class Round(
     val mediaItemId: String,
     val votes: Map<String, Vote> = emptyMap(), // Map<playerId, Vote>
     val revealedOwnerId: String? = null,
+    /** When the round was drawn; once [isOpen], when it opened. */
     val startedAt: Long,
     /** Wall-clock deadline for [TimedReveal] modes, else null. */
     val deadlineAtMs: Long? = null,
@@ -218,7 +219,12 @@ data class Round(
      * The player ids the vote prompt offers, the owner's always among them, the same on every
      * phone (spec §1). Empty means every player.
      */
-    val choices: List<String> = emptyList()
+    val choices: List<String> = emptyList(),
+    /**
+     * False while the photo is on its way to the phones: they all show the same waiting screen, and
+     * neither the votes nor the time count yet (decision D9).
+     */
+    val isOpen: Boolean = true
 )
 
 @Serializable

@@ -113,6 +113,14 @@ final class ScreenshotTests: XCTestCase {
         ))
     }
 
+    func testRoundWhileThePhotoTravels() throws {
+        // This phone has the photo, and shows no sign of it.
+        try verify("round_waiting", RoundView(
+            photoURI: Self.photo, roundKey: "m1", options: players, hasVoted: false, isOpen: false,
+            deadlineMs: nil, onVote: { _ in }, progress: RoundProgress(number: 3, total: 10), isHost: true
+        ))
+    }
+
     func testRoundAfterTheVote() throws {
         try verify("round_voted", RoundView(
             photoURI: Self.photo, roundKey: "m1", options: players, hasVoted: true,

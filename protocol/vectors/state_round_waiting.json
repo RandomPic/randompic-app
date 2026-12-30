@@ -1,0 +1,62 @@
+{
+  "description": "Host to one guest: a round just drawn, closed and without a deadline until its photo is on every phone.",
+  "expected": {
+    "t": "state",
+    "session": {
+      "id": "s1",
+      "hostId": "p1",
+      "mode": {
+        "name": "Casual",
+        "scoringStrategy": {
+          "t": "scoring.none"
+        },
+        "importConstraint": {
+          "t": "import.none"
+        },
+        "sessionStructure": {
+          "t": "structure.single"
+        },
+        "revealPolicy": {
+          "t": "reveal.timed",
+          "durationMs": 45000
+        },
+        "voteChoices": 4
+      },
+      "players": [
+        {
+          "id": "p1",
+          "displayName": "Alice",
+          "deviceEndpointId": "local",
+          "isHost": true
+        },
+        {
+          "id": "p2",
+          "displayName": "Bob",
+          "deviceEndpointId": "endpoint-2",
+          "isHost": false
+        }
+      ],
+      "pickPool": [],
+      "mediaOwners": {},
+      "manifestSizes": {},
+      "playedItemIds": [],
+      "currentRound": {
+        "mediaItemId": "m1",
+        "votes": {},
+        "revealedOwnerId": null,
+        "startedAt": 1765000000000,
+        "deadlineAtMs": null,
+        "choices": [
+          "p1",
+          "p2"
+        ],
+        "isOpen": false
+      },
+      "roundNumber": 1,
+      "scores": {},
+      "state": "IN_ROUND"
+    }
+  },
+  "wire": "{\"protocolVersion\":7,\"message\":{\"t\":\"state\",\"session\":{\"id\":\"s1\",\"hostId\":\"p1\",\"mode\":{\"name\":\"Casual\",\"scoringStrategy\":{\"t\":\"scoring.none\"},\"importConstraint\":{\"t\":\"import.none\"},\"sessionStructure\":{\"t\":\"structure.single\"},\"revealPolicy\":{\"t\":\"reveal.timed\",\"durationMs\":45000},\"voteChoices\":4},\"players\":[{\"id\":\"p1\",\"displayName\":\"Alice\",\"deviceEndpointId\":\"local\",\"isHost\":true},{\"id\":\"p2\",\"displayName\":\"Bob\",\"deviceEndpointId\":\"endpoint-2\",\"isHost\":false}],\"pickPool\":[],\"mediaOwners\":{},\"manifestSizes\":{},\"playedItemIds\":[],\"currentRound\":{\"mediaItemId\":\"m1\",\"votes\":{},\"revealedOwnerId\":null,\"startedAt\":1765000000000,\"deadlineAtMs\":null,\"choices\":[\"p1\",\"p2\"],\"isOpen\":false},\"roundNumber\":1,\"scores\":{},\"state\":\"IN_ROUND\"}}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjcsIm1lc3NhZ2UiOnsidCI6InN0YXRlIiwic2Vzc2lvbiI6eyJpZCI6InMxIiwiaG9zdElkIjoicDEiLCJtb2RlIjp7Im5hbWUiOiJDYXN1YWwiLCJzY29yaW5nU3RyYXRlZ3kiOnsidCI6InNjb3Jpbmcubm9uZSJ9LCJpbXBvcnRDb25zdHJhaW50Ijp7InQiOiJpbXBvcnQubm9uZSJ9LCJzZXNzaW9uU3RydWN0dXJlIjp7InQiOiJzdHJ1Y3R1cmUuc2luZ2xlIn0sInJldmVhbFBvbGljeSI6eyJ0IjoicmV2ZWFsLnRpbWVkIiwiZHVyYXRpb25NcyI6NDUwMDB9LCJ2b3RlQ2hvaWNlcyI6NH0sInBsYXllcnMiOlt7ImlkIjoicDEiLCJkaXNwbGF5TmFtZSI6IkFsaWNlIiwiZGV2aWNlRW5kcG9pbnRJZCI6ImxvY2FsIiwiaXNIb3N0Ijp0cnVlfSx7ImlkIjoicDIiLCJkaXNwbGF5TmFtZSI6IkJvYiIsImRldmljZUVuZHBvaW50SWQiOiJlbmRwb2ludC0yIiwiaXNIb3N0IjpmYWxzZX1dLCJwaWNrUG9vbCI6W10sIm1lZGlhT3duZXJzIjp7fSwibWFuaWZlc3RTaXplcyI6e30sInBsYXllZEl0ZW1JZHMiOltdLCJjdXJyZW50Um91bmQiOnsibWVkaWFJdGVtSWQiOiJtMSIsInZvdGVzIjp7fSwicmV2ZWFsZWRPd25lcklkIjpudWxsLCJzdGFydGVkQXQiOjE3NjUwMDAwMDAwMDAsImRlYWRsaW5lQXRNcyI6bnVsbCwiY2hvaWNlcyI6WyJwMSIsInAyIl0sImlzT3BlbiI6ZmFsc2V9LCJyb3VuZE51bWJlciI6MSwic2NvcmVzIjp7fSwic3RhdGUiOiJJTl9ST1VORCJ9fX0="
+}

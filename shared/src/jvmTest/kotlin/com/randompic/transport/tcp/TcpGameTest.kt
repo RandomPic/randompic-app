@@ -96,9 +96,9 @@ class TcpGameTest {
 
             val shown = mutableSetOf<String>()
             repeat(photos.size) {
-                val round = host.state.first { it.session.state == SessionState.IN_ROUND && it.currentRoundUri != null }
+                val round = host.state.first { it.session.state == SessionState.IN_ROUND && it.session.currentRound?.isOpen == true }
                 val mediaId = round.session.currentRound!!.mediaItemId
-                val seen = guest.state.first { it.session?.currentRound?.mediaItemId == mediaId && it.currentRoundUri != null }
+                val seen = guest.state.first { it.session?.currentRound?.mediaItemId == mediaId && it.session?.currentRound?.isOpen == true }
                 val expected = photos.getValue(mediaId).readBytes()
                 assertContentEquals(expected, File(URI(round.currentRoundUri!!)).readBytes())
                 assertContentEquals(expected, File(URI(seen.currentRoundUri!!)).readBytes())

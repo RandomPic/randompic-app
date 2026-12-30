@@ -20,7 +20,7 @@ import kotlin.test.assertNull
 /** What each player reads on the result of a round (issue #238). */
 class RoundResultTest {
 
-    private val engine = GameEngine(random = Random(1), now = { 1_000L })
+    private val engine = OpeningEngine(random = Random(1), now = { 1_000L })
     private val players = listOf("ana", "ben", "chloe", "dan").map { Player(it, it.uppercase(), it, isHost = it == "ana") }
 
     /** The result of a photo of Ana's: Ben finds her, Chloé names Ben, Dan does not answer. */

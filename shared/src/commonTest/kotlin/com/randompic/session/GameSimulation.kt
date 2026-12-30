@@ -144,10 +144,12 @@ class GameSimulation(
 
     /** Plays the round on screen; false if its owner left and the host skipped it. */
     private fun playRound(duringRound: (Session) -> Unit): Boolean {
-        val startedAt = assertNotNull(host.state.value.session.currentRound).startedAt
         scope.advanceUntilIdle()
         val session = host.state.value.session
         val round = assertNotNull(session.currentRound, context)
+        // The photo has reached every phone: the round is open, and its time runs from there (D9).
+        assertTrue(round.isOpen, "$context: the round is open")
+        val startedAt = round.startedAt
         val ownerId = session.mediaOwners.getValue(round.mediaItemId)
         val photoShown = checkEveryoneShowsThePhoto(session, ownerId)
         checkTheVoteOffersTheOwner(round.choices, ownerId, session)

@@ -4,13 +4,15 @@ import UIKit
 
 /// A round: the photo, the countdown, and the vote until this player has voted. Every player sees
 /// the same screen, the photo's owner included, so it never gives the answer away (spec §1).
-/// `options` are the names the round offers, four at most by default.
+/// Until `isOpen`, the photo is on its way to the phones: they all show the same waiting screen, whoever
+/// already has it (decision D9). `options` are the names the round offers, four at most by default.
 struct RoundView: View {
     let photoURI: String?
     /// Changes with each round, so a new round starts with no choice.
     let roundKey: String
     let options: [PlayerLine]
     let hasVoted: Bool
+    var isOpen = true
     /// When the round ends by this phone's own clock, in milliseconds, or nil when the mode has no timer.
     let deadlineMs: Int64?
     let onVote: (String) -> Void
@@ -30,9 +32,15 @@ struct RoundView: View {
                 VStack(spacing: 0) {
                     RoundHeader(progress: progress, isHost: isHost, onLeave: onLeave).padding(.bottom, 8)
                     // Fills what the vote leaves, and keeps a size of its own once the page scrolls.
-                    RoundPhotoView(uri: photoURI, label: "Round photo").frame(minHeight: 240)
+                    RoundPhotoView(uri: photoURI, label: "Round photo", visible: isOpen).frame(minHeight: 240)
                     Spacer().frame(height: 16)
-                    if let deadlineMs {
+                    if !isOpen {
+                        // In the countdown's place, so that nothing moves when the round opens.
+                        Text("Sending the photo to every phone…").font(.headline).foregroundStyle(Palette.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .wrapping()
+                            .padding(.bottom, 8)
+                    } else if let deadlineMs {
                         TimelineView(.periodic(from: .now, by: 1)) { _ in
                             let seconds = secondsUntil(deadlineMs: deadlineMs, now: now())
                             Text("\(seconds) seconds left")
@@ -95,6 +103,7 @@ struct RoundView: View {
                 .overlay(RoundedRectangle(cornerRadius: 16).stroke(selected == option.id ? Palette.secondary : .clear, lineWidth: 2))
         }
         .buttonStyle(.plain)
+        .disabled(!isOpen)
         // VoiceOver says which name is chosen, as the colours show it.
         .accessibilityAddTraits(selected == option.id ? .isSelected : [])
         .accessibilityIdentifier("vote_\(option.id)")
@@ -144,10 +153,12 @@ func secondsUntil(deadlineMs: Int64, now: Date) -> Int {
 }
 
 /// The round's photo, or a placeholder while it is on its way (`uri` nil) or unreadable. Decoded
-/// at screen size, never at full size.
+/// at screen size, never at full size. While not `visible`, the placeholder stays though the photo is
+/// decoded, ready to show at once.
 struct RoundPhotoView: View {
     let uri: String?
     let label: LocalizedStringKey
+    var visible = true
     @State var image: UIImage?
     @Environment(\.drawnAsImage) var drawnAsImage
 
@@ -158,7 +169,7 @@ struct RoundPhotoView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay {
                 // Drawn into an image, the view has no time to load: it decodes at once.
-                if let image = image ?? (drawnAsImage ? Self.decode(uri) : nil) {
+                if visible, let image = image ?? (drawnAsImage ? Self.decode(uri) : nil) {
                     Image(uiImage: image).resizable().scaledToFill().accessibilityLabel(label)
                 } else {
                     Text("Loading photo…").font(.subheadline)
