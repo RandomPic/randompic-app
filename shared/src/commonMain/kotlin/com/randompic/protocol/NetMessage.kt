@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
  *
  * Changing it means updating `protocol/vectors/` in the same change (see its README).
  */
-const val PROTOCOL_VERSION: Int = 6
+const val PROTOCOL_VERSION: Int = 7
 
 /**
  * Wire messages. The previous `"PREFIX:comma,separated"` format could not represent nested
@@ -78,6 +78,14 @@ sealed interface NetMessage {
     @Serializable
     @SerialName("request_media")
     data class RequestMedia(val mediaId: String) : NetMessage
+
+    /**
+     * Client -> host: the photo of the round, [mediaId], is on the sender's phone. The host opens the
+     * round once every phone has it (decision D9), and tells nobody who has it already.
+     */
+    @Serializable
+    @SerialName("photo_ready")
+    data class PhotoReady(val mediaId: String) : NetMessage
 
     /**
      * Host -> every guest, in the lobby only: the host offers everyone to add new photos (spec §4).

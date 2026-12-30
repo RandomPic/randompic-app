@@ -260,6 +260,7 @@ class ClientSessionControllerTest {
         val bob = party.joinedGuest("p-bob")
         party.importHostPhoto("a1", photo(1))
         party.host.startGame()
+        advanceUntilIdle()
         advanceTimeBy(photoTimeoutMs + 1)
         party.host.returnToLobby()
         advanceUntilIdle()
@@ -890,6 +891,75 @@ class ClientSessionControllerTest {
             arrive()
             assertEquals(30_000, left())
         }
+    }
+
+    // --- The round opens once its photo is on every phone (decision D9, issue #241) -------------
+
+    private fun RawHost.sendRound(mediaId: String, isOpen: Boolean, startedAt: Long) {
+        val round = roundOf(startedAt, durationMs = if (isOpen) 30_000 else null)
+        toGuest(NetMessage.StateSnapshot(round.copy(currentRound = round.currentRound!!.copy(mediaItemId = mediaId, isOpen = isOpen))))
+    }
+
+    private fun RawHost.sendPhoto(mediaId: String) {
+        transport.addLocalMedia("content://host/$mediaId", photo(3))
+        transport.sendMedia(listOf(guest.transport.endpointId), mediaId, "content://host/$mediaId")
+    }
+
+    private val RawHost.photosAnnounced get() = received.filterIsInstance<NetMessage.PhotoReady>().map { it.mediaId }
+
+    @Test
+    fun theGuestSaysOnceThatTheRoundsPhotoIsHere() = runTest {
+        val raw = rawHost()
+        raw.sendRound("m1", isOpen = false, startedAt = 0)
+        advanceUntilIdle()
+        assertEquals(emptyList(), raw.photosAnnounced)
+
+        raw.sendPhoto("m1")
+        advanceUntilIdle()
+        raw.sendRound("m1", isOpen = true, startedAt = 5)
+        raw.sendPhoto("m1")
+        advanceUntilIdle()
+        assertEquals(listOf("m1"), raw.photosAnnounced)
+
+        // Their own photo is there from the start, and a photo played again in the next game counts again.
+        raw.sendRound("b1", isOpen = false, startedAt = 10)
+        raw.toGuest(NetMessage.StateSnapshot(lobby))
+        raw.sendRound("b1", isOpen = false, startedAt = 20)
+        advanceUntilIdle()
+        assertEquals(listOf("m1", "b1", "b1"), raw.photosAnnounced)
+    }
+
+    @Test
+    fun nothingCountsBeforeTheRoundOpens() = runTest {
+        val raw = rawHost(guestClockOffsetMs = -60_000)
+        raw.sendRound("b1", isOpen = false, startedAt = 0)
+        advanceTimeBy(4_000)
+        assertNull(raw.guest.state.roundEndsAtMs)
+        raw.guest.controller.submitVote("host")
+        arrive()
+        assertTrue(raw.received.none { it is NetMessage.VoteCast })
+
+        raw.sendRound("b1", isOpen = true, startedAt = 4_000)
+        arrive()
+        assertEquals(30_000, raw.guest.state.roundEndsAtMs!! - (testScheduler.currentTime - 60_000))
+        advanceTimeBy(1_500)
+        raw.guest.controller.submitVote("host")
+        arrive()
+        assertEquals(1_500, raw.received.filterIsInstance<NetMessage.VoteCast>().single().elapsedMs)
+    }
+
+    @Test
+    fun aVoteIsTimedFromThePhotoWhenItComesAfterTheOpening() = runTest {
+        val raw = rawHost()
+        raw.sendRound("m1", isOpen = true, startedAt = 0)
+        advanceTimeBy(3_000)
+        raw.sendPhoto("m1")
+        advanceTimeBy(1_000)
+        assertNotNull(raw.guest.state.currentRoundUri)
+        raw.guest.controller.submitVote("host")
+        advanceUntilIdle()
+        val elapsed = raw.received.filterIsInstance<NetMessage.VoteCast>().single().elapsedMs
+        assertTrue(elapsed in 900..1_000, "timed from the photo: $elapsed")
     }
 
     @Test

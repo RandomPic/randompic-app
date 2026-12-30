@@ -94,8 +94,8 @@ class GameScreensScreenshotTest {
     @Composable
     private fun RoundWhileThePhotoArrives() =
         RoundScreen(
-            null, "m1", listOf(alice, bob, chloe), hasVoted = false, secondsRemaining = 12, onVoteSubmitted = {},
-            roundNumber = 3, totalRounds = 10, isHost = true
+            null, "m1", listOf(alice, bob, chloe), hasVoted = false, secondsRemaining = null, onVoteSubmitted = {},
+            isOpen = false, roundNumber = 3, totalRounds = 10, isHost = true
         )
 
     @Composable

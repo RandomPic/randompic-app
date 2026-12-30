@@ -1,0 +1,9 @@
+{
+  "description": "Guest to host: the round's photo is on this phone.",
+  "expected": {
+    "t": "photo_ready",
+    "mediaId": "m1"
+  },
+  "wire": "{\"protocolVersion\":7,\"message\":{\"t\":\"photo_ready\",\"mediaId\":\"m1\"}}",
+  "wireBase64": "eyJwcm90b2NvbFZlcnNpb24iOjcsIm1lc3NhZ2UiOnsidCI6InBob3RvX3JlYWR5IiwibWVkaWFJZCI6Im0xIn19"
+}

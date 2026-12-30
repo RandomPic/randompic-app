@@ -255,6 +255,7 @@ fun GameApp(viewModel: GameViewModel, reports: BugReportController? = null) {
                 secondsRemaining = rememberSecondsRemaining(state.roundEndsAtMs),
                 onVoteSubmitted = viewModel::submitVote,
                 modifier = modifier,
+                isOpen = state.roundIsOpen,
                 roundNumber = session.roundNumber,
                 totalRounds = session.mode.totalRounds,
                 isHost = state.isHost,

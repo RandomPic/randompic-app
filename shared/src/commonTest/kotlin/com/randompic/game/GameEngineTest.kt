@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
 class GameEngineTest {
 
     private var clock = 1_000L
-    private val engine = GameEngine(random = Random(1), now = { clock })
+    private val engine = OpeningEngine(random = Random(1), now = { clock })
 
     private val host = Player("host1", "Host", "local", isHost = true)
     private val p2 = Player("p2", "Player 2", "e2", isHost = false)
@@ -196,7 +196,7 @@ class GameEngineTest {
     @Test
     fun roundSelectionIsReproducibleForAGivenSeed() {
         val pool = listOf("m1", "m2", "m3", "m4", "m5")
-        fun pick() = GameEngine(random = Random(42), now = { clock })
+        fun pick() = OpeningEngine(random = Random(42), now = { clock })
             .reduce(session(pool = pool), GameEvent.StartSession)
             .currentRound?.mediaItemId
 
@@ -687,7 +687,7 @@ class GameEngineTest {
     // --- Freshness across the games of a session (spec §1 and §4, issue #203) ------------------
 
     /** Plays one round with the host alone, votes, and comes back to the lobby. Returns the photo. */
-    private fun GameEngine.playOneRound(lobby: Session): Pair<String, Session> {
+    private fun OpeningEngine.playOneRound(lobby: Session): Pair<String, Session> {
         var s = reduce(lobby, GameEvent.StartSession)
         val photo = assertNotNull(s.currentRound).mediaItemId
         s = reduce(s, GameEvent.VoteSubmitted("host1", "host1", 0))
@@ -703,7 +703,7 @@ class GameEngineTest {
         var shownBefore = 0
         repeat(4_000) {
             // A new session each time: the first game shows one photo, the second draws again.
-            val sessionEngine = GameEngine(random = random, now = { clock })
+            val sessionEngine = OpeningEngine(random = random, now = { clock })
             val (first, back) = sessionEngine.playOneRound(lobby)
             val (second, _) = sessionEngine.playOneRound(back)
             if (second == first) shownBefore++ else fresh++
@@ -719,7 +719,7 @@ class GameEngineTest {
         val lobby = session(players = listOf(host), pool = listOf("a", "b"), owners = mapOf("a" to "host1", "b" to "host1"))
         var again = 0
         repeat(1_000) {
-            val sessionEngine = GameEngine(random = random, now = { clock }, freshnessPenalty = 0)
+            val sessionEngine = OpeningEngine(random = random, now = { clock }, freshnessPenalty = 0)
             val (first, back) = sessionEngine.playOneRound(lobby)
             if (sessionEngine.playOneRound(back).first == first) again++
         }
@@ -728,7 +728,7 @@ class GameEngineTest {
 
     @Test
     fun aGameNeverShowsAPhotoTwiceEvenWithHistory() {
-        val sessionEngine = GameEngine(random = Random(7), now = { clock })
+        val sessionEngine = OpeningEngine(random = Random(7), now = { clock })
         val pool = (1..6).map { "m$it" }
         var lobby = session(players = listOf(host), pool = pool, owners = pool.associateWith { "host1" })
         repeat(3) { lobby = sessionEngine.playOneRound(lobby).second }
@@ -751,7 +751,7 @@ class GameEngineTest {
         val owners = mapOf("h1" to "host1", "h2" to "host1", "h3" to "host1", "b1" to "p2")
         var p2First = 0
         repeat(2_000) {
-            val sessionEngine = GameEngine(random = random, now = { clock })
+            val sessionEngine = OpeningEngine(random = random, now = { clock })
             var s = sessionEngine.reduce(session(players = listOf(host, p2), pool = pool, owners = owners), GameEvent.StartSession)
             while (s.currentRound?.mediaItemId != "b1") {
                 s = sessionEngine.reduce(s, GameEvent.VoteSubmitted("host1", "host1", 0))
@@ -769,7 +769,7 @@ class GameEngineTest {
     // --- Even draw (issue #28) -----------------------------------------------------------------
 
     /** A started game where the host owns 50 photos and p2 owns 5. */
-    private fun unevenGame(engine: GameEngine): Session {
+    private fun unevenGame(engine: OpeningEngine): Session {
         val hostPhotos = List(50) { "h$it" }
         val p2Photos = List(5) { "q$it" }
         var s = session(
@@ -785,7 +785,7 @@ class GameEngineTest {
         var p2Rounds = 0
         val games = 2_000
         repeat(games) { seed ->
-            val s = unevenGame(GameEngine(random = Random(seed), now = { clock }))
+            val s = unevenGame(OpeningEngine(random = Random(seed), now = { clock }))
             if (s.mediaOwners[s.currentRound!!.mediaItemId] == p2.id) p2Rounds++
         }
         // A flat draw would give p2 about 5 / 55, some 180 games out of 2 000.
@@ -794,7 +794,7 @@ class GameEngineTest {
 
     @Test
     fun theSmallerCollectionIsPlayedOutFirstAndNoPhotoComesTwice() {
-        val engine = GameEngine(random = Random(42), now = { clock })
+        val engine = OpeningEngine(random = Random(42), now = { clock })
         var s = unevenGame(engine)
         val played = mutableListOf<String>()
         while (s.state == SessionState.IN_ROUND) {
@@ -812,7 +812,7 @@ class GameEngineTest {
 
     @Test
     fun onceAPlayerHasNoPhotoLeftTheOthersKeepPlaying() {
-        val engine = GameEngine(random = Random(7), now = { clock })
+        val engine = OpeningEngine(random = Random(7), now = { clock })
         var s = session(pool = listOf("h1", "h2", "h3", "q1"), owners = mapOf("h1" to host.id, "h2" to host.id, "h3" to host.id, "q1" to p2.id))
         s = engine.reduce(s, GameEvent.StartSession)
         val owners = mutableListOf<String>()
@@ -831,7 +831,7 @@ class GameEngineTest {
     private val eightPlayers = listOf(host) + (2..8).map { Player("p$it", "Player $it", "e$it", isHost = false) }
 
     /** A game of [players], one photo each, started on its first round. */
-    private fun startedWith(players: List<Player>, mode: GameMode = competitive, engine: GameEngine = this.engine): Session {
+    private fun startedWith(players: List<Player>, mode: GameMode = competitive, engine: OpeningEngine = this.engine): Session {
         val owners = players.associate { "m-${it.id}" to it.id }
         return engine.reduce(session(mode = mode, players = players, pool = owners.keys.toList(), owners = owners), GameEvent.StartSession)
     }
@@ -853,7 +853,7 @@ class GameEngineTest {
     @Test
     fun theOwnersPlaceAmongTheChoicesVaries() {
         val places = (1..40).map { seed ->
-            val s = startedWith(eightPlayers, engine = GameEngine(random = Random(seed), now = { clock }))
+            val s = startedWith(eightPlayers, engine = OpeningEngine(random = Random(seed), now = { clock }))
             val round = assertNotNull(s.currentRound)
             round.choices.indexOf(s.mediaOwners.getValue(round.mediaItemId))
         }.toSet()

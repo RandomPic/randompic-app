@@ -130,7 +130,9 @@ final class GameModelTests: XCTestCase {
         var rounds = 0
         while try await until("the next round", { game.state.session.flatMap { $0.state == .lobby ? nil : $0.state } }) == .inRound {
             // The photo arrives from its owner's phone and decodes at screen size.
-            let uri = try await until("round \(rounds + 1)'s photo") { game.state.currentRoundUri }
+            let uri = try await until("round \(rounds + 1)'s photo") {
+                game.state.roundIsOpen ? game.state.currentRoundUri : nil
+            }
             let photo = await RoundPhotoView.load(uri)
             XCTAssertNotNil(photo, "round \(rounds + 1) photo decodes")
             let options = try XCTUnwrap(game.state.session?.voteOptions())

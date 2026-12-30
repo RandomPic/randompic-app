@@ -153,6 +153,8 @@ final class RandomPicUITests: XCTestCase {
         repeat {
             rounds += 1
             XCTAssertTrue(vote.waitForExistence(timeout: 30), "round \(rounds): whose photo is this?")
+            XCTAssertTrue(wait(until: NSPredicate(format: "isEnabled == true"), on: vote, timeout: 30),
+                          "round \(rounds): the photo is on every phone")
             XCTAssertFalse(app.buttons["submit_vote"].isEnabled, "no vote before a name is chosen")
             // The timer never holds still: waiting for it would only leave less of the round to audit.
             if rounds == 1 { try audit("round", into: &issues, settling: 2) }

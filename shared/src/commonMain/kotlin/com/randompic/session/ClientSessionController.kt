@@ -103,7 +103,8 @@ const val DEFAULT_HOST_ANSWER_TIMEOUT_MS: Long = 10_000
  * in ADR 0004.
  *
  * [clock] gives this phone's wall-clock milliseconds, never compared with the host's (audit S3,
- * issue #237): a round starts when it reaches this phone. Under test it must follow the virtual time
+ * issue #237): a round starts when its opening reaches this phone, and the player's time when the
+ * photo shows (decision D9). Under test it must follow the virtual time
  * of [scope], the same time as the fake transport.
  *
  * Not thread-safe: call it from the thread of [scope]'s dispatcher (the main thread in the apps).
@@ -129,9 +130,10 @@ class ClientSessionController(
     @Volatile
     private var hostEndpointId: String? = null
 
-    /** The round on this phone, and when it came by [clock]. */
+    /** The round on this phone, and by [clock] when it came or opened, and when its photo came. */
     private var roundOnScreen: Round? = null
     private var roundCameAtMs = 0L
+    private var photoCameAtMs: Long? = null
 
     private var eventsJob: Job? = null
     private var hostAnswerJob: Job? = null
@@ -236,9 +238,10 @@ class ClientSessionController(
         val state = _state.value
         val session = state.session ?: return
         val host = hostEndpointId ?: return
-        if (session.state != SessionState.IN_ROUND) return
+        if (session.state != SessionState.IN_ROUND || session.currentRound?.isOpen != true) return
+        val shownAtMs = maxOf(roundCameAtMs, photoCameAtMs ?: roundCameAtMs)
         // Never negative, even if the phone's clock was set back meanwhile.
-        transport.send(host, NetMessage.VoteCast(guessedOwnerId, (clock() - roundCameAtMs).coerceAtLeast(0)))
+        transport.send(host, NetMessage.VoteCast(guessedOwnerId, (clock() - shownAtMs).coerceAtLeast(0)))
     }
 
     override fun dismissError() = _state.update { it.copy(error = null) }
@@ -277,6 +280,7 @@ class ClientSessionController(
             is TransportEvent.MediaReceived -> {
                 mediaUris[event.mediaId] = event.localUri
                 refreshCurrentRoundUri()
+                notePhoto()
             }
 
             is TransportEvent.Failure -> onFailure(event)
@@ -316,6 +320,7 @@ class ClientSessionController(
                     )
                 }
                 refreshCurrentRoundUri()
+                notePhoto()
             }
 
             is NetMessage.ModeChanged -> _state.update { state ->
@@ -342,15 +347,28 @@ class ClientSessionController(
             )
 
             // Only guests send these; headers stay inside the transport.
-            is NetMessage.Manifest, is NetMessage.VoteCast, is NetMessage.MediaHeader -> Unit
+            is NetMessage.Manifest, is NetMessage.VoteCast, is NetMessage.PhotoReady, is NetMessage.MediaHeader -> Unit
         }
     }
 
-    /** Starts this phone's own count when a new round comes; the votes that follow do not restart it. */
+    /**
+     * Starts this phone's own count when a round comes, and again when it opens; the votes that
+     * follow do not restart it.
+     */
     private fun noteRound(round: Round?) {
         val known = roundOnScreen
+        if (round == null || known?.mediaItemId != round.mediaItemId) photoCameAtMs = null
         if (round == null || known?.mediaItemId != round.mediaItemId || known.startedAt != round.startedAt) roundCameAtMs = clock()
         roundOnScreen = round
+    }
+
+    /** Tells the host, once a round, that its photo is here: this player's own, or the one received. */
+    private fun notePhoto() {
+        val state = _state.value
+        if (state.session?.state != SessionState.IN_ROUND || state.currentRoundUri == null || photoCameAtMs != null) return
+        val mediaId = state.session.currentRound?.mediaItemId ?: return
+        photoCameAtMs = clock()
+        hostEndpointId?.let { transport.send(it, NetMessage.PhotoReady(mediaId)) }
     }
 
     /** The host's deadline less its start is how long the round lasts, whatever its clock says. */

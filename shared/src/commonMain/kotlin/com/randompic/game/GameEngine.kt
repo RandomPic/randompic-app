@@ -40,6 +40,12 @@ sealed class GameEvent {
     data object EndGame : GameEvent()
 
     /**
+     * The round's photo is on the phones, or was waited for long enough: it shows on all of them at
+     * once, and the time to answer starts (decision D9).
+     */
+    data object OpenRound : GameEvent()
+
+    /**
      * [elapsedMs] is elapsed round time, computed by the voting device to avoid clock skew.
      */
     data class VoteSubmitted(
@@ -209,7 +215,7 @@ class GameEngine(
     private fun handleInRoundEvent(state: Session, event: GameEvent): Session = when (event) {
         is GameEvent.VoteSubmitted -> {
             val round = state.currentRound
-            if (round == null) {
+            if (round == null || !round.isOpen) {
                 state
             } else {
                 // Everyone votes, the photo's owner included (spec §1). A player cannot change a
@@ -231,7 +237,9 @@ class GameEngine(
             }
         }
 
-        GameEvent.TimeExpired -> transitionToReveal(state)
+        GameEvent.OpenRound -> openRound(state)
+
+        GameEvent.TimeExpired -> if (state.currentRound?.isOpen == false) state else transitionToReveal(state)
 
         GameEvent.EndGame -> ended(state)
 
@@ -342,9 +350,9 @@ class GameEngine(
         return startNewRound(state.copy(roundNumber = state.roundNumber - 1))
     }
 
-    /** Every player still there has voted, the photo's owner included. */
+    /** Every player still there has voted, the photo's owner included. Nobody has before the opening. */
     private fun allVotesIn(state: Session): Boolean {
-        val round = state.currentRound ?: return false
+        val round = state.currentRound?.takeIf { it.isOpen } ?: return false
         val present = state.presentPlayerIds()
         return present.isNotEmpty() && present.all { it in round.votes }
     }
@@ -443,17 +451,15 @@ class GameEngine(
 
         val nextItem = drawEvenly(available, state.mediaOwners)
         val choices = drawChoices(state, state.mediaOwners[nextItem])
-        val startedAt = now()
+        // Closed until its photo is on the phones: openRound gives it its time.
         val round = Round(
             mediaItemId = nextItem,
             votes = emptyMap(),
             revealedOwnerId = null,
-            startedAt = startedAt,
-            deadlineAtMs = when (val policy = state.mode.revealPolicy) {
-                ImmediateReveal -> null
-                is TimedReveal -> startedAt + policy.durationMs
-            },
-            choices = choices
+            startedAt = now(),
+            deadlineAtMs = null,
+            choices = choices,
+            isOpen = false
         )
         val next = state.copy(
             state = SessionState.IN_ROUND,
@@ -463,6 +469,20 @@ class GameEngine(
         )
         diagnostics.record { at -> DiagnosticEvent.RoundAdvanced(at, roundNumber = next.roundNumber) }
         return next
+    }
+
+    private fun openRound(state: Session): Session {
+        val round = state.currentRound?.takeIf { !it.isOpen } ?: return state
+        val startedAt = now()
+        val opened = round.copy(
+            isOpen = true,
+            startedAt = startedAt,
+            deadlineAtMs = when (val policy = state.mode.revealPolicy) {
+                ImmediateReveal -> null
+                is TimedReveal -> startedAt + policy.durationMs
+            }
+        )
+        return state.copy(currentRound = opened)
     }
 
     private fun transitionToReveal(state: Session): Session {

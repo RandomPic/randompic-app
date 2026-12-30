@@ -45,6 +45,9 @@ import com.randompic.model.Player
  * A round: the photo, the countdown, and the vote until this player has voted. Every player sees
  * the same screen, the photo's owner included, so it never gives the answer away (spec §1).
  *
+ * Until [isOpen], the photo is on its way to the phones: they all show the same waiting screen,
+ * whoever already has it (decision D9).
+ *
  * [players] are the names the round offers, four at most by default: the vote takes only the
  * room it needs, and the photo gets the rest of the screen.
  */
@@ -57,6 +60,7 @@ fun RoundScreen(
     secondsRemaining: Int?,
     onVoteSubmitted: (String) -> Unit,
     modifier: Modifier = Modifier,
+    isOpen: Boolean = true,
     roundNumber: Int = 1,
     /** Null in a game that plays every photo. */
     totalRounds: Int? = null,
@@ -74,11 +78,21 @@ fun RoundScreen(
             RoundPhoto(
                 mediaUri = mediaUri,
                 contentDescription = stringResource(R.string.round_photo),
-                modifier = Modifier.fillMaxWidth().weight(1f)
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                visible = isOpen
             )
             Spacer(Modifier.height(16.dp))
 
-            if (secondsRemaining != null) {
+            if (!isOpen) {
+                // In the countdown's place, so that nothing moves when the round opens.
+                Text(
+                    text = stringResource(R.string.waiting_for_photo),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(8.dp))
+            } else if (secondsRemaining != null) {
                 Text(
                     text = pluralStringResource(R.plurals.seconds_left, secondsRemaining, secondsRemaining),
                     style = MaterialTheme.typography.titleMedium,
@@ -106,6 +120,7 @@ fun RoundScreen(
                                     PlayerOption(
                                         name = player.displayName,
                                         isSelected = selectedPlayerId == player.id,
+                                        enabled = isOpen,
                                         onClick = { selectedPlayerId = player.id },
                                         modifier = Modifier.weight(1f)
                                     )
@@ -142,7 +157,13 @@ private fun WaitingText(text: String, modifier: Modifier) {
 }
 
 @Composable
-private fun PlayerOption(name: String, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun PlayerOption(
+    name: String,
+    isSelected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val colors = MaterialTheme.colorScheme
     val containerColor by animateColorAsState(
         targetValue = if (isSelected) colors.primaryContainer else colors.surfaceVariant,
@@ -159,7 +180,7 @@ private fun PlayerOption(name: String, isSelected: Boolean, onClick: () -> Unit,
         modifier = modifier
             .clip(shape)
             .border(width = if (isSelected) 2.dp else 0.dp, color = borderColor, shape = shape)
-            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick),
+            .selectable(selected = isSelected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {
         // At least 64 dp, taller when a large name wraps. Not fillMaxSize: in the screen's column, it
@@ -173,7 +194,7 @@ private fun PlayerOption(name: String, isSelected: Boolean, onClick: () -> Unit,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                 ),
-                color = colors.onSurface,
+                color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.6f),
                 textAlign = TextAlign.Center
             )
         }

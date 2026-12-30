@@ -569,6 +569,7 @@ class HostSessionControllerTest {
         room.hostTransport.addLocalMedia("content://alice/a1", photo(1))
         room.host.addLocalMedia(mapOf("a1" to "content://alice/a1"))
         room.host.startGame()
+        advanceUntilIdle()
 
         room.host.submitVote("p-bob")
         assertEquals("p-bob", room.host.state.value.session.currentRound!!.votes.getValue(alice.id).guessedOwnerId)
@@ -586,8 +587,9 @@ class HostSessionControllerTest {
         room.hostTransport.addLocalMedia("content://alice/a1", photo(1))
         room.host.addLocalMedia(mapOf("a1" to "content://alice/a1"))
         room.host.startGame()
+        advanceUntilIdle()
         val deadline = room.host.state.value.session.currentRound!!.deadlineAtMs!!
-        assertEquals(testScheduler.currentTime + photoTimeoutMs, deadline)
+        assertEquals(room.host.state.value.session.currentRound!!.startedAt + photoTimeoutMs, deadline)
 
         advanceTimeBy(deadline - testScheduler.currentTime - 1)
         runCurrent()
@@ -619,8 +621,13 @@ class HostSessionControllerTest {
         return room to bob
     }
 
-    /** Both vote; returns once the result is on screen, to the millisecond (no idling past it). */
+    /** Both vote once the round is open; returns once the result is on screen, to the millisecond (no idling past it). */
     private fun TestScope.everyoneVotes(room: Room, bob: ScriptedGuest) {
+        repeat(1_000) {
+            if (room.host.state.value.session.currentRound?.isOpen == true) return@repeat
+            advanceTimeBy(1)
+            runCurrent()
+        }
         room.host.submitVote(alice.id)
         bob.vote(alice.id)
         runCurrent()
@@ -643,11 +650,11 @@ class HostSessionControllerTest {
 
         advanceTimeBy(1)
         runCurrent()
-        val session = room.host.state.value.session
-        assertEquals(SessionState.IN_ROUND, session.state)
-        assertEquals(2, session.roundNumber)
+        assertEquals(SessionState.IN_ROUND, room.host.state.value.session.state)
+        assertEquals(2, room.host.state.value.session.roundNumber)
         advanceTimeBy(1_000)
         runCurrent()
+        val session = room.host.state.value.session
         assertEquals(session.viewFor("p-bob"), bob.session, "Bob sees the next photo too")
     }
 
@@ -775,10 +782,12 @@ class HostSessionControllerTest {
         room.hostTransport.addLocalMedia("content://alice/a2", photo(2))
         room.host.addLocalMedia(mapOf("a1" to "content://alice/a1", "a2" to "content://alice/a2"))
         room.host.startGame()
+        advanceUntilIdle()
         room.host.submitVote(alice.id)
         bob.vote(alice.id)
         advanceUntilIdle()
         room.host.nextRound()
+        advanceUntilIdle()
         val secondRound = room.host.state.value.session.currentRound!!
         room.host.submitVote(alice.id)
         bob.vote(alice.id)

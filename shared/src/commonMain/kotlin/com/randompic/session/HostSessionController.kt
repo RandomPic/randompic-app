@@ -73,6 +73,19 @@ const val DEFAULT_REVEAL_HOLD_MS: Long = 5_000
 const val DEFAULT_PHOTO_ARRIVAL_TIMEOUT_MS: Long = 15_000
 
 /**
+ * How long a round waits for its photo to reach every phone, once the host has it (decision D9): the
+ * host passes a few hundred kilobytes on to seven phones at most. Past that, the round opens for
+ * everyone, and a phone still without the photo gets it as soon as it can.
+ */
+const val DEFAULT_PHOTO_SPREAD_TIMEOUT_MS: Long = 8_000
+
+/**
+ * How much less than the host a voting phone may measure: the time the round's opening takes to reach
+ * it and the vote to come back. Beyond that, the vote claims a speed its player did not have (audit S3).
+ */
+const val VOTE_TRAVEL_MS: Long = 2_000
+
+/**
  * How long a player whose connection dropped during a game keeps their place (spec §8, issue #236):
  * enough to see the message, look for the host again and compare the code.
  */
@@ -90,9 +103,11 @@ const val DEFAULT_COME_BACK_MS: Long = 120_000
  * Each guest receives only its own view of the session ([viewFor], audit S2): nobody learns whose
  * photo is on screen, or how the others voted, before the reveal.
  *
- * Ported from the prototype's `MainViewModel` with the same behavior, flaws included: audit
- * findings S3 (vote time measured against the host's clock) and S4 (any received file is kept and
- * relayed) are fixed in their own M1 issues.
+ * A round opens once its photo is on every phone, or after [photoSpreadTimeoutMs] (decision D9): the
+ * photo then shows everywhere at once, and the time runs. Each phone measures its own player's time,
+ * and the host keeps it within what it measured itself (audit S3).
+ *
+ * Ported from the prototype's `MainViewModel`.
  *
  * [clock] gives wall-clock milliseconds: it stamps each round's start and deadline, which clients
  * compare with their own clock, and arms the round timer. Under test it must be the virtual time
@@ -122,11 +137,13 @@ class HostSessionController(
     mode: GameMode = GameModePresets.Competitive,
     private val revealHoldMs: Long? = null,
     private val photoArrivalTimeoutMs: Long = DEFAULT_PHOTO_ARRIVAL_TIMEOUT_MS,
+    private val photoSpreadTimeoutMs: Long = DEFAULT_PHOTO_SPREAD_TIMEOUT_MS,
     private val comeBackMs: Long = DEFAULT_COME_BACK_MS
 ) : HostSession {
     init {
         require(revealHoldMs == null || revealHoldMs >= 0) { "revealHoldMs must not be negative: $revealHoldMs" }
         require(photoArrivalTimeoutMs > 0) { "photoArrivalTimeoutMs must be positive: $photoArrivalTimeoutMs" }
+        require(photoSpreadTimeoutMs > 0) { "photoSpreadTimeoutMs must be positive: $photoSpreadTimeoutMs" }
         require(comeBackMs > 0) { "comeBackMs must be positive: $comeBackMs" }
     }
 
@@ -160,10 +177,17 @@ class HostSessionController(
     /** playerId -> the name the player asked for and the one the room sees, kept if they come back. */
     private val namesGiven = mutableMapOf<String, Pair<String, String>>()
 
+    /**
+     * playerId -> when this guest's phone said it has the current round's photo. Kept out of the
+     * session: the first phone to have it is its owner's (audit S2).
+     */
+    private val photoReadyAtMs = mutableMapOf<String, Long>()
+
     private var eventsJob: Job? = null
     private var roundTimerJob: Job? = null
     private var revealTimerJob: Job? = null
     private var photoTimerJob: Job? = null
+    private var openingTimerJob: Job? = null
 
     /** playerId -> the wait for a player who dropped, until they lose their place. */
     private val comeBackJobs = mutableMapOf<String, Job>()
@@ -184,6 +208,7 @@ class HostSessionController(
         roundTimerJob?.cancel()
         revealTimerJob?.cancel()
         photoTimerJob?.cancel()
+        openingTimerJob?.cancel()
         comeBackJobs.values.forEach { it.cancel() }
         comeBackJobs.clear()
         eventsJob?.cancel()
@@ -250,7 +275,8 @@ class HostSessionController(
         val session = _state.value.session
         val round = session.currentRound ?: return
         if (session.state != SessionState.IN_ROUND) return
-        applyEvent(GameEvent.VoteSubmitted(localPlayer.id, guessedOwnerId, clock() - round.startedAt))
+        val elapsedMs = (clock() - round.startedAt).coerceAtLeast(0)
+        applyEvent(GameEvent.VoteSubmitted(localPlayer.id, guessedOwnerId, elapsedMs))
     }
 
     override fun nextRound() = applyEvent(GameEvent.NextRound)
@@ -276,17 +302,60 @@ class HostSessionController(
         val next = engine.reduce(current, event)
         if (next == current) return
 
+        val newMediaId = next.currentRound?.mediaItemId?.takeIf { it != current.currentRound?.mediaItemId }
+        if (newMediaId != null) {
+            photoReadyAtMs.clear()
+            openingTimerJob?.cancel()
+        }
         _state.update { it.movedTo(next) }
         sendToGuests { playerId -> NetMessage.StateSnapshot(next.viewFor(playerId)) }
 
-        val newMediaId = next.currentRound?.mediaItemId
-        if (newMediaId != null && newMediaId != current.currentRound?.mediaItemId) {
+        if (newMediaId != null) {
             distributeRoundMedia(next, newMediaId)
             schedulePhotoTimer(newMediaId)
         }
-        scheduleRoundTimer(next)
-        scheduleRevealTimer(next)
+        // A phone right here may have answered already, and opened the round: follow the session as it is.
+        val now = _state.value.session
+        scheduleRoundTimer(now)
+        scheduleRevealTimer(now)
         refreshCurrentRoundUri()
+        openRoundOncePhotoIsEverywhere()
+    }
+
+    /**
+     * Opens the round when this phone and every player still there have its photo, or
+     * [photoSpreadTimeoutMs] after this phone got it (decision D9). Until this phone has it,
+     * [schedulePhotoTimer] bounds the wait.
+     */
+    private fun openRoundOncePhotoIsEverywhere() {
+        val session = _state.value.session
+        val round = session.currentRound ?: return
+        if (session.state != SessionState.IN_ROUND || round.isOpen || mediaUris[round.mediaItemId] == null) return
+        val stillWaiting = session.players.any {
+            it.id != localPlayer.id && it.id !in session.awayPlayerIds && it.id !in photoReadyAtMs
+        }
+        if (!stillWaiting) {
+            openingTimerJob?.cancel()
+            return applyEvent(GameEvent.OpenRound)
+        }
+        if (openingTimerJob?.isActive == true) return
+        openingTimerJob = scope.launch {
+            delay(photoSpreadTimeoutMs)
+            if (_state.value.session.currentRound?.mediaItemId == round.mediaItemId) applyEvent(GameEvent.OpenRound)
+        }
+    }
+
+    /**
+     * The time a guest's vote took, as [claimedMs] by their phone but kept within what this phone
+     * measured (audit S3): no longer than since the round opened, and shorter than since their photo
+     * showed only by what the messages take to travel. A photo that came after the opening shows on arrival.
+     */
+    private fun plausibleVoteTime(playerId: String, claimedMs: Long): Long {
+        val openedAt = _state.value.session.currentRound?.startedAt ?: return claimedMs
+        val shownAt = maxOf(openedAt, photoReadyAtMs[playerId] ?: openedAt)
+        val longest = (clock() - openedAt).coerceAtLeast(0)
+        val shortest = (clock() - shownAt - VOTE_TRAVEL_MS).coerceIn(0, longest)
+        return claimedMs.coerceIn(shortest, longest)
     }
 
     /** Coming back to the lobby lets the host offer a renewal; leaving it ends the offer (spec §4). */
@@ -406,6 +475,7 @@ class HostSessionController(
         removePending(endpointId)
         val playerId = endpointToPlayer.remove(endpointId) ?: return
         playerToEndpoint.remove(playerId)
+        photoReadyAtMs.remove(playerId)
         val session = _state.value.session
         val roundPhoto = session.currentRound?.mediaItemId
         applyEvent(GameEvent.PlayerAway(playerId, roundPhotoLost = roundPhoto != null && mediaUris[roundPhoto] == null))
@@ -438,7 +508,17 @@ class HostSessionController(
             is NetMessage.Manifest -> applyEvent(GameEvent.ManifestReceived(playerId, message.mediaIds))
 
             is NetMessage.VoteCast ->
-                applyEvent(GameEvent.VoteSubmitted(playerId, message.guessedOwnerId, message.elapsedMs))
+                applyEvent(
+                    GameEvent.VoteSubmitted(playerId, message.guessedOwnerId, plausibleVoteTime(playerId, message.elapsedMs))
+                )
+
+            is NetMessage.PhotoReady -> {
+                val session = _state.value.session
+                if (session.state == SessionState.IN_ROUND && session.currentRound?.mediaItemId == message.mediaId) {
+                    if (playerId !in photoReadyAtMs) photoReadyAtMs[playerId] = clock()
+                    openRoundOncePhotoIsEverywhere()
+                }
+            }
 
             is NetMessage.RequestMedia -> {
                 val session = _state.value.session
@@ -507,6 +587,7 @@ class HostSessionController(
         val others = playerEndpoints().filter { it != fromEndpointId }
         if (others.isNotEmpty()) transport.sendMedia(others, mediaId, localUri)
         refreshCurrentRoundUri()
+        openRoundOncePhotoIsEverywhere()
     }
 
     /**

@@ -26,6 +26,7 @@ data class ChaosOutcome(val started: Boolean, val roundsPlayed: Int, val endedWi
  * - the game ends, or is refused with a typed error, within its timers: it never stalls;
  * - no photo is played twice, and a player who left is never drawn again;
  * - no score is negative;
+ * - nobody has voted, and no time runs, in a round whose photo is still on its way;
  * - no guest learns whose photo is on screen, or how the others voted, before the reveal;
  * - once the room is quiet, every guest still in the game shows the host's session, and every
  *   player the host keeps, those who may still come back aside, is still connected.
@@ -149,7 +150,7 @@ class ChaosGame(private val scope: TestScope, val scenario: ChaosScenario) {
     private fun finish() {
         val session = host.state.value.session
         val remaining = remainingRounds(session) + 1
-        val perRoundMs = DEFAULT_PHOTO_ARRIVAL_TIMEOUT_MS + timerMs + (scenario.revealHoldMs ?: 0) + STEP_MS * 2
+        val perRoundMs = DEFAULT_PHOTO_ARRIVAL_TIMEOUT_MS + DEFAULT_PHOTO_SPREAD_TIMEOUT_MS + timerMs + (scenario.revealHoldMs ?: 0) + STEP_MS * 2
         val deadline = now + remaining * perRoundMs
         while (host.state.value.session.state != SessionState.ENDED) {
             if (now > deadline) fail("the game stalled in ${host.state.value.session.state} after its timers")
@@ -190,6 +191,10 @@ class ChaosGame(private val scope: TestScope, val scenario: ChaosScenario) {
         if (session.state == SessionState.IN_ROUND || session.state == SessionState.REVEAL) {
             assertNotNull(round, "a round is on screen in ${session.state}")
             assertNotNull(session.mediaOwners[round.mediaItemId], "the round's photo has an owner")
+            if (!round.isOpen) {
+                assertEquals(SessionState.IN_ROUND, session.state, "only a round that opened has a result")
+                assertTrue(round.votes.isEmpty() && round.deadlineAtMs == null, "a round waiting for its photo: $round")
+            }
             if (round.mediaItemId != currentMedia) {
                 assertTrue(round.mediaItemId !in playedMedia, "${round.mediaItemId} is played a second time")
                 val ownerId = session.mediaOwners[round.mediaItemId]

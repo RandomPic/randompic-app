@@ -118,6 +118,7 @@
     <string name="submit_vote">VOTER</string>
     <string name="vote_submitted">Vote envoyé. En attente des autres…</string>
     <string name="loading_photo">Chargement de la photo…</string>
+    <string name="waiting_for_photo">La photo arrive sur tous les téléphones…</string>
     <string name="round_photo">Photo de la manche</string>
 
     <!-- Reveal -->

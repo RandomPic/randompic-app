@@ -63,7 +63,7 @@ class GameEngineDiagnosticsTest {
     fun aSubmittedVoteIsRecordedWithoutTheVotersIdentity() {
         val log = RecordingDiagnosticLog { 0L }
         val e = engine(log)
-        val inRound = e.reduce(readyLobby(), GameEvent.StartSession)
+        val inRound = e.reduce(e.reduce(readyLobby(), GameEvent.StartSession), GameEvent.OpenRound)
 
         e.reduce(inRound, GameEvent.VoteSubmitted(p2.id, host.id, 1_000L))
 

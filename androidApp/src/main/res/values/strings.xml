@@ -121,6 +121,7 @@
     <string name="submit_vote">SUBMIT VOTE</string>
     <string name="vote_submitted">Vote submitted. Waiting for the others…</string>
     <string name="loading_photo">Loading photo…</string>
+    <string name="waiting_for_photo">Sending the photo to every phone…</string>
     <string name="round_photo">Round photo</string>
 
     <!-- Reveal -->

@@ -75,6 +75,32 @@ object ProtocolVectorCatalog {
             )
         ),
         ProtocolVector(
+            "state_round_waiting",
+            "Host to one guest: a round just drawn, closed and without a deadline until its photo is on every phone.",
+            NetMessage.StateSnapshot(
+                Session(
+                    id = "s1",
+                    hostId = "p1",
+                    mode = GameMode(
+                        name = "Casual",
+                        scoringStrategy = NoScoring,
+                        importConstraint = NoConstraint,
+                        sessionStructure = SingleSession,
+                        revealPolicy = TimedReveal(durationMs = 45_000)
+                    ),
+                    players = listOf(alice, bob),
+                    currentRound = Round(
+                        mediaItemId = "m1",
+                        startedAt = 1_765_000_000_000,
+                        choices = listOf("p1", "p2"),
+                        isOpen = false
+                    ),
+                    roundNumber = 1,
+                    state = SessionState.IN_ROUND
+                )
+            )
+        ),
+        ProtocolVector(
             "state_reveal",
             "Host to one guest: its view at reveal time, every field filled.",
             NetMessage.StateSnapshot(
@@ -151,6 +177,11 @@ object ProtocolVectorCatalog {
             "request_media",
             "Host to owner: the round needs this photo now.",
             NetMessage.RequestMedia(mediaId = "m1")
+        ),
+        ProtocolVector(
+            "photo_ready",
+            "Guest to host: the round's photo is on this phone.",
+            NetMessage.PhotoReady(mediaId = "m1")
         ),
         ProtocolVector(
             "renewal_offered",
