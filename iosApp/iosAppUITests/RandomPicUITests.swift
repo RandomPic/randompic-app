@@ -466,6 +466,10 @@ final class RandomPicUITests: XCTestCase {
         }
         // What the audit saw, to read its findings without a Mac.
         if reported { printScreen(named: "audit_\(screen)") }
+        // The audit tries other text sizes, and the screens lay their buttons out again when it puts the
+        // usual one back. Twice on a slow CI Mac, the next tap came 0.1 s after the audit and did nothing:
+        // the photo filters (PR 187), then the result's "Next round" (PR 260).
+        waitUntilTheScreenIsStill(timeout: settling)
     }
 
     // MARK: - Helpers
