@@ -123,6 +123,14 @@
     <!-- Reveal -->
     <string name="it_was">C’était…</string>
     <string name="owner_photo">La photo de %1$s !</string>
+    <string name="round_right">Bien vu !</string>
+    <string name="round_wrong">Raté !</string>
+    <string name="round_no_vote">Pas de vote</string>
+    <plurals name="points_earned">
+        <item quantity="one">+%1$d pt</item>
+        <item quantity="many">+%1$d pts</item>
+        <item quantity="other">+%1$d pts</item>
+    </plurals>
     <string name="revealed_photo">Photo révélée</string>
     <string name="next_round">MANCHE SUIVANTE</string>
     <string name="round_number_of">Manche %1$d sur %2$d</string>

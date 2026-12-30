@@ -10,8 +10,6 @@ import com.randompic.model.MIN_VOTE_CHOICES
 import com.randompic.model.MinimumPhotosConstraint
 import com.randompic.model.MultiRoundTournament
 import com.randompic.model.NoConstraint
-import com.randompic.model.NoScoring
-import com.randompic.model.PointScoring
 import com.randompic.model.ROUNDS_RANGE
 import com.randompic.model.Player
 import com.randompic.model.Round
@@ -273,8 +271,11 @@ class GameEngine(
             manifestSizes = state.manifestSizes - playerId,
             awayPlayerIds = state.awayPlayerIds - playerId,
             photosAwayPlayerIds = state.photosAwayPlayerIds - playerId,
-            // Their vote leaves with them so the remaining-vote count stays consistent.
-            currentRound = state.currentRound?.let { it.copy(votes = it.votes - playerId) }
+            // Their vote leaves with them so the remaining-vote count stays consistent. Once the
+            // round is revealed, it stays: the points the result shows were counted with it.
+            currentRound = state.currentRound?.let {
+                if (state.state == SessionState.IN_ROUND) it.copy(votes = it.votes - playerId) else it
+            }
         )
         if (withoutPlayer.state != SessionState.IN_ROUND) return withoutPlayer
 
@@ -470,21 +471,13 @@ class GameEngine(
         val ownerId = state.mediaOwners[round.mediaItemId]
         val revealed = round.copy(revealedOwnerId = ownerId)
 
+        val result = state.copy(state = SessionState.REVEAL, currentRound = revealed)
         // NoScoring must not touch the score map at all: writing zeroes made ScoreScreen
         // render a full "0 pts" leaderboard for a deliberately score-free mode.
-        val rules = when (val strategy = state.mode.scoringStrategy) {
-            NoScoring -> null
-            is PointScoring -> strategy
-        }
-        if (ownerId == null || rules == null) {
-            return state.copy(state = SessionState.REVEAL, currentRound = revealed)
-        }
+        val points = result.roundPoints() ?: return result
 
         val newScores = state.scores.toMutableMap()
-        RoundScoring.points(rules, ownerId, round.votes).forEach { (playerId, points) ->
-            newScores[playerId] = (newScores[playerId] ?: 0) + points
-        }
-
-        return state.copy(state = SessionState.REVEAL, currentRound = revealed, scores = newScores)
+        points.forEach { (playerId, earned) -> newScores[playerId] = (newScores[playerId] ?: 0) + earned }
+        return result.copy(scores = newScores)
     }
 }

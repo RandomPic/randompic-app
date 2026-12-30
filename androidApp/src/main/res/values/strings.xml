@@ -126,6 +126,13 @@
     <!-- Reveal -->
     <string name="it_was">It was…</string>
     <string name="owner_photo">%1$s’s photo!</string>
+    <string name="round_right">You got it!</string>
+    <string name="round_wrong">Wrong guess</string>
+    <string name="round_no_vote">No vote</string>
+    <plurals name="points_earned">
+        <item quantity="one">+%1$d pt</item>
+        <item quantity="other">+%1$d pts</item>
+    </plurals>
     <string name="revealed_photo">Revealed photo</string>
     <string name="next_round">NEXT ROUND</string>
     <string name="round_number_of">Round %1$d of %2$d</string>

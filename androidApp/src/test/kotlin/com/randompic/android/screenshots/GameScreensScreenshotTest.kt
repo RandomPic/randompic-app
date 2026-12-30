@@ -29,6 +29,9 @@ import com.randompic.android.ui.theme.RandomPicTheme
 import com.randompic.app.PhotoPreparation
 import com.randompic.app.RenewalOffer
 import com.randompic.game.GameModePresets
+import com.randompic.game.RoundAnswer
+import com.randompic.game.RoundResult
+import com.randompic.game.ranking
 import com.randompic.licenses.EmbeddedNotice
 import com.randompic.licenses.License
 import com.randompic.licenses.OpenSourceNotices
@@ -101,8 +104,32 @@ class GameScreensScreenshotTest {
     @Composable
     private fun RevealForTheHost() = RevealScreen(
         null, "Bob", isHost = true, onNextRoundClicked = {},
-        roundNumber = 3, totalRounds = 10
+        roundNumber = 3, totalRounds = 10,
+        result = RoundResult(
+            RoundAnswer.RIGHT, earned = 1,
+            ranking = ranking(
+                listOf(alice, bob, chloe), mapOf("alice" to 2, "bob" to 4, "chloe" to 2), mapOf("alice" to 1, "bob" to 2)
+            )
+        ),
+        localPlayerId = "alice"
     )
+
+    /** The fullest result: eight players, long names, and the biggest numbers of the modes to come. */
+    @Composable
+    private fun RevealWithEightPlayers() {
+        val names = listOf("Maximilien", "Bob", "Chloé", "Dan", "Emma", "Farid", "Gabrielle", "Hugo")
+        val scores = listOf(48, 36, 36, 24, 18, 12, 6, 0)
+        val players = names.map { Player(it, it, it, isHost = it == "Bob") }
+        RevealScreen(
+            null, "Gabrielle", isHost = true, onNextRoundClicked = {},
+            roundNumber = 9, totalRounds = 10,
+            result = RoundResult(
+                RoundAnswer.WRONG, earned = 0,
+                ranking = ranking(players, names.zip(scores).toMap(), mapOf("Maximilien" to 12, "Dan" to 6, "Gabrielle" to 5))
+            ),
+            localPlayerId = "Bob"
+        )
+    }
 
     @Composable
     private fun Scores() = ScoreScreen(
@@ -329,9 +356,18 @@ class GameScreensScreenshotTest {
     fun revealForAGuest() = capture("reveal_guest") {
         RevealScreen(
             null, "Bob", isHost = false, onNextRoundClicked = {},
-            roundNumber = 3, totalRounds = 10
+            roundNumber = 3, totalRounds = 10,
+            // Casual keeps no score: only whether the player found it.
+            result = RoundResult(RoundAnswer.NONE, earned = null, ranking = emptyList()), localPlayerId = "chloe"
         )
     }
+
+    @Test
+    fun revealWithEightPlayers() = capture("reveal_eight_players") { RevealWithEightPlayers() }
+
+    @Test
+    @Config(qualifiers = SCREENSHOT_QUALIFIERS_FR, fontScale = LARGE_FONT_SCALE)
+    fun revealWithEightPlayersAndLargeText() = capture("reveal_eight_players_large_text_fr") { RevealWithEightPlayers() }
 
     @Test
     fun scores() = capture("scores") { Scores() }

@@ -18,6 +18,9 @@ import com.randompic.android.ui.ScoreScreen
 import com.randompic.android.ui.TestTags
 import com.randompic.android.ui.theme.RandomPicTheme
 import com.randompic.game.GameModePresets
+import com.randompic.game.RoundAnswer
+import com.randompic.game.RoundResult
+import com.randompic.game.ranking
 import com.randompic.media.AlbumChoice
 import com.randompic.media.AlbumSummary
 import com.randompic.media.ImportFilters
@@ -80,7 +83,14 @@ abstract class StoreScreenshotsTest(private val language: String) {
     fun reveal() = capture("2-reveal", waitForThePhoto = true) {
         RevealScreen(
             photo, chloe.displayName, isHost = true, onNextRoundClicked = {},
-            roundNumber = 3, totalRounds = 10
+            roundNumber = 3, totalRounds = 10,
+            result = RoundResult(
+                RoundAnswer.RIGHT, earned = 1,
+                ranking = ranking(
+                    players, mapOf("hugo" to 3, "lea" to 2, "chloe" to 2, "sam" to 1), mapOf("hugo" to 1, "lea" to 1, "chloe" to 2)
+                )
+            ),
+            localPlayerId = lea.id
         )
     }
 

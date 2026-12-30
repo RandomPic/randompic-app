@@ -1,7 +1,46 @@
+import Shared
 import SwiftUI
 
-/// Whose photo it was. Only the host moves on to the next round (the next photo also comes on its
-/// own after a few seconds, #108).
+/// How this player did in the round, and in a mode with points, what it gave and the ranking
+/// (issue #238). A copy of the shared `RoundResult` in plain values.
+struct ResultLines {
+    enum Answer { case right, wrong, none }
+
+    let answer: Answer
+    /// Nil in Casual, which keeps no score.
+    var earned: Int?
+    /// Best first; empty in Casual.
+    var ranking: [RankingLine] = []
+}
+
+struct RankingLine: Identifiable {
+    let id: String
+    let name: String
+    let rank: Int
+    let points: Int
+    let earned: Int
+    var isLocal = false
+}
+
+extension ResultLines {
+    init(_ result: RoundResult, localPlayerId: String) {
+        switch result.answer {
+        case .right: answer = .right
+        case .wrong: answer = .wrong
+        default: answer = .none
+        }
+        earned = result.earned?.intValue
+        ranking = result.ranking.map {
+            RankingLine(
+                id: $0.playerId, name: $0.name, rank: Int($0.rank), points: Int($0.points), earned: Int($0.earned),
+                isLocal: $0.playerId == localPlayerId
+            )
+        }
+    }
+}
+
+/// Whose photo it was, and how this player did. Only the host moves on to the next round (the next
+/// photo also comes on its own after a few seconds, #108).
 struct RevealView: View {
     let photoURI: String?
     let ownerName: String
@@ -10,21 +49,94 @@ struct RevealView: View {
     var progress = RoundProgress(number: 1)
     /// The way out, once confirmed (issue #235).
     var onLeave: () -> Void = {}
+    var result: ResultLines?
+    @Environment(\.dynamicTypeSize) var typeSize
 
     var body: some View {
         ScreenBackground {
-            Page {
-                VStack(spacing: 0) {
-                    RoundHeader(progress: progress, isHost: isHost, onLeave: onLeave)
-                    Text("It was…").font(.title2).foregroundStyle(Palette.textSecondary).wrapping().padding(.vertical, 16)
-                    Text("\(ownerName)’s photo!").bigTitle(size: 40).multilineTextAlignment(.center).wrapping()
-                    Spacer().frame(height: 32)
-                    RoundPhotoView(uri: photoURI, label: "Revealed photo").frame(minHeight: 240)
-                    Spacer().frame(height: 48)
-                    HostOnlyButton(isHost: isHost, label: "NEXT ROUND", action: onNext)
+            VStack(spacing: 0) {
+                Page {
+                    VStack(spacing: 0) {
+                        RoundHeader(progress: progress, isHost: isHost, onLeave: onLeave)
+                        Text("It was…").font(.headline).foregroundStyle(Palette.textSecondary).wrapping()
+                        Text("\(ownerName)’s photo!").bigTitle(size: 32).multilineTextAlignment(.center).wrapping()
+                        if let result {
+                            answer(result).padding(.top, 8)
+                        }
+                        // Fills what the texts leave, and keeps a size of its own once the page scrolls.
+                        RoundPhotoView(uri: photoURI, label: "Revealed photo").frame(minHeight: 120).padding(.vertical, 16)
+                        if let result, !result.ranking.isEmpty {
+                            ranking(result.ranking)
+                        }
+                        if typeSize.isAccessibilitySize {
+                            nextButton
+                        }
+                    }
+                }
+                // At the usual text sizes, the button stays in sight however many players there are.
+                if !typeSize.isAccessibilitySize {
+                    nextButton
                 }
             }
         }
+    }
+
+    private var nextButton: some View {
+        HostOnlyButton(isHost: isHost, label: "NEXT ROUND", action: onNext).padding(.top, 24)
+    }
+
+    /// Whether this player found the owner, and the points it gave them.
+    private func answer(_ result: ResultLines) -> some View {
+        // Side by side, or one under the other at the largest text sizes.
+        let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+        return row {
+            Group {
+                switch result.answer {
+                case .right: Text("You got it!").foregroundStyle(Palette.secondary)
+                case .wrong: Text("Wrong guess").foregroundStyle(Palette.error)
+                case .none: Text("No vote").foregroundStyle(Palette.textSecondary)
+                }
+            }
+            .multilineTextAlignment(.center)
+            .wrapping()
+            if let earned = result.earned {
+                Text("+\(earned) pts").wrapping()
+            }
+        }
+        .font(.title3.bold())
+    }
+
+    /// Everyone's points so far, best first, with what the round added. Tighter lines for more than
+    /// four players: eight fit under the photo of a small phone.
+    private func ranking(_ lines: [RankingLine]) -> some View {
+        let tight = lines.count > 4
+        return VStack(spacing: 0) {
+            ForEach(lines) { line in
+                // Side by side, or the points under the name at the largest text sizes.
+                let row = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 8))
+                row {
+                    Text(verbatim: "\(line.rank). \(line.name)").fontWeight(line.isLocal ? .bold : .regular).wrapping()
+                    if !typeSize.isAccessibilitySize {
+                        Spacer(minLength: 0)
+                    }
+                    HStack(spacing: 8) {
+                        if line.earned > 0 {
+                            Text(verbatim: "+\(line.earned)").foregroundStyle(line.isLocal ? Palette.text : Palette.secondary)
+                        }
+                        Text("\(line.points) pts").bold()
+                    }
+                    .wrapping()
+                }
+                .font(tight ? .subheadline : .body)
+                .padding(.horizontal, 8)
+                .padding(.vertical, tight ? 2 : 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 8).fill(line.isLocal ? Palette.primary : Color.clear))
+            }
+        }
+        .padding(8)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Palette.surfaceVariant))
     }
 }
 
@@ -67,11 +179,13 @@ struct ScoreView: View {
                         Text("Final Scores").bigTitle(size: 40).multilineTextAlignment(.center).wrapping()
                             .padding(.bottom, 24)
                         ForEach(Array(ranked.enumerated()), id: \.element.id) { index, player in
-                            CardRow(title: "\(index + 1). \(player.name)", highlighted: showScores && index == 0) {
+                            // Without points, the numbers only count the players.
+                            let rank = showScores ? player.rank ?? index + 1 : index + 1
+                            CardRow(title: "\(rank). \(player.name)", highlighted: showScores && rank == 1) {
                                 if showScores {
                                     Text("\(player.count) pts")
                                         .font(.title3.bold())
-                                        .foregroundStyle(showScores && index == 0 ? Palette.text : Palette.secondary)
+                                        .foregroundStyle(rank == 1 ? Palette.text : Palette.secondary)
                                 }
                             }
                         }

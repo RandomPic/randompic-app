@@ -451,6 +451,8 @@ final class RandomPicUITests: XCTestCase {
         if !found.isEmpty {
             // What iOS draws over the app, to find what came over the screen.
             print("BEGIN-SYSTEM-ELEMENTS \(screen)\n\(springboard.debugDescription)\nEND-SYSTEM-ELEMENTS")
+            // The elements of the app, to find which text on the screenshot none of them holds.
+            print("BEGIN-APP-ELEMENTS \(screen)\n\(app.debugDescription)\nEND-APP-ELEMENTS")
             if !again, systemBanner.exists {
                 print("ACCESSIBILITY BANNER \(screen): a system banner came during the audit; its issues are dropped and the screen audited again")
                 printScreen(named: "audit_\(screen)_banner")
@@ -464,6 +466,10 @@ final class RandomPicUITests: XCTestCase {
         }
         // What the audit saw, to read its findings without a Mac.
         if reported { printScreen(named: "audit_\(screen)") }
+        // The audit tries other text sizes, and the screens lay their buttons out again when it puts the
+        // usual one back. Twice on a slow CI Mac, the next tap came 0.1 s after the audit and did nothing:
+        // the photo filters (PR 187), then the result's "Next round" (PR 260).
+        waitUntilTheScreenIsStill(timeout: settling)
     }
 
     // MARK: - Helpers
